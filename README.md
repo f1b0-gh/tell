@@ -15,7 +15,15 @@ npm --prefix web start
 
 On subsequent runs use `npm --prefix web start`. This starts the frontend and launches the local API through uv. The first launch installs [Python dependencies](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml). Use `npm --prefix web start -- --port 8860` for another port.
 
-The [pinned Astrok packages](web/vendor/README.md) ship with Tell. For a path prefix, build with `npm --prefix web run build -- --base /training/` and open the address printed at startup. The room API stays at `/api`. Run the usual build again to restore the default paths below.
+Tell ships with seven [pinned Astrok 0.1.0-beta.2 packages](web/vendor/README.md). The same Rust engine runs on the room server and in the offline solo game. The interface and guide use Astro and Solid 2. See [how the layers fit together](docs/layers.md#browser-and-field-guide).
+
+For a path prefix, build with `npm --prefix web run build -- --base /training/` and open the address printed at startup. The room API stays at `/api`. Run the usual build again to restore the default paths below.
+
+### Try the practice lesson
+
+Open [An approach to I3](http://127.0.0.1:8859/practice/) and choose **Practice offline**. Select I3, then **Close**. Keep the head scout selected and compare H3 with I2. The previews leave all four orders available. Return to the guide and expand **Compare injury risks** to check your answer against the native Rust engine and the browser. The practice game is separate from your current room.
+
+### Play a full day
 
 Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
 
@@ -122,7 +130,7 @@ For direct checks of Rust gameplay functions, [install the pinned Charon toolcha
 
 Open [How we check the rules](http://127.0.0.1:8859/evidence/) to follow the response check from the Rust function to the Aeneas translation, Lean theorem and axiom report. After installing the web dependencies, run `npm --prefix web run verify:proof` to repeat the verification and compare the [reviewed record](web/src/verified.json). See [updating a source reference](docs/formal-v2.md#updating-a-source-reference) when a proof input changes.
 
-Open [An approach to I3](http://127.0.0.1:8859/practice/) and expand **Compare injury risks** after trying the previews. The [executable lesson](docs/executable-lessons.md) compares the native Rust engine with the solo game in Chromium and checks that previewing leaves all four orders available.
+The [executable lesson](docs/executable-lessons.md) checks two previews in Chromium and native Rust. CI repeats both examples. When the article or an implementation input changes, the next guide build withholds the checked answer until a fresh lo-spec run confirms it.
 
 For the browser suite, build the release engine and the frontend. Use Node 24 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
 

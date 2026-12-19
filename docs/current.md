@@ -2,6 +2,15 @@
 
 The current build is a local practice game. [Play it](../README.md#play-in-the-browser) or [inspect the evidence](strategy.md). The [roadmap after v4](roadmap.md) prioritizes proving the response odds, testing the opening choice and observing first-time players before qualifying the solo campaign.
 
+## Try a checked opening
+
+The [guide](../web/knowledge/practice.md) and offline solo game share a practice setup for
+Valley, Trail, seed 4. At hour one, a Close preview from H3 shows a 10% injury risk for the
+head scout. From I2 it shows 30%. The [executable lesson](executable-lessons.md) compares native
+Rust with the Chromium display and checks that the saved room and all four orders stay intact.
+This example checks the displayed risks for one opening. The simulation below measures outcomes
+over many games.
+
 ## What the simulation tells us
 
 In [48,000 v4 games](strategy.md), Mixed beat the clue-blind policy by 22.25–25.50 net tactical points and the policy that saved investigation orders by 10.20–16.45 points. Mean casualties fell in all four comparisons against each control. At 35% and 65% opening risk a survey improved tactical results. At 5% the intervals include zero. [Version 3](balance.md) had a benefit from investigation but always bought the opening survey.

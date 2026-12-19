@@ -1,22 +1,19 @@
 # Astrok packages used by Tell
 
-These are npm archives built from [Astrok](https://github.com/f1b0-gh/astrok) commit
-`ed7d3853b29c2d2a74bc0d438a84fc323a14287d` with Node 24.22.1 and npm 11.19.1.
-They include unreleased changes to the site compiler, browser helpers, deployment inventory,
-command queue, mobile controls, worker scheduler, offline installation, source references,
-interaction checks and [lo-spec report validation](../../docs/executable-lessons.md).
-The workspace version is still `0.1.0-beta.1`. Use the committed archives
-and [lockfile](../package-lock.json) together. Building Tell needs no Astrok checkout.
+Tell pins seven npm archives from [Astrok 0.1.0-beta.2](https://github.com/f1b0-gh/astrok/tree/f8a0097bfbfaa14292816ca05fe317f3682405ab).
+They were built with Node 24.22.1 and npm 11.19.1. Tell supplies its own styles and omits the theme package.
+Use the committed archives and [lockfile](../package-lock.json) together. Building Tell needs no
+Astrok checkout. Changing a package invalidates the [practice receipt](../../docs/executable-lessons.md).
 
 | Archive | SHA-256 |
 |---|---|
-| `astrokjs-astro-0.1.0-beta.1.tgz` | `f53a9d4682473eb11aedbbea860e291a64c07399facca7186054f17448aa6f9c` |
-| `astrokjs-okf-0.1.0-beta.1.tgz` | `68d4af8fc8cdb0f2fa98eff690386be5411645a170e6a579f29284752349a751` |
-| `astrokjs-pwa-0.1.0-beta.1.tgz` | `22993a23c1deb97d0b7dfb1c7af55c1845f1bbc79f4184f800046b485853c2f3` |
-| `astrokjs-runtime-0.1.0-beta.1.tgz` | `8e9e36f61a38eb7569c5e295bfd2957830da04562afadfa55fc1647dd6f9c9ee` |
-| `astrokjs-syntax-0.1.0-beta.1.tgz` | `98b74a21ea93c28bf92823196dcfbe2fd1c1e90639d7a81ae9447be3eb1f3f9d` |
-| `astrokjs-testing-0.1.0-beta.1.tgz` | `11227dc31af94fd6d6043138332e35c5dead24a9aee566b8d651b39c59f530c1` |
-| `astrokjs-worker-0.1.0-beta.1.tgz` | `64c6e16233ac3fff2573fe664c25c32d06716694f1fa729a4a9083a9defa84f8` |
+| `astrokjs-astro-0.1.0-beta.2.tgz` | `eb219ef1973af8e16a66c5d4e12660908b728b0ba9c25bee55dc99bfa6ed88e5` |
+| `astrokjs-okf-0.1.0-beta.2.tgz` | `650a72ddc03c4bd9b867fb8c80295ef515ef0a2c6efef23dfc9dfaa44378e6a0` |
+| `astrokjs-pwa-0.1.0-beta.2.tgz` | `92173070dad636d9556f6ba1b4cc6c8195eb570a31b3207eef5fba8f4ad27fc1` |
+| `astrokjs-runtime-0.1.0-beta.2.tgz` | `a350823c9d22a11f9b072560cc1dd099dcdcc645b91066f1e37e7764b2e2a3f2` |
+| `astrokjs-syntax-0.1.0-beta.2.tgz` | `376a2a47e2e9b12a42250b3dfa0b48b580edb19a175ab09d729a9f909a57eab8` |
+| `astrokjs-testing-0.1.0-beta.2.tgz` | `64bccfe0fecd59f464e508d0bd1e578a84e5a5782cbc664a97710c432abba237` |
+| `astrokjs-worker-0.1.0-beta.2.tgz` | `d2b63010e6e389d346e56a6ff9497b28fd95dfa8a9ee6fa866f815dfb7c73bab` |
 
 Astro, OKF, PWA and Syntax include their MIT and Apache 2.0 licenses. Runtime includes its MIT license
 and notice. Worker and Testing include their MIT licenses. Install development dependencies for

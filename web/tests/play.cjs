@@ -72,6 +72,9 @@ async function vote(p) {
 }
 
 async function layout(p) {
+  // The level-2 opening has the longest Close risk label on narrow screens.
+  await start(p,'solo','trail',4);
+  assert.match(await p.locator('[data-kind=Close]').innerText(),/10–30% risk/);
   assert.equal(await p.locator('.site').count(),127);
   for (const [width,height] of [[1440,900],[1280,720],[390,844],[320,640]]) {
     await p.setViewportSize({width,height});

@@ -94,6 +94,14 @@ try {
   const workerURL = first.urls.find((path) => path.includes('/solo.worker-'));
   assert.ok(workerURL);
   await context.setOffline(true);
+  await page.goto(root + 'practice/');
+  await page.getByText('Compare injury risks · Checked with lo-spec').tap();
+  assert.deepEqual(await page.locator('article details td').allTextContents(), ['10%', '10%', '30%', '30%']);
+  assert.equal(
+    await page.locator('article details a[href$="/evidence/"]').getAttribute('href'),
+    base + 'evidence/',
+  );
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.goto(root + 'actions/close/');
   await page.getByText('Rules v4', { exact: false }).waitFor();
   await page.getByText('Offline. Live play', { exact: false }).waitFor();

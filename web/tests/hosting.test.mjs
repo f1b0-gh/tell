@@ -24,6 +24,8 @@ test('Node and Rust expose the same prefixed deployment, bytes and script permis
     await cp(name, join(dir, name), { recursive: true });
   await symlink(resolve('node_modules'), join(dir, 'node_modules'), 'dir');
   const close = join(dir, 'knowledge/actions/close.md');
+  const practice = join(dir, 'knowledge/practice.md');
+  await writeFile(practice, (await readFile(practice, 'utf8')).replace('the first hour', 'the opening hour'));
   const record = join(dir, 'src/verified.json');
   const evidence = JSON.parse(await readFile(record, 'utf8'));
   evidence.binding.inputsSha256 = '0'.repeat(64);
@@ -43,6 +45,10 @@ test('Node and Rust expose the same prefixed deployment, bytes and script permis
   );
   const dist = join(dir, 'dist');
   const historical = await readFile(join(dist, 'evidence/index.html'), 'utf8');
+  const edited = await readFile(join(dist, 'practice/index.html'), 'utf8');
+  assert.match(edited, /the opening hour/);
+  assert.match(edited, /These examples need verification/);
+  assert.doesNotMatch(edited, /Checked with lo-spec|lo-spec-table|expect\/rust/);
   assert.match(historical, /Verification needs review/);
   assert.doesNotMatch(historical, /Checked by Lean|Direct proof|Rust implementation/);
   assert.match(historical, /lean\/rust\/Refinement\.lean/);

@@ -3,6 +3,8 @@ import Page from '../layouts/Page.astro';
 import { manual } from '../manual.mjs';
 import { currentRules } from '../publication.mjs';
 import { publishedProof } from '../proof.mjs';
+import { lessonForGuide } from '../lesson.mjs';
+import PracticeCheck from '../layouts/PracticeCheck.astro';
 import ProofTrail from '../layouts/ProofTrail.astro';
 import { evidenceFor, exampleLink } from '@astrokjs/okf/browser';
 export async function getStaticPaths() {
@@ -17,6 +19,7 @@ export async function getStaticPaths() {
           title: doc.title,
           sourceUrl: doc.sourceUrl,
           html: await doc.render(),
+          lesson: id === 'practice' ? await lessonForGuide(doc.source) : undefined,
           metadata: doc.metadata,
         },
         entries,
@@ -41,6 +44,7 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
   <main class="folio">
     <article>
       <div set:html={article.html} />
+      {article.id === 'practice' && <PracticeCheck lesson={article.lesson} />}
       {article.id === 'practice' && (
         <p>
           <a {...exampleLink(base, article.metadata.example.id)}>Try this opening in a new tab ↗</a>

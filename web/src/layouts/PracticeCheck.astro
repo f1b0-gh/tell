@@ -1,0 +1,52 @@
+---
+const { lesson } = Astro.props;
+const risk = lesson.location;
+const [lower, higher] = lesson.rows?.toSorted((a, b) => a.expect.rust - b.expect.rust) ?? [];
+const difference = higher && higher.expect.rust - lower.expect.rust;
+---
+<section aria-labelledby="check-your-answer">
+  <h2 id="check-your-answer">Check your answer</h2>
+  {lesson.status === 'checked' ? (
+    <details>
+      <summary>Compare injury risks · Checked with lo-spec</summary>
+      <p>
+        <strong>{difference
+          ? `${lower.input.approach} is safer by ${difference} percentage ${difference === 1 ? 'point' : 'points'}.`
+          : 'Both approaches have the same risk.'}</strong>
+        Compare the <a href={import.meta.env.BASE_URL + 'actions/close/#why-this-risk'}>effect of wind on exposure</a>.
+      </p>
+      <table>
+        <caption>Injury risk for Close, Trail seed 4</caption>
+        <thead><tr><th>Approach</th><th>Rust</th><th>Browser</th></tr></thead>
+        <tbody>
+          {lesson.rows.map(({ id, input, expect }) => (
+            <tr id={id}>
+              <th scope="row">{input.approach}</th>
+              <td>{expect.rust}%</td><td>{expect.browser}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>Each check starts at hour one with the head scout facing I3. Both previews left all four orders available and the saved game unchanged.</p>
+      <p>These two examples compare the native engine with offline solo in Chromium. They cover this opening only.</p>
+      <p>
+        <a href={'https://github.com/f1b0-gh/tell/blob/' + risk.revision + '/' + risk.path + '#L' + risk.startLine + '-L' + risk.endLine}>
+          Rust risk calculation
+        </a> · <a href={import.meta.env.BASE_URL + 'evidence/'}>What Lean proves</a>
+      </p>
+      <p><small>Input SHA-256 <code>{lesson.sha256}</code><br />Specification SHA-256 <code>{lesson.spec}</code></small></p>
+    </details>
+  ) : (
+    <p>
+      {lesson.status === 'stale' ? 'The previous check no longer matches.' : ''}
+      These examples need verification. Compare the live previews before spending an order.
+    </p>
+  )}
+</section>
+<style>
+  summary { cursor: pointer; padding-block: .8rem; }
+  table { width: 100%; border-collapse: collapse; }
+  caption, th, td { padding: .5rem .2rem; text-align: left; }
+  th, td { border-bottom: 1px solid currentColor; }
+  code { white-space: normal; overflow-wrap: anywhere; }
+</style>

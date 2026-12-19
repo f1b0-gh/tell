@@ -1,0 +1,9 @@
+{
+  "bindings_digest": "bc529c66f42d841af7967d32460b9f7738fc74b5b7d3f5478c4820bd2c4deb7a",
+  "coverage": {
+    "close.h3:web": "79affb08e6d5c46ca5e5ceb863e22e3e29e4ebb3e79c4dcdd1ff63ccd2b55bd4",
+    "close.i2:web": "4dae984543f6cd30fe62331e9e23ad8a30c3fe5cbd4c99cbd0c4d9121d2441e8"
+  },
+  "format": 1,
+  "spec_digest": "1a51c95dde667e3b7a0b5b9a32d502b5107a80d31f1f66fc2583ccf697042601"
+}

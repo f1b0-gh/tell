@@ -10,7 +10,15 @@ export async function manual(base) {
     base,
     strictLinks: true,
     policy: review,
-    render: async (source) => (await renderer.render(source)).code,
+    render: async (source) => {
+      // The practice page presents this terminal table as a checked answer.
+      // Keep the original Markdown intact for lo-spec and raw downloads.
+      const prose = source.replace(
+        /\n## Check your answer\n+```lo-spec-table\n[^\n]+\n```\n+(?:\|[^\n]*\|\n?)+$/,
+        '\n',
+      );
+      return (await renderer.render(prose)).code;
+    },
   });
 }
 

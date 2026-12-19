@@ -21,3 +21,14 @@ Select [Close](actions/close.md) and keep the head scout selected. Compare the a
 ## Try the other choice
 
 Commit one order. Open **Timeline**, go back to decision zero and choose **Branch from here**. Try another response and compare your remaining supplies. The two games stay available under **Tell** in the practice tab.
+
+## Check your answer
+
+```lo-spec-table
+{"operation":"close.preview","category":"success","targets":{"web":"close.preview.web"}}
+```
+
+| id | input/seed | input/approach | expect/rust | expect/browser | expect/ordersSpent | expect/journalEntries |
+| --- | --- | --- | --- | --- | --- | --- |
+| close.h3 | 4 | "H3" | 10 | 10 | 0 | 0 |
+| close.i2 | 4 | "I2" | 30 | 30 | 0 | 0 |

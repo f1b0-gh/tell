@@ -122,6 +122,8 @@ For direct checks of Rust gameplay functions, [install the pinned Charon toolcha
 
 Open [How we check the rules](http://127.0.0.1:8859/evidence/) to follow the response check from the Rust function to the Aeneas translation, Lean theorem and axiom report. After installing the web dependencies, run `npm --prefix web run verify:proof` to repeat the verification and compare the [reviewed record](web/src/verified.json). See [updating a source reference](docs/formal-v2.md#updating-a-source-reference) when a proof input changes.
 
+Open [An approach to I3](http://127.0.0.1:8859/practice/) and expand **Compare injury risks** after trying the previews. The [executable lesson](docs/executable-lessons.md) compares the native Rust engine with the solo game in Chromium and checks that previewing leaves all four orders available.
+
 For the browser suite, build the release engine and the frontend. Use Node 24 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
 
 The site tests also build a [Rust static host fixture](crates/host/examples/static_manifest.rs) and compare it with the Node launcher on a prefixed build. Both use the same deployment manifest. The fixture accepts trusted, local test builds and serves static files only.
@@ -132,6 +134,7 @@ npm ci --prefix web --ignore-scripts
 rustup target add wasm32-wasip1
 npm --prefix web run build
 npm --prefix web test
+npm --prefix web run test:lesson
 npm --prefix web run test:e2e
 ```
 

@@ -174,6 +174,22 @@ def contested(events, initial):
         before = event["after"]
 
 
+def trail_vectors(cmd):
+    rust = subprocess.run(cmd + ["--trail-vectors"], cwd=ROOT, capture_output=True,
+                          text=True, check=True)
+    lean = subprocess.run(["lake", "env", "lean", "--run", "TrailVectors.lean"],
+                          cwd=ROOT / "lean", capture_output=True, text=True, check=True)
+    expected = json.loads(lean.stdout)
+    actual = json.loads(rust.stdout)
+    for result in (expected, actual):
+        pairs, (gates, heat) = result
+        if [len(pairs), len(gates), len(heat)] != [20, 9, 6144]:
+            raise RuntimeError("incomplete Trail comparison")
+    if expected != actual:
+        raise RuntimeError("Rust and Lean disagree on a lead, release gate or severity")
+    print("20 lead pairs, 9 campaign disclosure decisions and 6,144 climate states agree.")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", type=int, default=8)
@@ -183,6 +199,7 @@ def main():
     subprocess.run(["lake", "build"], cwd=ROOT / "lean", check=True)
     cmd = ["cargo", "run", "--quiet", "--locked", "--release", "-p", "tell-host",
            "--features", "formal", "--bin", "traces", "--", str(args.seeds)]
+    trail_vectors(cmd[:-1])
     boundary_controls()
     coverage = collections.Counter()
     rejected = collections.Counter()

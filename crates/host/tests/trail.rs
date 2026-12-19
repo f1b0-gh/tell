@@ -137,3 +137,47 @@ fn terminal_debugger_stops_before_history_and_branches() {
             && !txt.contains("Debrief")
     );
 }
+
+#[test]
+fn archived_trail_day_replays_and_forks_at_every_revision() {
+    let source: Journal =
+        serde_json::from_slice(include_bytes!("../../../fixtures/replay/v2.json")).unwrap();
+    let pack = builtin("valley").unwrap();
+    let session = replay(&pack, &source).unwrap();
+    assert_eq!(source.version, 2);
+    assert_eq!(session.view().phase, Phase::Revealed);
+    assert_eq!(source.entries.len(), 68);
+    assert_eq!(
+        source.head,
+        "a520a6744616067c3c7c5bc039ca967afefdb13a8cd1a14142d7b60d32b5b8f7"
+    );
+    for (i, entry) in source.entries.iter().enumerate() {
+        let mut branch = session.fork(i).unwrap();
+        branch.submit(entry.command.clone()).unwrap();
+        assert_eq!(branch.journal().head, entry.after);
+    }
+    let mut changed = pack.rules().clone();
+    changed.tuning.patrol -= 1;
+    assert!(matches!(
+        replay(&validate(changed).unwrap(), &source),
+        Err(ReplayError::Pack)
+    ));
+}
+
+#[test]
+fn only_climate_responds_to_elapsed_hours_and_mitigation() {
+    let mut barriers = [false; SIZE];
+    for name in ["valley", "planet", "network", "frontier", "wildfire"] {
+        let p = builtin(name).unwrap();
+        let base = p.rules().severity;
+        assert_eq!(p.rules().effective_severity(1, &barriers), base);
+        let hot = p.rules().effective_severity(9, &barriers);
+        assert_eq!(hot, if name == "planet" { 3 } else { base });
+    }
+    let p = builtin("planet").unwrap();
+    barriers[..4].fill(true);
+    assert_eq!(p.rules().effective_severity(9, &barriers), 2);
+    barriers[..8].fill(true);
+    assert_eq!(p.rules().effective_severity(9, &barriers), 1);
+    assert_eq!(p.rules().effective_severity(4, &barriers), 1);
+}

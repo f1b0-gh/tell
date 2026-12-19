@@ -38,3 +38,8 @@ open Tell
 #print axioms Tell.hide_run
 #print axioms Tell.history_noninterference
 #print axioms Tell.spread_result
+#print axioms Tell.Trail.lead_valid
+#print axioms Tell.Trail.lead_ambiguous
+#print axioms Tell.Trail.disclosure_iff
+#print axioms Tell.Trail.severity_bounds
+#print axioms Tell.Trail.mitigation_monotone

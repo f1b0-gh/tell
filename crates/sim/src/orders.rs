@@ -4,6 +4,11 @@ use crate::{
     *,
 };
 
+pub(crate) fn lead(first: usize, draw: usize) -> [usize; 2] {
+    let second = draw + usize::from(draw >= first);
+    [first.min(second), first.max(second)]
+}
+
 fn clue(row: [u8; 3], n: u32) -> Clue {
     if n < u32::from(row[0]) {
         Clue::Weather
@@ -137,8 +142,7 @@ impl Game<'_> {
                         recurrence,
                         (ZONES - 1) as u32,
                     ) as usize;
-                    let second = j + usize::from(j >= first);
-                    s.cases[h].lead = Some([first.min(second), first.max(second)]);
+                    s.cases[h].lead = Some(lead(first, j));
                 }
                 3
             }

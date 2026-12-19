@@ -15,7 +15,7 @@ pub struct Journal {
     pub entries: Vec<Entry>,
     pub head: String,
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Carry {
     previous: String,
@@ -141,6 +141,21 @@ impl<'a> Session<'a> {
         };
         Session::start(pack, setup, VERSION, Some(carry))
     }
+    /// Compare a stored day with the dawn derived from its verified predecessor.
+    /// Replay still checks the commands, events and resulting head separately.
+    pub fn check_dawn(&self, stored: &Journal) -> Result<(), ReplayError> {
+        let expected = &self.journal;
+        if !expected.entries.is_empty()
+            || expected.version != stored.version
+            || expected.pack != stored.pack
+            || expected.setup != stored.setup
+            || expected.carry != stored.carry
+        {
+            return Err(ReplayError::Season);
+        }
+        Ok(())
+    }
+
     /// An independent playable prefix. The source session remains unchanged.
     pub fn fork(&self, revision: usize) -> Result<Self, ReplayError> {
         let j = &self.journal;

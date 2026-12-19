@@ -64,3 +64,23 @@ fn private_campaign_day() {
         }
     }
 }
+
+#[test]
+fn reject_substituted_campaign_history_and_scores() {
+    let mut current = new("campaign");
+    current["room"]["journal"] =
+        serde_json::from_slice::<Value>(include_bytes!("../../../fixtures/replay/v2.json"))
+            .unwrap();
+    let second = send(&json!({"op":"next", "room":current["room"]}));
+    assert_eq!(second["public"]["day"], 2);
+    let mut altered = second["room"].clone();
+    altered["scores"][0]["loss"] = json!(999);
+    assert!(send(&json!({"op":"view","room":altered}))["error"].is_string());
+    let mut splice = second["room"].clone();
+    splice["previous"][0]["head"] = json!("c".repeat(64));
+    assert!(send(&json!({"op":"view","room":splice}))["error"].is_string());
+    let mut standalone = second["room"].clone();
+    standalone["previous"] = json!([]);
+    standalone["scores"] = json!([]);
+    assert!(send(&json!({"op":"view","room":standalone}))["error"].is_string());
+}

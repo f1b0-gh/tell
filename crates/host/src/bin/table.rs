@@ -145,7 +145,7 @@ fn debrief(out: &Outcome, v: &PlayerView<'_>, s: &Session<'_>) -> Vec<String> {
                 _ => "No attack was attempted that hour.".into(),
             };
             notes.push(format!(
-                "Hour {} · zone {} fell from {}% to {}% of attack weight. {alternative}",
+                "Hour {} · zone {} attack weight share was {}% without patrol and {}% with it. {alternative}",
                 e.hour,
                 e.zone,
                 e.unguarded / 100,
@@ -168,16 +168,44 @@ fn debrief(out: &Outcome, v: &PlayerView<'_>, s: &Session<'_>) -> Vec<String> {
     notes
 }
 
-fn report(room: &Room, s: &Session<'_>) -> Result<Value, Failure> {
+/// Reconstruct each previous day and its successor from the first setup.
+fn verify_history(room: &Room) -> Result<Vec<Outcome>, Failure> {
+    if room.mode != "campaign" {
+        if !room.previous.is_empty() {
+            return Err(Failure::Invalid);
+        }
+        return Ok(vec![]);
+    }
+    let first = room.previous.first().unwrap_or(&room.journal);
+    if first.setup.scenario != Scenario::Trail {
+        return Err(Failure::Invalid);
+    }
+    let mut current = map(&room.pack, 1)?;
+    Session::new(&current, first.setup)?.check_dawn(first)?;
+    let mut history = Vec::new();
+    for (i, j) in room.previous.iter().enumerate() {
+        let previous = replay(&current, j)?;
+        let result = previous.game().result().ok_or(Failure::Invalid)?;
+        if room.scores.get(i) != Some(&result.score) {
+            return Err(Failure::Invalid);
+        }
+        let next = map(&room.pack, i + 2)?;
+        previous
+            .successor(&next)?
+            .check_dawn(room.previous.get(i + 1).unwrap_or(&room.journal))?;
+        history.push(result.clone());
+        current = next;
+    }
+    Ok(history)
+}
+
+fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value, Failure> {
     let v = s.view();
     let f = forecast(&v);
     let p = v.pack;
     let day = room.previous.len() + 1;
     let campaign = room.mode == "campaign";
-    let sealed = campaign
-        && s.game()
-            .result()
-            .is_none_or(|o| day < 3 && o.score.survived);
+    let sealed = campaign && campaign_sealed(day, s.game().result().map(|o| o.score.survived));
     let mut insights = vec![];
     let mut scores = room.scores.clone();
     let mut history = vec![];
@@ -187,11 +215,7 @@ fn report(room: &Room, s: &Session<'_>) -> Result<Value, Failure> {
             json!({"sealed":true,"score":safe_score(&o.score),"unresolved":o.unresolved})
         } else {
             insights = debrief(o, &v, s);
-            for (i, j) in room.previous.iter().enumerate() {
-                let pack = map(&room.pack, i + 1)?;
-                let previous = replay(&pack, j)?;
-                history.push(serde_json::to_value(previous.game().result())?);
-            }
+            history = verified;
             serde_json::to_value(o)?
         }
     } else {
@@ -202,16 +226,31 @@ fn report(room: &Room, s: &Session<'_>) -> Result<Value, Failure> {
     } else {
         serde_json::to_value(scores)?
     };
-    let cells:Vec<_>=p.cells().iter().enumerate().map(|(id,t)|{
-    let (q,r)=coord(id).unwrap_or_default();
-    let g=&p.rules().terrain[t.terrain];
-    json!({"label":label(id),"q":q,"r":r,"zone":t.zone,"terrain":g.name,"terrainId":t.terrain,"value":g.value,
-           "sensitivity":g.sensitivity,"access":g.access,"near":t.near,"links":t.links,"settlement":p.settlements().contains(&id)})
- }).collect();
+    let cells: Vec<_> = p
+        .cells()
+        .iter()
+        .enumerate()
+        .map(|(id, t)| {
+            let (q, r) = coord(id).unwrap_or_default();
+            let g = &p.rules().terrain[t.terrain];
+            json!({
+                "label": label(id), "q": q, "r": r, "zone": t.zone, "terrain": g.name,
+                "terrainId": t.terrain, "value": g.value, "sensitivity": g.sensitivity,
+                "access": g.access, "near": t.near, "links": t.links,
+                "settlement": p.settlements().contains(&id)
+            })
+        })
+        .collect();
     let actions: Vec<_> = v
         .legal_actions()
         .into_iter()
-        .map(|c| json!({"command":c,"preview":v.preview(&c).ok()}))
+        .map(|c| {
+            let mut preview = json!(v.preview(&c).ok());
+            if let Command::Patrol(z) = c {
+                preview["patrol"] = json!(patrol_preview(&v, z));
+            }
+            json!({"command":c,"preview":preview})
+        })
         .collect();
     let events: Vec<_> = s
         .journal()
@@ -219,17 +258,23 @@ fn report(room: &Room, s: &Session<'_>) -> Result<Value, Failure> {
         .iter()
         .enumerate()
         .filter_map(|(i, e)| {
-            e.event.as_ref().map(|ev|{
-   json!({"revision":i+1,"command":e.command,"hour":ev.hour,"text":ev.text,"delta":ev})
- })
+            e.event.as_ref().map(|ev| {
+                json!({
+                    "revision": i+1, "command": e.command,
+                    "hour": ev.hour, "text": ev.text, "delta": ev
+                })
+            })
         })
         .collect();
     let can_advance = quiet(&v) && room.mode != "coop";
-    Ok(
-        json!({"mode":room.mode,"pack":room.pack,"day":day,"days":if campaign{3}else{1},"history":history,
-    "view":v,"forecast":f,"events":events,"cells":cells,"actions":actions,"revision":room.journal.entries.len(),
-    "at":s.journal().entries.len(),"outcome":outcome,"insights":insights,"summary":summary,"canAdvance":can_advance}),
-    )
+    Ok(json!({
+        "mode": room.mode, "pack": room.pack, "day": day, "days": if campaign {3} else {1},
+        "history": history, "view": v, "forecast": f, "events": events,
+        "severity": p.rules().effective_severity(v.hour, &v.barriers),
+        "cells": cells, "actions": actions, "revision": room.journal.entries.len(),
+        "at": s.journal().entries.len(), "outcome": outcome, "insights": insights,
+        "summary": summary, "canAdvance": can_advance
+    }))
 }
 fn safe_score(s: &Score) -> Value {
     json!({"survived":s.survived,"loss":s.loss,"settlements":s.settlements,"casualties":s.casualties})
@@ -245,6 +290,7 @@ fn process(mut req: Request) -> Result<Value, Failure> {
     if day > 3 || room.scores.len() + 1 != day {
         return Err(Failure::Invalid);
     }
+    let history = verify_history(&room)?;
     let p = map(&room.pack, day)?;
     let mut s = replay(&p, &room.journal)?;
     let next;
@@ -279,7 +325,7 @@ fn process(mut req: Request) -> Result<Value, Failure> {
     if req.op != "seek" {
         room.journal = s.journal().clone();
     }
-    let public = report(&room, &s)?;
+    let public = report(&room, &s, history)?;
     Ok(json!({"public":public,"room":room}))
 }
 fn main() {

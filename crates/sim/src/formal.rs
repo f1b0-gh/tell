@@ -3,6 +3,13 @@
 use crate::{Command::*, rng::Domain, *};
 use serde::Serialize;
 
+/// Enumerate every primary zone and partner draw, in stable order.
+pub fn lead_vectors() -> Vec<[usize; 2]> {
+    (0..ZONES)
+        .flat_map(|first| (0..ZONES - 1).map(move |draw| crate::orders::lead(first, draw)))
+        .collect()
+}
+
 #[derive(Serialize)]
 struct Snapshot {
     hour: u8,

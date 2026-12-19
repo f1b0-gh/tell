@@ -6,8 +6,30 @@ use std::{
 use tell_host::*;
 use tell_sim::{Command::*, formal::trace, *};
 fn main() -> Result<(), Box<dyn Error>> {
-    let count: u64 = std::env::args().nth(1).ok_or("seed count")?.parse()?;
+    let argument = std::env::args().nth(1).ok_or("seed count")?;
     let mut out = io::BufWriter::new(io::stdout().lock());
+    if argument == "--trail-vectors" {
+        let pairs = formal::lead_vectors();
+        let gates: Vec<_> = (1..=3)
+            .flat_map(|day| [None, Some(false), Some(true)].map(|held| campaign_sealed(day, held)))
+            .collect();
+        let mut climate = builtin("planet")?.rules().clone();
+        let mut heat = Vec::new();
+        for base in 0..=3 {
+            climate.severity = base;
+            for hour in 1..=HOURS {
+                for count in 0..=SIZE {
+                    let mut barriers = [false; SIZE];
+                    barriers[..count].fill(true);
+                    heat.push(climate.effective_severity(hour, &barriers));
+                }
+            }
+        }
+        serde_json::to_writer(&mut out, &(pairs, (gates, heat)))?;
+        out.flush()?;
+        return Ok(());
+    }
+    let count: u64 = argument.parse()?;
     for name in ["valley", "test-basin"] {
         let p = builtin(name)?;
         for seed in 0..count {

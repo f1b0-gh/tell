@@ -294,7 +294,12 @@ fn process(mut req: Request) -> Result<Value, Failure> {
     let mut room = if req.op == "start" {
         begin(&req)?
     } else {
-        req.room.take().ok_or(Failure::Invalid)?
+        let mut saved = req.room.take().ok_or(Failure::Invalid)?;
+        // Only stored rooms migrate. Fresh requests must use the current pack name.
+        if saved.pack == "planet" {
+            saved.pack = "climate".into();
+        }
+        saved
     };
     let day = room.previous.len() + 1;
     if day > 3 || room.scores.len() + 1 != day {
@@ -350,5 +355,27 @@ fn main() {
     match input {
         Ok(value) => println!("{value}"),
         Err(err) => println!("{}", json!({"error":err.to_string()})),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn climate_is_the_only_new_name_and_legacy_rooms_resume() {
+        let start = |name| {
+            serde_json::from_value(json!({
+                "op":"start","pack":name,"seed":6,"scenario":"trail"
+            }))
+            .unwrap()
+        };
+        assert!(process(start("planet")).is_err());
+        let game = process(start("climate")).unwrap();
+        assert_eq!(game["public"]["pack"], "climate");
+        let mut old = game["room"].clone();
+        old["pack"] = json!("planet");
+        let req = serde_json::from_value(json!({"op":"view","room":old})).unwrap();
+        assert_eq!(process(req).unwrap(), game);
     }
 }

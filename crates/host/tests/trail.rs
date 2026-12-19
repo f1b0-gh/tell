@@ -30,7 +30,7 @@ fn new_terrain_and_bad_tuning() {
         "valley",
         "network",
         "wildfire",
-        "planet",
+        "climate",
         "frontier",
         "test-basin",
     ] {
@@ -167,14 +167,14 @@ fn archived_trail_day_replays_and_forks_at_every_revision() {
 #[test]
 fn only_climate_responds_to_elapsed_hours_and_mitigation() {
     let mut barriers = [false; SIZE];
-    for name in ["valley", "planet", "network", "frontier", "wildfire"] {
+    for name in ["valley", "climate", "network", "frontier", "wildfire"] {
         let p = builtin(name).unwrap();
         let base = p.rules().severity;
         assert_eq!(p.rules().effective_severity(1, &barriers), base);
         let hot = p.rules().effective_severity(9, &barriers);
-        assert_eq!(hot, if name == "planet" { 3 } else { base });
+        assert_eq!(hot, if name == "climate" { 3 } else { base });
     }
-    let p = builtin("planet").unwrap();
+    let p = builtin("climate").unwrap();
     barriers[..4].fill(true);
     assert_eq!(p.rules().effective_severity(9, &barriers), 2);
     barriers[..8].fill(true);

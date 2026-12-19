@@ -1,5 +1,7 @@
 # Does paying for evidence improve defence? Version 2 baseline
 
+> The archived runs predate the Climate rename. For byte comparisons on the original revision, use its pack identifier in place of `climate`. The archived records retain their original labels.
+
 These results and reproduction commands refer to Jujutsu revision `c659e6f3`. See [the v3 evaluation](balance.md) for the current rules and fresh seeds.
 
 **Paying for clues improved forecasts, but saving the order won more tactical comparisons.** On fresh seeds the informed policy beat the matched blind policy by 0.25–1.20 percentage points in net wins. Every 95% interval included zero. The informed policy also incurred two to four more casualties per 2,000 days than blind. The policy that saved the order beat the informed policy by 2.45–8.10 points, with all four intervals above zero in that direction.
@@ -62,7 +64,7 @@ python3 -B tools/experiment/test_analyze.py
 tools/experiment/run.sh 0..1000
 tools/experiment/run.sh 10000..12000
 cargo run --quiet --locked --release --bin dst -- --scenario mystery --packs valley --policies legacy,legacyblind --seeds 0..1000
-cargo run --quiet --locked --release --bin dst -- --scenario trail --seeds 0..25 --stress --packs valley,test-basin,wildfire,network,frontier,planet
+cargo run --quiet --locked --release --bin dst -- --scenario trail --seeds 0..25 --stress --packs valley,test-basin,wildfire,network,frontier,climate
 ```
 
 [The runner](../crates/host/src/bin/experiment.rs) emits one private JSON line per decision, including end-hour and ballot commands, followed by one per game. Every line carries the journal version, scenario, pack, seed and policy. Decision rows add the step, hour, budget, action, signal zone, observed case count, non-opening clue counts, presence estimate and any changed alternative. Game rows include the pack digest, cases, nonzero-risk close exposures, first settlement loss, full score, presence and activity, ballot hypothesis, Brier numerators, clue timing, later orders and replay result. Each game is audited and replayed before its rows are emitted.

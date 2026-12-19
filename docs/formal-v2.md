@@ -58,7 +58,7 @@ The [validator](../lean/Tell/Public.lean) decodes all thirteen command construct
 
 The earlier bounds on resources, signal, board, clock and incident history remain checked. The 73-command day bound includes EndHour and the ballot. Rejected probes consume no budget and do not count toward that bound.
 
-## Additional checks for Trail, campaign, Planet and v3
+## Additional checks for Trail, campaign, Climate and v3
 
 [Nine additional theorems](../lean/Tell/Trail.lean) check small rules separately from the full-day model. The [Lean vector generator](../lean/TrailVectors.lean) and Rust exporter compare their results over the entire input ranges below.
 

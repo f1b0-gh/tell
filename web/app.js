@@ -11,7 +11,7 @@ const unique = a => [...new Set(a)];
 const pct = n => `${n / 100}%`;
 const packs = {
   valley: 'Val d’Arven', wildfire: 'Wildfire', network: 'Network',
-  frontier: 'Frontier', planet: 'Planet', 'test-basin': 'Test Basin'
+  frontier: 'Frontier', climate: 'Climate', 'test-basin': 'Test Basin'
 };
 const modes = {solo:'Solo', campaign:'Campaign', coop:'Local co-op'};
 const scenarios = {
@@ -662,7 +662,7 @@ function guide() {
     <p>Keep your crew alive and guard five settlements for twelve hours. If all four crew or three settlements fall, the watch ends early.</p>
     <h3>First orders</h3>
     <p>Choose the flame. Ranged can clear the cell outright. Close always lowers intensity by one, but exposes a responder. Compare staging sites before confirming. A scout directly over the incident gives cover.</p>
-    ${game.pack === 'planet' ? `<p>Warming raises spread severity in hours 5 and 9. Every four barriers offset one increase. Current severity is ${game.severity} of 3.</p>` : ''}
+    ${game.pack === 'climate' ? `<p>Warming raises spread severity in hours 5 and 9. Every four barriers offset one increase. Current severity is ${game.severity} of 3.</p>` : ''}
     <p>End the hour when ready. Each untreated fire can spread and grow. A fire beside your post can remove a crew member. Wind travels toward the named direction.</p>
     ${view.spot_chance ? `<h3>Flare-ups</h3>
       <p>Early investigation checks three sites and marks one with a ! and the hour at risk. The opening flare chance is ${flareChance(0)}%. Later cases have a ${view.spot_chance}% chance. Even a contained incident can flare. Build a barrier for one more order while the site is clear and in sight. You can build two per hour. They last all day.</p>

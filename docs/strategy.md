@@ -17,7 +17,7 @@ The main comparison counts opening responses but does not force one. To check wh
 
 ## Playing the new rules
 
-On Valley, Test Basin, Wildfire and Planet, a new Mystery or Trail day uses v4. Journals through v3 retain their original rules, including after a fork or a new campaign day. Rescue, Quiet, Network and Frontier retain the earlier rules.
+On Valley, Test Basin, Wildfire and Climate, a new Mystery or Trail day uses v4. Journals through v3 retain their original rules, including after a fork or a new campaign day. Rescue, Quiet, Network and Frontier retain the earlier rules.
 
 - Dawn independently samples a level-2 fire one day in four and a flare chance of 5%, 35% or 65% with equal probability. Both are public. A Close order reduces intensity by one. One successful Ranged order clears either level.
 - The opening flare resolves at the end of hour 2. Surveying case 0 costs one order after containment. It gives a clue, checks three sites and marks one possible landing. A barrier there costs a second order. On Valley Trail try seed 3 for a low risk, 10 for high risk, or 4 for a level-2 fire. Later eligible cases use 35% and flare two hours after ignition, through hour 11.

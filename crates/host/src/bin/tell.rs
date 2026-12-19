@@ -7,10 +7,10 @@ use tell_host::*;
 use tell_sim::{Command::*, *};
 
 const HELP: &str = "Tell  ·  defend a valley for twelve hours
-  tell play [--pack valley|test-basin|wildfire|network|frontier|planet] [--scenario trail|mystery|rescue|quiet] [--seed 19]
+  tell play [--pack valley|test-basin|wildfire|network|frontier|climate] [--scenario trail|mystery|rescue|quiet] [--seed 19]
             [--policy wait|response|mixed|blind|saved|always|skip-dawn] [--save PATH]
   tell inspect --cell I3
-  tell replay FILE [--pack valley|test-basin|wildfire|network|frontier|planet]
+  tell replay FILE [--pack valley|test-basin|wildfire|network|frontier|climate]
   tell resume FILE [--save NEW_PATH]
   tell debug FILE [--at REVISION] [--save BRANCH_PATH]
 A journal contains private truth. Keep it local until play is over.";

@@ -12,7 +12,7 @@ Another 4,000 games compared forced first responses. Ranged won more often at le
 
 The opening at I3 is natural or accidental. Even with an active opponent, the opening can never be hostile. Later roots form independent cases. A spreading front belongs to its original case. Clearing a cell from that case yields a weak clue once. A paid investigation gives an independent draw from a second likelihood table and a sorted pair of zones. A hostile origin puts the home zone in the pair. An innocent origin can produce any pair, including one that happens to contain the home.
 
-On Valley, Test Basin, Wildfire and Planet, early investigation in Trail or Mystery also identifies a possible flare-up. Even a contained incident can flare at a separate cell. The opening is due at the end of hour 2. Later incidents can flare two hours after ignition, through hour 11. The day starts with four orders and a level-1 or level-2 fire. The briefing announces a 5%, 35% or 65% opening flare risk. All later cases use 35%. Protecting a clear surveyed site costs another order. Two barriers can be built each hour. See [the rules and study](strategy.md).
+On Valley, Test Basin, Wildfire and Climate, early investigation in Trail or Mystery also identifies a possible flare-up. Even a contained incident can flare at a separate cell. The opening is due at the end of hour 2. Later incidents can flare two hours after ignition, through hour 11. The day starts with four orders and a level-1 or level-2 fire. The briefing announces a 5%, 35% or 65% opening flare risk. All later cases use 35%. Protecting a clear surveyed site costs another order. Two barriers can be built each hour. See [the rules and study](strategy.md).
 
 The [opponent](../crates/sim/src/opponent.rs) is absent on one third of days in expectation. When present, it has a fixed home. Trail draws a profile uniformly once. A successful strike changes zone attention. Each profile still needs readiness, an eligible clear target and positive attack weight. A quiet day can include a waiting or deterred opponent.
 
@@ -40,7 +40,7 @@ Each [pack](../packs) supplies geometry, terrain, wind, evidence rates and a val
 | [wildfire](../packs/wildfire/rules.json) | Redwood Ridge increases natural starts and spread severity. |
 | [network](../packs/network/rules.json) | Night Shift spreads along explicit links at 75%. Physical neighbours alone cannot transmit. |
 | [frontier](../packs/frontier/rules.json) | Northwatch has independent starts and no spreading edges. Untreated cells still age. |
-| [planet](../packs/planet/rules.json) | Equinox increases spread severity in hours 5 and 9. Each four completed barriers offset one increase. Severity stays between the pack baseline and 3. |
+| [climate](../packs/climate/rules.json) | Equinox increases spread severity in hours 5 and 9. Each four completed barriers offset one increase. Severity stays between the pack baseline and 3. |
 
 ## Replay and shared sessions
 

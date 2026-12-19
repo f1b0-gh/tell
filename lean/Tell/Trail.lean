@@ -1,6 +1,6 @@
 import Std
 
-/-! Independent rules used by Trail and Planet. All inputs here are ordinary
+/-! Independent rules used by Trail and Climate. All inputs here are ordinary
 numbers or locked ballot results. No random generator or client is modelled. -/
 namespace Tell.Trail
 

@@ -4,7 +4,7 @@ Run the loopback server with `python3 tools/serve.py`. Start `python3 tools/agen
 
 ## Tools
 
-- `new_game` starts a solo day. Optional arguments are `pack`, `scenario` and a training `seed`. Choose valley, wildfire, network, frontier, planet or test-basin. Choose trail, mystery, rescue or quiet.
+- `new_game` starts a solo day. Optional arguments are `pack`, `scenario` and a training `seed`. Choose valley, wildfire, network, frontier, climate or test-basin. Choose trail, mystery, rescue or quiet.
 - `join` takes the second co-op seat with a single-use `invite`. The two players share observations and take turns. Observe again when your partner has played.
 - `observe` returns the public board, deck of observations, sorted action menu, timeline and revision. A cell is actionable using a current sighting, which has the same hour as the view. Terrain and barriers persist between hours.
 - `act` takes `revision` and one `command`. Copy the complete JSON value from an action. Use a unique string `requestId` for retries. A stale revision or rejected action spends nothing. Check `view.order_limit` and the actual remaining `view.orders` each hour. The free `"EndHour"` resolves new incidents, due flare-ups, spread, safety and post damage. Crew safety dominates survival, settlement losses, terrain loss and attribution in that order.

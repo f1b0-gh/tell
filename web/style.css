@@ -19,7 +19,7 @@
   --forest:#d6e0ef; --pine:#597a9b; --pasture:#bcd3fe; --fields:#b6dfcf;
   --track:#d8cdf2; --town:#f5cf9d; --rock:#c9ccd4; --ice:#e1e9ec;
 }
-:is([data-pack="wildfire"],[data-pack="frontier"],[data-pack="planet"]) {
+:is([data-pack="wildfire"],[data-pack="frontier"],[data-pack="climate"]) {
   color-scheme:dark; --focus:#9bd7fe; --green:#9bc59e;
   --ink:#f3f5f2; --sub:#c0cbc9; --contrast:#131818;
 }
@@ -35,7 +35,7 @@
   --forest:#526749; --pine:#253222; --pasture:#889368; --fields:#aea270;
   --track:#827869; --town:#998467; --rock:#666b5c; --ice:#446a78;
 }
-[data-pack="planet"] {
+[data-pack="climate"] {
   --bg:#0b1c2b; --paper:#102538; --map:#0a1d2b;
   --line:#34556f; --accent:#55d5c8; --selected:#153d4b;
   --forest:#4d9a73; --pine:#23543c; --pasture:#9bba64; --fields:#ddbf65;

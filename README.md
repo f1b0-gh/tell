@@ -72,9 +72,9 @@ End the hour even if you have orders left or no visible fires. Losing all four c
 | `mystery` (terminal default) | As in rescue, with a hidden opportunist on two thirds of days in expectation. |
 | `trail` (browser default) | A possible persistent adversary, free containment evidence, a stronger paid clue and two possible home zones. |
 
-The [opening, monitoring and targeting rules](docs/strategy.md) apply to Mystery and Trail in valley, test-basin, wildfire and planet. Network and frontier keep their own spread rules. Existing journals retain their original rules.
+The [opening, monitoring and targeting rules](docs/strategy.md) apply to Mystery and Trail in valley, test-basin, wildfire and climate. Network and frontier keep their own spread rules. Existing journals retain their original rules.
 
-Choose a [pack](docs/current.md#packs) with `--pack valley`, `test-basin`, `wildfire`, `network`, `frontier` or `planet`. The terminal defaults to valley and seed 19. To automate a full day, add `--policy mixed`, `saved`, `response`, `blind`, `always`, `skip-dawn` or `wait`. Compare `always` and `skip-dawn` to test spending an order on case 0.
+Choose a [pack](docs/current.md#packs) with `--pack valley`, `test-basin`, `wildfire`, `network`, `frontier` or `climate`. The terminal defaults to valley and seed 19. To automate a full day, add `--policy mixed`, `saved`, `response`, `blind`, `always`, `skip-dawn` or `wait`. Compare `always` and `skip-dawn` to test spending an order on case 0.
 
 ```sh
 cargo run --locked --bin tell -- play --scenario quiet --seed 20 --save day.journal.json

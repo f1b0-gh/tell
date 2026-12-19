@@ -129,7 +129,7 @@ I loaded the exported pages in headless Chrome with the bundled runtime and exte
 | Wildfire | The explicit 40% with cover versus 50% without | Explain the second roll separately. Two independent 40% exposures would mean 64% risk of at least one injury if both occur. |
 | IT | The conflict between prevention and rollback | Four root-cause bars split the three-family model. Map subtypes to families and define the change-freeze interaction explicitly. |
 | Military | Returning unit with an ambiguous failure | Its 30-turn clock, medic, battery and detection model require a compatibility ruleset before anyone can promise parity. |
-| Planet | Time horizon, uncertainty and political motives | The 27 × 14 sampling grid, 20 turns, national objectives and negotiations need a separate prototype. The canvas claim that only the skin changes does not hold. |
+| Climate | Time horizon, uncertainty and political motives | The 27 × 14 sampling grid, 20 turns, national objectives and negotiations need a separate prototype. The canvas claim that only the skin changes does not hold. |
 
 Design the missing screens now on paper. The player needs dawn briefing with priors, consequence preview, hourly changes, an attribution ballot, a loss explanation and a debrief that can switch between “what I saw” and “what happened”. Use a symbol and text for incident type, with intensity separately readable. The risk map needs a legend and a time horizon. A recommended action should never disclose a hidden cause through asset selection.
 

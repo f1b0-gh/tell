@@ -34,7 +34,7 @@ pub fn builtin(name: &str) -> Result<Pack, LoadError> {
         "wildfire" => decode(include_bytes!("../../../packs/wildfire/rules.json")),
         "network" => decode(include_bytes!("../../../packs/network/rules.json")),
         "frontier" => decode(include_bytes!("../../../packs/frontier/rules.json")),
-        "planet" => decode(include_bytes!("../../../packs/planet/rules.json")),
+        "climate" => decode(include_bytes!("../../../packs/climate/rules.json")),
         _ => Err(LoadError::Unknown(name.into())),
     }
 }

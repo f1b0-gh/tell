@@ -27,4 +27,4 @@ for journal in fixtures/replay/{v1,v2,v3,v4}.json; do
     "$target/release/tell" replay "$journal"
 done
 "$target/release/dst" --seeds 0..10 --scenario mystery
-"$target/release/dst" --stress --packs valley,test-basin,wildfire,network,frontier,planet --seeds 0..3 --scenario trail
+"$target/release/dst" --stress --packs valley,test-basin,wildfire,network,frontier,climate --seeds 0..3 --scenario trail

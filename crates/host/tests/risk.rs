@@ -7,7 +7,7 @@ fn patrol_previews_track_the_actual_public_forecast() {
         "wildfire",
         "test-basin",
         "network",
-        "planet",
+        "climate",
         "frontier",
     ] {
         let p = builtin(name).unwrap();

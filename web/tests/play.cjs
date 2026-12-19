@@ -289,7 +289,7 @@ async function run(url,browser) {
   await flare(p);
   await loss(p);
   console.log('Retry, debrief, replay, flare protection and early loss passed');
-  for (const pack of ['network','frontier','planet','wildfire','test-basin']) {
+  for (const pack of ['network','frontier','climate','wildfire','test-basin']) {
     await start(p,'solo','trail',0,pack);
     assert.equal(await p.locator('body').getAttribute('data-pack'),pack);
   }

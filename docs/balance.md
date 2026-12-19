@@ -1,12 +1,14 @@
 # Balance in Tell v3
 
+> The archived runs predate the Climate rename. For byte comparisons on the original revision, use its pack identifier in place of `climate`. The archived records retain their original labels.
+
 This study and its commands describe the rules at `da080f97`. See [strategic depth](strategy.md) for v4.
 
 **Paying for a clue can now prevent a specific loss.** In 24,000 fresh games on Valley and Test Basin, the informed policy beat both controls in net tactical wins on both maps and both scenarios. It lost fewer crew members on average in each comparison. The [earlier rules](experiment.md) rewarded saving the investigation order.
 
 ## Playing the change
 
-On Trail or Mystery in Valley, Test Basin, Wildfire and Planet, contain an incident, then investigate it while there is still time to act. The survey checks three sites and marks one possible flare-up with its deadline. Build a barrier there for one more order or spend the order elsewhere. The survey shows the sites for the current hour. If you wait and lose sight, you need a fresh report to build.
+On Trail or Mystery in Valley, Test Basin, Wildfire and Climate, contain an incident, then investigate it while there is still time to act. The survey checks three sites and marks one possible flare-up with its deadline. Build a barrier there for one more order or spend the order elsewhere. The survey shows the sites for the current hour. If you wait and lose sight, you need a fresh report to build.
 
 For a reproducible choice, play Valley Trail seed 0. Use `close I3 0 I4`, then `investigate 0`. End hours 1 and 2. Compare with a branch that adds `prevent H6` before ending hour 1. Check the original case after the ballot. The unprotected branch ignites at H6 and the protected branch stops the flare. On seed 2, the site is G6 and no spark arrives. The player sees the probability in both games.
 
@@ -54,16 +56,16 @@ The primary test required the lower net interval against Blind to exceed zero wi
 
 ## Additional maps
 
-After the freeze, a separate Trail sample on seeds 30000 through 30499 added 3,000 verified games. Wildfire gained +17.20 [10.00, 24.40] points against Blind and +10.80 [3.00, 19.20] against Saved. Planet gained +22.20 [14.40, 29.20] and +6.00 [−2.00, 14.00] respectively. Planet’s comparison with Saved was inconclusive in this smaller sample.
+After the freeze, a separate Trail sample on seeds 30000 through 30499 added 3,000 verified games. Wildfire gained +17.20 [10.00, 24.40] points against Blind and +10.80 [3.00, 19.20] against Saved. Climate gained +22.20 [14.40, 29.20] and +6.00 [−2.00, 14.00] respectively. Climate’s comparison with Saved was inconclusive in this smaller sample.
 
 The [follow-up](evidence/maps-v3.jsonl) used fresh seeds 40000 through 41999 on **both** maps after seeing the smaller results. No rules or policies changed. These 12,000 verified Trail games added 584,596 commands. The intervals for net wins now clear zero against both controls on each map. Keep these exploratory checks separate from the four main groups.
 
 | Map | vs Blind W / T / L | Net [95% CI] | vs Saved W / T / L | Net [95% CI] | Casualties, Mixed / Blind / Saved |
 |---|---:|---:|---:|---:|---:|
 | Wildfire | 949 / 572 / 479 | +23.50 [19.90, 27.00] | 978 / 252 / 770 | +10.40 [6.30, 14.30] | 1,576 / 1,705 / 1,644 |
-| Planet | 968 / 579 / 453 | +25.75 [22.05, 29.15] | 952 / 296 / 752 | +10.00 [6.20, 13.75] | 1,315 / 1,503 / 1,399 |
+| Climate | 968 / 579 / 453 | +25.75 [22.05, 29.15] | 952 / 296 / 752 | +10.00 [6.20, 13.75] | 1,315 / 1,503 / 1,399 |
 
-Mixed survived 84.0% of days on Wildfire and 91.2% on Planet. The mean casualty difference against Saved on Wildfire was −0.034 per day with a 95% interval of [−0.080, 0.0125]. These maps offer more pressure than the main pair.
+Mixed survived 84.0% of days on Wildfire and 91.2% on Climate. The mean casualty difference against Saved on Wildfire was −0.034 per day with a 95% interval of [−0.080, 0.0125]. These maps offer more pressure than the main pair.
 
 ## Remaining questions
 
@@ -73,7 +75,7 @@ Mixed survived 84.0% of days on Wildfire and 91.2% on Planet. The mean casualty 
 
 ## Determinism and reproduction
 
-The rules and clients are in Jujutsu revision `8303ab4c8a36`. The recorded runs used Linux x86-64, Rust 1.99.1, Python 3.12.3 and Lean 4.36.0. The first six groups ran on the frozen experiment build. After factoring out the three functions checked by Lean and adding the public event text, 120 development games on the two main maps produced byte-identical decision and outcome rows. The larger Wildfire and Planet runs used that later build.
+The rules and clients are in Jujutsu revision `8303ab4c8a36`. The recorded runs used Linux x86-64, Rust 1.99.1, Python 3.12.3 and Lean 4.36.0. The first six groups ran on the frozen experiment build. After factoring out the three functions checked by Lean and adding the public event text, 120 development games on the two main maps produced byte-identical decision and outcome rows. The larger Wildfire and Climate runs used that later build.
 
 [The simulation](../crates/sim/src/spot.rs) orders the distance-three ring by proximity to a settlement, breaking ties by cell ID. It keeps up to five sites, rotates by a dedicated draw and samples three positions at even intervals. The paid sign selects one of those positions. A separate spark draw determines whether it can ignite. Independent starts reserve their cells first. Competing flares resolve in original incident order, then old fires spread. A flare belongs to its original case and cannot spread or make a new case during the same update. The debrief distinguishes no spark, occupation, a blocked spark and ignition. The aggregate spread count includes flares, and the flared count reports that subset separately.
 
@@ -83,12 +85,12 @@ The rules and clients are in Jujutsu revision `8303ab4c8a36`. The recorded runs 
 set -euo pipefail
 {
   tools/experiment/run.sh 20000..22000
-  for pack in wildfire planet; do
+  for pack in wildfire climate; do
     cargo run --quiet --locked --release --bin experiment -- "$pack" trail 30000..30500 |
       python3 -B tools/experiment/analyze.py 30000..30500
   done
 } | cmp - docs/evidence/balance-v3.jsonl
-for pack in wildfire planet; do
+for pack in wildfire climate; do
   cargo run --quiet --locked --release --bin experiment -- "$pack" trail 40000..42000 |
     python3 -B tools/experiment/analyze.py 40000..42000
 done | cmp - docs/evidence/maps-v3.jsonl

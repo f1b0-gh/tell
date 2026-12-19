@@ -81,7 +81,7 @@ impl Tuning {
 }
 
 impl crate::RawPack {
-    /// Planet warms once every four elapsed hours. Each four completed
+    /// Climate warms once every four elapsed hours. Each four completed
     /// barriers offset one increment. Only public facts enter this rule.
     pub fn effective_severity(&self, hour: u8, barriers: &[bool]) -> u8 {
         if self.tuning.spread != Spread::Climate {

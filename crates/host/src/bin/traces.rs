@@ -13,7 +13,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let gates: Vec<_> = (1..=3)
             .flat_map(|day| [None, Some(false), Some(true)].map(|held| campaign_sealed(day, held)))
             .collect();
-        let mut climate = builtin("planet")?.rules().clone();
+        let mut climate = builtin("climate")?.rules().clone();
         let mut heat = Vec::new();
         for base in 0..=3 {
             climate.severity = base;

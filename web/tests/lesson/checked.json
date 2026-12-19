@@ -7,14 +7,14 @@
       "id": "close.h3",
       "line": 33,
       "binding": "close.preview.web",
-      "artifact": "c6529a86921c7878ceeab7c5fdf887d7add7ea1c3d8632eb285c423084882b92",
+      "artifact": "e192819ec3574293f063fadfe06d222f7cceea146f52eddca55cbddd9c979edb",
       "digest": "79affb08e6d5c46ca5e5ceb863e22e3e29e4ebb3e79c4dcdd1ff63ccd2b55bd4"
     },
     {
       "id": "close.i2",
       "line": 34,
       "binding": "close.preview.web",
-      "artifact": "c6529a86921c7878ceeab7c5fdf887d7add7ea1c3d8632eb285c423084882b92",
+      "artifact": "e192819ec3574293f063fadfe06d222f7cceea146f52eddca55cbddd9c979edb",
       "digest": "4dae984543f6cd30fe62331e9e23ad8a30c3fe5cbd4c99cbd0c4d9121d2441e8"
     }
   ]

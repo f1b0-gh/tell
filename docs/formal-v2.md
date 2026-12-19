@@ -46,7 +46,7 @@ For the layer split, changing only the production `percent_hit` comparison from 
 
 The [original v4 axiom report](evidence/rust-v4.txt) covers the eleven theorems from before the layer split. In an isolated negative control, changing the landing comparison in Rust from `>=` to `>` first caused a translation difference. After regenerating the altered translation, the landing proof itself failed at the threshold.
 
-The success conditions exclude a Rust arithmetic failure in the translated computations under the stated assumptions. They rely on the translation, Aeneas library models and Lean's kernel. This is a source-level check of nine functions. It does not certify the Rust compiler, the executable, the random number generator, the calling code, or a full `Game::step`.
+The success conditions exclude arithmetic failure in the translated computations under the stated assumptions. These source-level proofs rely on the translation, Aeneas library models and Lean's kernel. The Rust compiler, executable, random number generator, calling code and full `Game::step` remain outside their scope.
 
 ## What Lean proves
 

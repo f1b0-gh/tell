@@ -6,6 +6,10 @@ Defend five settlements through a twelve-hour day. Spend limited orders on scout
 
 Use Node 26 LTS with npm, [uv](https://docs.astral.sh/uv/) for the room API and [rustup](https://rustup.rs/) for Rust. From the repository root, install the locked packages and build the Astrok frontend once. Rebuild after changing the engine, packs, game interface or field guide.
 
+If you use nvm, run `nvm install` once from the repository root. In each new shell,
+run `nvm use` before building or testing. If your shell cannot find nvm, load it first
+with `. "${NVM_DIR:-$HOME/.nvm}/nvm.sh"`. Check that `node --version` starts with `v26.`.
+
 ```sh
 npm ci --prefix web --ignore-scripts
 rustup target add wasm32-wasip1
@@ -169,7 +173,7 @@ Private reports stay in ignored `local/exploration/`. Pass an absolute trace pat
 ## Evidence and design
 
 - [Gameplay layers and pack configuration](docs/layers.md)
-- [Roadmap after v4](docs/roadmap.md) and [next implementation plan for response safety](docs/superpowers/plans/2026-12-19-response-safety.md)
+- [What comes next](docs/roadmap.md#what-to-do-next), [criteria for completing the Valley pilot](docs/roadmap.md#decision-on-d) and [response proof plan](docs/superpowers/plans/2026-12-19-response-safety.md)
 - [Current implementation and limits](docs/current.md) and [formal coverage](docs/formal-v2.md)
 - [Strategic depth and 52,000 games](docs/strategy.md)
 - [Balance changes and paired results](docs/balance.md), [earlier experiment](docs/experiment.md) and [human playtest script](docs/playtests/pilot.md)

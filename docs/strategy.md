@@ -119,3 +119,64 @@ done | cmp - docs/evidence/opening-v4.jsonl
 ```
 
 The six-arm evaluation ran on the frozen rules before the pure Rust functions for the Aeneas proofs were extracted. The later change separated evaluation of the same public flags and addressed rolls from the code that gathers them. An independent check compared all six result rows byte for byte before and after the refactor for seeds 0 through 95 in each of the four settings. All 2,304 rows matched. The first-response study used the extracted functions.
+
+## Planned experiments for milestone D
+
+These are proposed comparisons under the [v4 roadmap](roadmap.md#decision-on-d).
+The results above come from earlier samples. Prepare the analysis on development data.
+Run the fresh comparisons once the [response and replay checks](roadmap.md#1-prove-the-response-calculations)
+pass. Keep v4 rules, pack digests and addressed draws fixed across policies.
+
+### When to open with Close
+
+**Primary question.** At level 1, does guaranteed containment at high flare risk leave
+enough time to investigate and protect the site to justify the cost of Close?
+
+| Trail opening policy | 5% flare risk | 35% | 65% |
+|---|---|---|---|
+| Current Mixed | Close | Close | Close |
+| Conditional | Ranged | Ranged | Close |
+| Ranged control | Ranged | Ranged | Ranged |
+
+- Reserve seeds `70000..72000` (end exclusive) for all three policies on Valley and Test Basin.
+  Compare level-1 openings by map, with Valley primary. Reuse Mixed's exact Close role and
+  approach. Resume Mixed after one order. Keep the level-2 choice fixed.
+- Extend [the experiment](../crates/host/src/bin/experiment.rs) and [paired analysis](../tools/experiment/opening.py).
+  Record containment hour, survey opportunity, injury source and final tactical outcome.
+  Restore one kit, shot or responder at a time in a copy of the public view. Use
+  `PlayerView::check` to find the first later order that becomes legal. Include days with
+  no lost option. A lost option alone cannot explain a loss.
+- In a separate sample, fork the first later decision with one shot left and both responses
+  legal for the same fire. Try each, then resume Mixed. Report eligible days and separate
+  covered and uncovered fires. Treat small subgroups as exploratory.
+
+**Policy decision.** Use the [tactical criterion](roadmap.md#evidence-and-release-rules). Recommend
+the conditional opening only if it beats both controls. Otherwise recommend Ranged if it
+beats Mixed. In all other cases retain Mixed. Require replication before generalizing across
+maps. If Close only helps later, explain when to reserve it. If no tested condition favors
+it, propose one isolated change to its cost or effect for a new rules experiment.
+
+### The value of signs
+
+In [48,000 games](#main-results), Mixed beat Blind by 22.25–25.50 net tactical
+points with fewer casualties. Blind discards both case evidence and warnings. To isolate
+the effect of signs, add a control to [the study](../tools/experiment/depth.py) that uses
+Mixed's survey purchase rule and retains purchases, sightings, warnings and watch readings.
+Withhold weak signs, paid signs and zone leads from its forecast and orders.
+
+Count changed legal orders on identical public histories separately from full-day wins.
+Claim a tactical benefit from signs only if Mixed beats this control under the paired
+criterion. Otherwise revisit later patrol choices before adding clue types.
+
+### Calibration after a quiet watch
+
+The [v4 forecast](#reading-the-opponent) estimated about 56% presence in the
+50–60% band. Actual presence was 46–49%. Compare [the current forecast](../crates/host/src/forecast.rs)
+with a candidate that allows a deterred attempt to remain ready. Only a strike forces
+cooldown. Distinguish missing and quiet hours. Compare identical public histories before
+testing changed orders in complete games.
+
+Require the upper 95% paired bootstrap limit for the change in Brier score to be below
+zero. Report calibration by band, group sizes and errors on absent, active and silent days.
+If fewer false calls come with more missed silent opponents, keep the default pending a
+documented trade-off.

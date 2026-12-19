@@ -1,0 +1,159 @@
+use crate::{
+    rng::{Dice, Domain},
+    *,
+};
+use serde::Serialize;
+
+#[derive(Clone)]
+pub struct Game<'a> {
+    pub(crate) pack: &'a Pack,
+    pub(crate) s: State,
+    pub(crate) dice: Dice,
+}
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct State {
+    pub setup: Setup,
+    pub phase: Phase,
+    pub hour: u8,
+    pub orders: u8,
+    pub post: Cell,
+    pub ranged: u8,
+    pub close: u8,
+    pub units: [Unit; 3],
+    pub crew: [Crew; 4],
+    pub exposures: [Option<Exposure>; 4],
+    pub visibility: [u8; ZONES],
+    pub watched: [bool; ZONES],
+    pub reports: [bool; ZONES],
+    pub board: Vec<Occupancy>,
+    pub barriers: Vec<bool>,
+    pub damped: Vec<bool>,
+    pub roots: Vec<Root>,
+    pub handles: Vec<usize>,
+    pub cases: Vec<CaseView>,
+    pub seen: Vec<Option<Sighting>>,
+    pub opponent: Option<usize>,
+    pub cooldown: bool,
+    pub decisions: Vec<Decision>,
+    pub outcome: Option<Outcome>,
+}
+
+impl<'a> Game<'a> {
+    pub fn new(pack: &'a Pack, setup: Setup) -> Self {
+        let dice = Dice::new(setup.seed);
+        let opponent = (setup.scenario == Scenario::Mystery
+            && dice.roll(Domain::Presence, 0, 0, 0, 3) != 0)
+            .then(|| dice.roll(Domain::Home, 0, 0, 0, ZONES as u32) as usize);
+        let mut s = State {
+            setup,
+            phase: Phase::Playing,
+            hour: 1,
+            orders: 5,
+            post: CENTER,
+            ranged: 8,
+            close: 4,
+            units: [Unit {
+                position: Position::Base,
+                endurance: 8,
+            }; 3],
+            crew: [Crew {
+                fit: true,
+                fatigue: 0,
+                committed: false,
+            }; 4],
+            exposures: [None; 4],
+            visibility: [0; ZONES],
+            watched: [false; ZONES],
+            reports: [false; ZONES],
+            board: vec![Occupancy::Clear; SIZE],
+            barriers: vec![false; SIZE],
+            damped: vec![false; SIZE],
+            roots: vec![],
+            handles: vec![],
+            cases: vec![],
+            seen: vec![None; SIZE],
+            opponent,
+            cooldown: false,
+            decisions: vec![],
+            outcome: None,
+        };
+        let origin = if dice.roll(Domain::Opening, 0, 0, 0, 2) == 0 {
+            Origin::Natural
+        } else {
+            Origin::Accidental
+        };
+        s.ignite(pack.opening, origin);
+        s.see(pack.opening);
+        s.observe_base(pack);
+        Self { pack, s, dice }
+    }
+    pub fn result(&self) -> Option<&Outcome> {
+        self.s.outcome.as_ref()
+    }
+    pub fn step(&self, cmd: &Command) -> Result<Self, Rejection> {
+        let view = self.view();
+        view.check(cmd)?;
+        let mut next = self.clone();
+        match cmd {
+            Command::EndHour => next.end_hour(),
+            Command::Ballot { present, calls } => next.finish(*present, calls),
+            _ => next.apply(cmd, view.preview(cmd)?)?,
+        }
+        Ok(next)
+    }
+}
+impl State {
+    pub fn ignite(&mut self, cell: Cell, origin: Origin) {
+        let root = self.roots.len();
+        self.roots.push(Root {
+            cell,
+            origin,
+            hour: self.hour,
+        });
+        self.board[cell] = Occupancy::Fire(root, 1);
+    }
+    pub fn see(&mut self, id: Cell) {
+        let state = match self.board[id] {
+            Occupancy::Fire(root, level) => {
+                let handle = self
+                    .handles
+                    .iter()
+                    .position(|&i| i == root)
+                    .unwrap_or_else(|| {
+                        self.handles.push(root);
+                        self.cases.push(CaseView {
+                            first: id,
+                            spotted: self.hour,
+                            handled: false,
+                            clue: None,
+                        });
+                        self.cases.len() - 1
+                    });
+                Occupancy::Fire(handle, level)
+            }
+            other => other,
+        };
+        self.seen[id] = Some(Sighting {
+            hour: self.hour,
+            state,
+        });
+    }
+    pub fn observe(&mut self, at: Cell, radius: u8) {
+        for id in 0..SIZE {
+            if distance(at, id) <= radius {
+                self.see(id)
+            }
+        }
+    }
+    pub fn observe_base(&mut self, p: &Pack) {
+        self.observe(self.post, 1);
+        if let Some(id) = self.units[2].active() {
+            self.observe(id, 2);
+        }
+        for &id in &p.settlements {
+            if self.board[id] != Occupancy::Clear {
+                self.see(id)
+            }
+        }
+    }
+}

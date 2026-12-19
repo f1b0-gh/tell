@@ -18,6 +18,7 @@
     "@astrojs/markdown-remark": "7.3.9",
     "@astrokjs/astro": "file:vendor/astrokjs-astro-0.1.0-beta.1.tgz",
     "@astrokjs/okf": "file:vendor/astrokjs-okf-0.1.0-beta.1.tgz",
+    "@astrokjs/pwa": "file:vendor/astrokjs-pwa-0.1.0-beta.1.tgz",
     "@astrokjs/runtime": "file:vendor/astrokjs-runtime-0.1.0-beta.1.tgz",
     "@astrokjs/worker": "file:vendor/astrokjs-worker-0.1.0-beta.1.tgz",
     "@solidjs/web": "2.0.5",

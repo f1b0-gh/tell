@@ -1,14 +1,17 @@
-import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { copyFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { resolve } from 'node:path';
+import { writePwa } from '@astrokjs/pwa';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { loadDeployment, writeDeploymentManifest } from '@astrokjs/astro/deployment';
 import { apple } from './game/display.js';
 
 // Run after Astrok's static inventory. Never walk the source tree or cache a live room.
-export function offlineGuide() {
+export function offlinePlay() {
   return {
-    name: 'tell-offline-guide',
+    name: 'tell-offline-play',
     hooks: {
       'astro:build:done': async ({ dir }) => {
         const directory = fileURLToPath(dir);
@@ -26,38 +29,55 @@ export function offlineGuide() {
             .resize(size)
             .png()
             .toFile(fileURLToPath(new URL(src, dir)));
-          icons.push({ src, sizes: size + 'x' + size, type: 'image/png' });
-          reviewed.add(base + src);
+          icons.push({ src: base + src, sizes: size + 'x' + size, type: 'image/png' });
         }
-        const start = base + 'guide/';
-        const app = {
-          name: 'Tell field guide',
-          short_name: 'Tell',
-          id: start,
-          start_url: start,
-          scope: base,
-          display: 'standalone',
-          theme_color: '#f3eddf',
-          background_color: '#fffbf1',
-          icons,
-        };
-        await writeFile(new URL('tell.webmanifest', dir), JSON.stringify(app) + '\n');
-        reviewed.add(base + 'tell.webmanifest');
-        reviewed.add(base + 'okf/search.json');
-        reviewed.add(base + 'okf/manifest.json');
-        const { files } = await writeDeploymentManifest(directory, base);
-        const entries = files
-          .filter(
-            (file) =>
-              file.routes.some((r) => reviewed.has(r)) ||
-              (file.path.startsWith('_astro/') && ['text/javascript', 'text/css'].includes(file.mime)),
-          )
-          .map(({ routes, sha256 }) => ({ routes, sha256 }));
-        const template = await readFile(new URL('./guide-worker.js', import.meta.url), 'utf8');
-        const version = createHash('sha256').update(JSON.stringify(entries)).update(template).digest('hex');
-        const prelude = 'const catalog = ' + JSON.stringify({ entries, base, version }) + ';\n';
-        await writeFile(new URL('guide-worker.js', dir), prelude + template);
+        // Compile the same request processor that runs behind the native room API.
+        const { stdout } = await promisify(execFile)(
+          'cargo',
+          [
+            'rustc',
+            '--release',
+            '--locked',
+            '--target',
+            'wasm32-wasip1',
+            '-p',
+            'tell-host',
+            '--bin',
+            'table',
+            '--message-format=json-render-diagnostics',
+            '--',
+            '-C',
+            'link-arg=--max-memory=67108864',
+            '-C',
+            'strip=symbols',
+          ],
+          { cwd: process.env.TELL_ROOT || resolve('..') },
+        );
+        const wasm = stdout
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line))
+          .find((record) => record.target?.name === 'table' && record.executable);
+        if (!wasm) throw Error('Missing Tell WebAssembly engine');
+        await copyFile(wasm.executable, new URL('table.wasm', dir));
+        for (const path of ['solo/', 'offline/', 'okf/search.json', 'okf/manifest.json', 'table.wasm'])
+          reviewed.add(base + path);
         await writeDeploymentManifest(directory, base);
+        await writePwa(directory, {
+          namespace: 'tell-guide',
+          manifestFile: 'tell.webmanifest',
+          workerFile: 'guide-worker.js',
+          name: 'Tell',
+          shortName: 'Tell',
+          start: base + 'guide/',
+          offlinePage: base + 'offline/',
+          themeColor: '#f3eddf',
+          backgroundColor: '#fffbf1',
+          icons,
+          include: (file) =>
+            file.routes.some((r) => reviewed.has(r)) ||
+            (file.path.startsWith('_astro/') && ['text/javascript', 'text/css'].includes(file.mime)),
+        });
       },
     },
   };

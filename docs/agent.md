@@ -34,6 +34,7 @@ Run the [policy tests](../tools/test_pdp.py) and the [browser checks](../web/tes
 ```bash
 tools/verify_pdp.sh
 npm ci --prefix web --ignore-scripts
+rustup target add wasm32-wasip1
 npm --prefix web run build
 npm --prefix web test
 TELL_PDP="${CARGO_TARGET_DIR:-$PWD/target}/debug/tell-pdp" npm --prefix web run test:e2e

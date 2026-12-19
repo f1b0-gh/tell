@@ -3,8 +3,9 @@ import { loadDeployment } from '@astrokjs/astro/deployment';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 const dist = fileURLToPath(new URL('./dist/', import.meta.url));
-function policy(scripts) {
+function policy({ scripts, path }) {
   const hashes = scripts.map((hash) => "'" + hash + "'");
+  if (path.startsWith('_astro/solo.worker-') && path.endsWith('.js')) hashes.unshift("'wasm-unsafe-eval'");
   return [
     "default-src 'self'",
     ["script-src 'self'", ...hashes].join(' '),
@@ -42,7 +43,7 @@ export async function createFrontend(apiPort, directory = dist) {
       res.writeHead(200, {
         'Content-Type':
           asset.file.mime + (/^(text\/|application\/json)/.test(asset.file.mime) ? '; charset=utf-8' : ''),
-        'Content-Security-Policy': policy(asset.file.scripts),
+        'Content-Security-Policy': policy(asset.file),
         'Content-Length': asset.body.length,
       });
       return res.end(asset.body);

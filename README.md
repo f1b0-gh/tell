@@ -4,10 +4,11 @@ Defend five settlements through a twelve-hour day. Spend limited orders on scout
 
 ## Play in the browser
 
-Use Node 24 with npm, [uv](https://docs.astral.sh/uv/) for the room API and [rustup](https://rustup.rs/) for Rust. From the repository root, install the locked packages and build the Astrok frontend once. Rebuild after changing the game interface or field guide.
+Use Node 24 with npm, [uv](https://docs.astral.sh/uv/) for the room API and [rustup](https://rustup.rs/) for Rust. From the repository root, install the locked packages and build the Astrok frontend once. Rebuild after changing the engine, packs, game interface or field guide.
 
 ```sh
 npm ci --prefix web --ignore-scripts
+rustup target add wasm32-wasip1
 npm --prefix web run build
 npm --prefix web start
 ```
@@ -33,7 +34,9 @@ On a phone, tap a hex to see a magnified selection. Tap the strip below the map 
 
 After you switch apps, Tell checks the seat with the host. A changed revision or revoked grant clears the pending order. If a reply is lost, keep the tab open and select **Retry**. Tell resends the original request with its original revision and ID so the host can return a saved receipt. Reloading the tab discards that pending request and loads the saved seat.
 
-Select **Save guide offline** at the bottom of a guide article to keep this version on the device. You can also use your browser's install or Add to Home Screen command where available. Open the guide once on the same origin before disconnecting. Reading and search work offline. Practice and live orders require the host. Close all Tell tabs to let a waiting guide update replace the old copy.
+For offline play, open the [field guide](http://127.0.0.1:8859/guide/) on the device while connected. Select **Save guide and solo offline** at the bottom of an article and wait for confirmation. Choose **Play solo offline** to start or resume [a game on this device](http://127.0.0.1:8859/solo/). The guide, search, **Practice offline** example, solo orders, built-in policies, timeline and branching work without a connection. You can also use your browser's install or Add to Home Screen command. Close all Tell tabs to apply a waiting update.
+
+Offline solo uses the Rust engine compiled to WebAssembly. Saves stay in this browser's IndexedDB for the same origin and path prefix. Clearing site data or browser storage eviction can erase them. Reconnecting never uploads a save or sends orders to the host. Open the live watch for shared rooms, campaigns and investigator access.
 
 For optional delegation, launch with `npm --prefix web start -- --pdp`. In Solo, open **Agent → Grant investigator access**. A [local investigator](docs/agent.md#delegate-investigations) can read the board during hours 3–5 and spend up to two orders on investigations. You keep the ballot. Only this optional worker needs Git read access to the private `f1b0-gh/lo-commons` repository to fetch `lo-pdp` on first build.
 
@@ -137,7 +140,7 @@ npm --prefix web run test:mobile
 npm --prefix web run test:offline
 ```
 
-The [touch tests](web/tests/mobile.mjs) use Chromium and WebKit emulation. The [offline test](web/tests/offline.mjs) installs the guide worker under `/training/` in Chromium and verifies cache replacement after a source is retired. A real device must reach the same host over a secure connection. The default loopback server is local to the device running it.
+The [touch tests](web/tests/mobile.mjs) use Chromium and WebKit emulation and verify a solo order and reload after stopping the server. The [engine comparisons](web/tests/wasm.test.mjs) check native and WebAssembly responses across packs and scenarios. The [offline test](web/tests/offline.mjs) installs Tell under `/training/` in Chromium and exercises a lost reply, conflicting tabs, branching and an upgrade while the live API is unavailable. A real device must reach the same host over a secure connection. The default loopback server is local to the device running it.
 
 The [guide search](web/src/search.js) uses Astrok's local matcher for small indexes. Larger public indexes use a dedicated worker only after someone searches. If the worker is blocked, the guide still offers ordinary links. Search receives public text and a query. The host remains responsible for room commands and authorization.
 

@@ -9,12 +9,16 @@ import {
 import { exampleInputs } from '@astrokjs/okf/browser';
 import { modes, packs, units } from './display.js';
 import { boardSvg } from './board.js';
+import { soloTransport } from './solo.js';
 
 // One owner for requests, retries and navigation. The host supplies the
 // projection. A render only publishes an immutable snapshot for this view.
-export function startSession(root, publish, showDialog, report, examples) {
+export function startSession(root, publish, showDialog, report, examples, local = false) {
   const controller = new AbortController();
   const { signal } = controller;
+  const solo = local && soloTransport(signal);
+  const available = () => local || navigator.onLine;
+  let localSeats = [];
   const $ = (id) => root.querySelector('#' + CSS.escape(id));
   let game,
     view,
@@ -136,10 +140,11 @@ export function startSession(root, publish, showDialog, report, examples) {
     selectedCase = fire?.[0] ?? view.cases.findLastIndex((c) => c.first === i);
     if (!keepTab) chooseTab('orders');
   }
-  const saved = () => JSON.parse(sessionStorage.getItem('tell-sessions') || '[]');
+  const saved = () => (local ? localSeats : JSON.parse(sessionStorage.getItem('tell-sessions') || '[]'));
   function setup() {
     showDialog({
       kind: 'setup',
+      local,
       title: 'New game',
       seats: saved(),
       pack: game?.pack,
@@ -262,7 +267,12 @@ export function startSession(root, publish, showDialog, report, examples) {
       });
     const title = [packs[game.pack], modes[game.mode], view.scenario, 'Day ' + game.day, 'Hour ' + view.hour];
     if (game.mode === 'coop') title.push('Seat ' + (game.seat + 1));
-    if (!reviewing()) {
+    if (local) {
+      localSeats = data.seats.map(({ token, pack, scenario, hour, revision }) => ({
+        token,
+        title: [packs[pack], scenario, 'Hour ' + hour, 'Decision ' + revision].join(' · '),
+      }));
+    } else if (!reviewing()) {
       completedCoop = game.mode === 'coop' && view.phase === 'Revealed';
       const bookmarks = saved().filter(
         (s) => s.token !== game.token && !(op === 'next' && s.token === prior.token),
@@ -317,6 +327,10 @@ export function startSession(root, publish, showDialog, report, examples) {
     pendingOp,
     generation = 0;
   async function transport(bytes, owner) {
+    if (solo) return solo(bytes, owner);
+    const body = JSON.parse(typeof bytes === 'string' ? bytes : new TextDecoder().decode(bytes));
+    if (body.token?.startsWith('local-'))
+      return { status: 'rejected', error: new Error('Open offline solo to resume that game.') };
     const response = await fetch('/api', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -345,7 +359,12 @@ export function startSession(root, publish, showDialog, report, examples) {
   }
   const commands = createCommandQueue({
     makeRequestId: () => crypto.randomUUID(),
-    encode: (body, requestId) => JSON.stringify({ ...body, requestId }),
+    encode: (body, requestId) => {
+      // Pick the seed once, before the queue freezes the request for retry.
+      if (local && body.op === 'start' && body.seed === undefined)
+        body = { ...body, seed: crypto.getRandomValues(new Uint32Array(1))[0] };
+      return JSON.stringify({ ...body, requestId });
+    },
     transport: (_, bytes, owner) => transport(bytes, owner),
   });
   async function read(body) {
@@ -361,7 +380,7 @@ export function startSession(root, publish, showDialog, report, examples) {
       return;
     }
     const open = $('modal').open;
-    if (!navigator.onLine) {
+    if (!available()) {
       report({
         message: connectionStatus(pendingOp ? 'uncertain' : 'offline'),
         retry: !!pendingOp,
@@ -413,13 +432,17 @@ export function startSession(root, publish, showDialog, report, examples) {
       if (signal.aborted || ((op === 'view' || op === 'seek') && epoch !== generation)) return;
       queuedSeek = undefined;
       report({
-        message: pendingOp ? connectionStatus('uncertain') : e.message,
+        message: pendingOp
+          ? local
+            ? 'Save interrupted. Retry to check the last order.'
+            : connectionStatus('uncertain')
+          : e.message,
         retry: !!pendingOp,
         dialog: open && $('modal').open,
       });
     } finally {
       busy = false;
-      if (needsCheck && !pendingOp && !document.hidden && navigator.onLine) void reconcile();
+      if (needsCheck && !pendingOp && !document.hidden && available()) void reconcile();
       if (queuedSeek != null) {
         const at = queuedSeek;
         queuedSeek = undefined;
@@ -427,11 +450,19 @@ export function startSession(root, publish, showDialog, report, examples) {
       }
     }
   }
-  function connect() {
-    const token = sessionStorage.getItem('tell-seat');
+  async function connect() {
+    let token;
+    if (local) {
+      try {
+        token = game?.token ?? (await read({ op: 'list' })).seats[0]?.token;
+      } catch (error) {
+        if (!signal.aborted && !document.hidden) report({ message: error.message });
+        return;
+      }
+    } else token = sessionStorage.getItem('tell-seat');
     const practice = exampleInputs(examples, location.hash);
     if (practice) history.replaceState(null, '', location.pathname);
-    if (token) return request('view', { token });
+    if (token && !(local && practice)) return request('view', { token });
     return request('start', practice ?? { pack: 'valley', mode: 'solo', scenario: 'trail' });
   }
   // Reconcile public state without changing the map or draft when nothing changed.
@@ -443,7 +474,7 @@ export function startSession(root, publish, showDialog, report, examples) {
       (busy && !afterGrant) ||
       pendingOp ||
       document.hidden ||
-      !navigator.onLine
+      !available()
     )
       return false;
     const prior = game,
@@ -475,7 +506,7 @@ export function startSession(root, publish, showDialog, report, examples) {
       return false;
     } catch (error) {
       if (!signal.aborted && epoch === generation)
-        report({ message: navigator.onLine ? error.message : connectionStatus('offline'), poll: true });
+        report({ message: available() ? error.message : connectionStatus('offline'), poll: true });
       return false;
     } finally {
       checking = false;
@@ -493,12 +524,13 @@ export function startSession(root, publish, showDialog, report, examples) {
     },
     resume() {
       // Initial restoration may have been interrupted before the first view arrived.
-      const token = sessionStorage.getItem('tell-seat');
+      if (local && !game && !busy && !pendingOp) return void connect();
+      const token = !local && sessionStorage.getItem('tell-seat');
       if (!game && token && !busy && !pendingOp) void request('view', { token });
       else void reconcile();
     },
     offline() {
-      if (!pendingOp) report({ message: connectionStatus('offline'), poll: true });
+      if (!local && !pendingOp) report({ message: connectionStatus('offline'), poll: true });
     },
   });
   // A background view must never take an order's retry slot or discard a click.
@@ -586,7 +618,7 @@ export function startSession(root, publish, showDialog, report, examples) {
         case 'dismiss':
           return $('modal').close();
         case 'resume':
-          return request('view', { token: saved()[id].token });
+          return request('view', { token: saved()[id].token, ...(local ? { resume: true } : {}) });
         case 'help':
           return guide(b);
         case 'explain':

@@ -35,7 +35,7 @@ test('Node and Rust expose the same prefixed deployment, bytes and script permis
   await exec(
     process.execPath,
     [resolve('node_modules/astro/bin/astro.mjs'), 'build', '--base', '/training/'],
-    { cwd: dir },
+    { cwd: dir, env: { ...process.env, TELL_ROOT: resolve('..') } },
   );
   const dist = join(dir, 'dist');
   const manifest = JSON.parse(await readFile(join(dist, 'astrok-deployment.json'), 'utf8'));
@@ -85,7 +85,11 @@ test('Node and Rust expose the same prefixed deployment, bytes and script permis
         assert.equal(reply.headers.get('content-type').split(';')[0], mime);
         assert.equal(
           scriptPolicy(reply),
-          ["script-src 'self'", ...scripts.map((s) => "'" + s + "'")].join(' '),
+          [
+            "script-src 'self'",
+            ...(/^_astro\/solo\.worker-[\w-]+\.js$/.test(path) ? ["'wasm-unsafe-eval'"] : []),
+            ...scripts.map((s) => "'" + s + "'"),
+          ].join(' '),
         );
         assert.deepEqual(Buffer.from(await reply.arrayBuffer()), original, url);
       }

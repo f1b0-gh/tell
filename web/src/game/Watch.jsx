@@ -25,7 +25,7 @@ function Header(props) {
           <small>
             {game().days > 1
               ? 'Day ' + game().day + ' / ' + game().days
-              : modes[game().mode] + ' · ' + view().scenario}
+              : (game().local ? 'Offline solo' : modes[game().mode]) + ' · ' + view().scenario}
           </small>
         </span>
         <Icon name="down" size={16} />
@@ -68,7 +68,9 @@ function Header(props) {
         disabled={!props.screen.myTurn && !props.screen.reviewing && playing()}
       >
         {props.screen.reviewing
-          ? 'Back to live'
+          ? game().local
+            ? 'Back to latest'
+            : 'Back to live'
           : view().phase === 'Ballot'
             ? 'Vote'
             : view().phase === 'Revealed'
@@ -208,7 +210,9 @@ function Timeline(props) {
             </button>
           </div>
           <div class="row wrap">
-            {props.screen.reviewing && <button data-do="live">Back to live</button>}
+            {props.screen.reviewing && (
+              <button data-do="live">{room().local ? 'Back to latest' : 'Back to live'}</button>
+            )}
             {(room().mode === 'solo' || props.screen.completedCoop) &&
               props.screen.reviewing &&
               props.screen.view.phase === 'Playing' && (
@@ -342,6 +346,7 @@ export default function Watch(props) {
       },
       report,
       props.examples,
+      props.local,
     ),
   );
   return (

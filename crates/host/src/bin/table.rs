@@ -1,5 +1,5 @@
-//! One private request on stdin for the local server. Only the "public"
-//! object may be sent to a browser. The room belongs to the storage adapter.
+//! One private request on stdin for the host or offline worker. Only the "public"
+//! object may reach the UI. The room belongs to the storage adapter.
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::io::{self, Read};

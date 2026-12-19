@@ -10,14 +10,14 @@ import { createFrontend } from '../frontend.mjs';
 const dir = await mkdtemp(join(tmpdir(), 'tell-offline-'));
 console.log('Temporary offline build', dir);
 const base = '/training/';
-let browser,
+let context,
   server,
   port = 0;
 async function serve() {
   await promisify(execFile)(
     process.execPath,
     [resolve('node_modules/astro/bin/astro.mjs'), 'build', '--base', base],
-    { cwd: dir },
+    { cwd: dir, env: { ...process.env, TELL_ROOT: resolve('..') } },
   );
   if (server) {
     server.closeAllConnections();
@@ -42,15 +42,18 @@ try {
   await serve();
   const origin = 'http://127.0.0.1:' + port,
     root = origin + base;
-  browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
-  const context = await browser.newContext({
+  // Chrome disables installation in an incognito context.
+  context = await chromium.launchPersistentContext(join(dir, 'profile'), {
+    executablePath: process.env.CHROME || '/usr/bin/google-chrome',
     hasTouch: true,
     viewport: { width: 390, height: 844 },
     isMobile: true,
   });
   const commands = [];
+  const engineAssets = [];
   context.on('request', (req) => {
     if (req.method() !== 'GET' || req.url() === origin + '/api') commands.push(req.url());
+    if (/table\.wasm|solo\.worker-/.test(req.url())) engineAssets.push(req.url());
   });
   let page = await context.newPage();
   await page.goto(root + 'guide/');
@@ -61,10 +64,15 @@ try {
   assert.equal(manifest.start_url, base + 'guide/');
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.icons.length, 2);
+  assert.deepEqual(engineAssets, []);
   assert.deepEqual(await page.evaluate(() => caches.keys()), []);
   await page.locator('#offline').tap();
   await page.getByText('Guide saved', { exact: false }).waitFor();
   await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const cdp = await context.newCDPSession(page);
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  assert.deepEqual(installabilityErrors, []);
+  await cdp.detach();
   const cachePaths = () =>
     page.evaluate(async () => {
       const names = (await caches.keys()).filter((name) => name.startsWith('tell-guide:'));
@@ -81,6 +89,10 @@ try {
     ),
   );
   assert(first.urls.includes(base + 'okf/retired.md'));
+  assert(first.urls.includes(base + 'solo'));
+  assert(first.urls.includes(base + 'table.wasm'));
+  const workerURL = first.urls.find((path) => path.includes('/solo.worker-'));
+  assert.ok(workerURL);
   await context.setOffline(true);
   await page.goto(root + 'actions/close/');
   await page.getByText('Rules v4', { exact: false }).waitFor();
@@ -92,6 +104,83 @@ try {
   await page.getByText('Live play requires the room host.').waitFor();
   await page.getByText('Read the saved guide').tap();
   await page.locator('article').waitFor();
+  await page.evaluate(() => sessionStorage.setItem('tell-seat', 'live-seat-untouched'));
+  // Lose the first response after IndexedDB has committed. The UI must retry
+  // with the same bytes and find its receipt even in a replacement worker.
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', (event) => {
+          if (!window.dropReply || !event.data.ok || JSON.parse(event.data.body)?.value?.revision !== 1)
+            return;
+          window.dropReply = false;
+          event.stopImmediatePropagation();
+          this.dispatchEvent(new ErrorEvent('error', { cancelable: true }));
+        });
+      }
+    };
+  });
+  const step = (p, n) => p.locator('#head[data-step="' + n + '"]').waitFor({ timeout: 10000 });
+  await page.goto(root + 'solo/#example=valley-opening');
+  await step(page, 0);
+  await page.getByText('Offline solo', { exact: false }).first().waitFor();
+  await page.locator('#head [data-do=setup]').tap();
+  assert.equal(await page.locator('#mode, #join').count(), 0);
+  await page.locator('[data-do=dismiss]').tap();
+  const other = await context.newPage();
+  await other.goto(root + 'solo/');
+  await step(other, 0);
+  await page.locator('#sheet-toggle').tap();
+  await page.locator('[data-kind=Close]').tap();
+  await page.selectOption('#stage', '72');
+  assert.match(await page.locator('.preview').innerText(), /10% injury risk/);
+  await page.evaluate(() => {
+    window.dropReply = true;
+  });
+  await page.locator('[data-do=commit]').tap();
+  await page.locator('[data-do=retry]').tap({ timeout: 10000 });
+  await step(page, 1);
+  await other.locator('[data-do=end]').tap();
+  await other.getByText('This game changed in another tab.', { exact: false }).waitFor({ timeout: 10000 });
+  await other.reload();
+  await step(other, 1);
+  await other.close();
+  await page.reload();
+  await step(page, 1);
+  await page.locator('[data-do=history]').tap();
+  await page.getByLabel('Previous decision').tap();
+  await step(page, 0);
+  await page.locator('[data-do=branch]').tap();
+  await page.locator('[data-do=branch]').waitFor({ state: 'hidden' });
+  await page.locator('#head [data-do=setup]').tap();
+  assert.equal(await page.locator('[data-do=resume]').count(), 2);
+  await page.locator('[data-do=resume]').nth(1).tap();
+  await step(page, 1);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tell-seat')), 'live-seat-untouched');
+  const denied = await page.evaluate(async (url) => {
+    const worker = new Worker(url);
+    const answers = [];
+    for (const payload of [
+      { op: 'join' },
+      { op: 'start', mode: 'coop', seed: 4 },
+      { op: 'start', mode: 'campaign', seed: 4 },
+      { op: 'delegate' },
+      { op: 'view', token: 'live-seat-untouched' },
+    ]) {
+      const body = JSON.stringify(JSON.stringify({ ...payload, requestId: crypto.randomUUID() }));
+      answers.push(
+        await new Promise((resolve, reject) => {
+          worker.onerror = () => reject(new Error('Solo worker unavailable'));
+          worker.onmessage = ({ data }) => resolve(JSON.parse(data.body).status);
+          worker.postMessage({ id: 1, revision: 0, priority: 'interactive', task: 'tell.solo', body });
+        }),
+      );
+    }
+    worker.terminate();
+    return answers;
+  }, workerURL);
+  assert.deepEqual(denied, Array(5).fill('rejected'));
   await context.setOffline(false);
   await rm(extra);
   await writeFile(policy, approved);
@@ -132,9 +221,26 @@ try {
     ),
   );
   assert.deepEqual(commands, []);
-  console.log('Offline guide, scoped update, retired article removal and zero room requests verified.');
+  await context.setOffline(true);
+  await page.getByText('Play solo offline').tap();
+  await step(page, 1);
+  await page.locator('#head [data-do=setup]').tap();
+  await page.selectOption('[name=pack]', 'climate');
+  await page.locator('#new button').tap();
+  await step(page, 0);
+  assert.equal(await page.locator('#head .subtitle strong').innerText(), 'Climate');
+  await page.locator('#sheet-toggle').tap();
+  await page.locator('[data-tab=agent]').tap();
+  assert.equal(await page.locator('[data-do=delegate]').count(), 0);
+  await page.locator('[data-do=auto]').tap();
+  await step(page, 1);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('tell-seat')), null);
+  assert.deepEqual(commands, []);
+  console.log(
+    'Offline guide, solo, lost reply, competing tabs, branch, upgrade and zero room requests verified.',
+  );
 } finally {
-  await browser?.close();
+  await context?.close();
   if (server) {
     server.closeAllConnections();
     await new Promise((done) => server.close(done));

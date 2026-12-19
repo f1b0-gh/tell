@@ -1,4 +1,4 @@
-import { offlineGuide } from './src/offline.mjs';
+import { offlinePlay } from './src/offline.mjs';
 import { defineConfig } from 'astro/config';
 import { okfIntegration } from '@astrokjs/astro';
 import { solidIntegration } from '@astrokjs/astro/solid';
@@ -17,6 +17,6 @@ export default defineConfig({
       search: true,
       deployment: true,
     }),
-    offlineGuide(),
+    offlinePlay(),
   ],
 });

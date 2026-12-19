@@ -41,6 +41,8 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
       {article.id === 'practice' && (
         <p>
           <a {...exampleLink(base, article.metadata.example.id)}>Try this opening in a new tab ↗</a>
+          {' · '}
+          <a {...exampleLink(base + 'solo/', article.metadata.example.id)}>Practice offline ↗</a>
         </p>
       )}
       {evidence.map((record) => (
@@ -68,8 +70,9 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
       ))}
       <footer>
         <span>Rules v{currentRules} · English</span>
+        <a href={base + 'solo/'}>Play solo offline</a>
         <button id="offline" hidden>
-          Save guide offline
+          Save guide and solo offline
         </button>
         <span id="connectivity" aria-live="polite"></span>
         <a href={article.sourceUrl}>Original Markdown</a>
@@ -91,6 +94,7 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
   </main>
   <script>
     import { bindRuleSearch } from '../search.js';
+    import { saveOffline } from '@astrokjs/pwa/browser';
     const nav = document.querySelector<HTMLElement>('[data-index]')!;
     const search = nav.querySelector<HTMLInputElement>('#search')!;
     const links = nav.querySelectorAll<HTMLAnchorElement>('[data-id]');
@@ -129,26 +133,12 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
       save.hidden = false;
       save.onclick = async () => {
         save.disabled = true;
-        message.textContent = 'Saving the field guide…';
+        message.textContent = 'Saving the guide and solo game…';
         try {
-          const registration = await navigator.serviceWorker.register(base + 'guide-worker.js', {
-            scope: base,
-            updateViaCache: 'none',
-          });
-          const worker = registration.installing;
-          if (worker)
-            await new Promise<void>((resolve, reject) => {
-              const check = () => {
-                if (worker.state === 'redundant') reject(Error('Install failed'));
-                else if (['installed', 'activated'].includes(worker.state)) resolve();
-              };
-              worker.addEventListener('statechange', check);
-              check();
-            });
-          await navigator.serviceWorker.ready;
-          message.textContent = registration.waiting
+          const status = await saveOffline(base, 'guide-worker.js');
+          message.textContent = status === 'waiting'
             ? 'Update ready. Close Tell tabs to apply it.'
-            : 'Guide saved for offline reading. Live play requires the room host.';
+            : 'Guide saved. Solo is ready offline. Live play requires the room host.';
         } catch {
           message.textContent = 'Guide could not be saved. Reconnect and try again.';
         } finally {

@@ -61,6 +61,9 @@ fn load(directory: &Path) -> io::Result<Routes> {
             return Err(invalid());
         }
         let mut policy = String::from("script-src 'self'");
+        if file.path.starts_with("_astro/solo.worker-") && file.path.ends_with(".js") {
+            policy.push_str(" 'wasm-unsafe-eval'");
+        }
         for script in file.scripts {
             if !script.starts_with("sha256-") || script.contains(['\r', '\n', '\'', ';', ' ']) {
                 return Err(invalid());

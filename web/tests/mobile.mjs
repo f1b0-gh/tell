@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 import { approvedHits, identicalRetry, preserved, restored, revoked, singleEffect } from '@astrokjs/testing';
 import { createRequire } from 'node:module';
+import { createFrontend } from '../frontend.mjs';
 
 async function largeGuide(browser, url, options, blocked) {
   const page = await browser.newPage(options);
@@ -226,6 +227,38 @@ async function run(engine, url) {
     };
     await largeGuide(browser, url, options, false);
     await largeGuide(browser, url, options, true);
+    const solo = await browser.newPage(options);
+    const live = [];
+    solo.on('request', (req) => {
+      if (api(req)) live.push(req.url());
+    });
+    // WebKit can block service worker navigation under context.setOffline(true).
+    // Close the origin so only the saved app can answer.
+    const origin = await createFrontend(1);
+    await new Promise((done) => origin.listen(0, '127.0.0.1', done));
+    const root = 'http://127.0.0.1:' + origin.address().port + '/';
+    try {
+      await solo.goto(root + 'guide/');
+      await solo.locator('#offline').tap();
+      await solo.getByText('Guide saved.', { exact: false }).waitFor();
+      await solo.waitForFunction(() => navigator.serviceWorker.controller);
+    } finally {
+      origin.closeAllConnections();
+      await new Promise((done) => origin.close(done));
+    }
+    await solo.goto(root + 'solo/#example=valley-opening');
+    await step(solo, 0);
+    await solo.locator('#sheet-toggle').tap();
+    await solo.locator('[data-kind=Close]').tap();
+    await solo.selectOption('#stage', '72');
+    await action(solo, 'commit').tap();
+    await step(solo, 1);
+    await solo.reload();
+    await step(solo, 1);
+    await fits(solo);
+    assert.deepEqual(live, []);
+    await solo.close();
+    console.log(engine.name(), 'solo order and reload passed with the server stopped');
     const interrupted = await browser.newPage(options);
     await interruptedAccess(interrupted, url);
     await interrupted.close();

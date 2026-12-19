@@ -10,6 +10,7 @@ const notes = {
 };
 
 function Setup(props) {
+  const base = import.meta.env.BASE_URL;
   const [mode, setMode] = createSignal(props.data.mode || 'solo');
   const [scenario, setScenario] = createSignal(props.data.scenario?.toLowerCase() || 'trail');
   return (
@@ -25,16 +26,20 @@ function Setup(props) {
             ))}
           </select>
         </label>
-        <label>
-          Mode
-          <select name="mode" id="mode" onChange={(e) => setMode(e.currentTarget.value)}>
-            {Object.entries(modes).map(([id, name]) => (
-              <option value={id} selected={id === mode()}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {props.data.local ? (
+          <input type="hidden" name="mode" value="solo" />
+        ) : (
+          <label>
+            Mode
+            <select name="mode" id="mode" onChange={(e) => setMode(e.currentTarget.value)}>
+              {Object.entries(modes).map(([id, name]) => (
+                <option value={id} selected={id === mode()}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Scenario
           <select
@@ -68,14 +73,24 @@ function Setup(props) {
           Start game <span class="glyph" innerHTML={icon('arrow')} />
         </button>
       </form>
-      <h3>Join a local partner</h3>
-      <form id="join" class="row">
-        <input required name="invite" aria-label="Invite code" placeholder="Invite code" />
-        <button>Join</button>
-      </form>
+      {props.data.local ? (
+        <p>
+          Solo games stay in this browser. <a href={base + 'guide/'}>Save Tell for offline play</a> or{' '}
+          <a href={base}>open the live watch</a>.
+        </p>
+      ) : (
+        <>
+          <a href={base + 'solo/'}>Play solo offline</a>
+          <h3>Join a local partner</h3>
+          <form id="join" class="row">
+            <input required name="invite" aria-label="Invite code" placeholder="Invite code" />
+            <button>Join</button>
+          </form>
+        </>
+      )}
       {props.data.seats.length > 0 && (
         <>
-          <h3>Recent games in this tab</h3>
+          <h3>{props.data.local ? 'Solo games on this device' : 'Recent games in this tab'}</h3>
           <div class="recent">
             {props.data.seats.map((s, i) => (
               <button data-do="resume" data-id={i}>

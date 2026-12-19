@@ -1,0 +1,22 @@
+---
+import Page from './Page.astro';
+import Watch from '../game/Watch.jsx';
+import { manual, helpArticles } from '../manual.mjs';
+const { local = false } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const guide = await manual(base);
+const articles = await helpArticles(guide);
+const examples = [guide.get('practice').metadata.example];
+---
+
+<Page title={local ? "Offline solo" : "The watch"}>
+  <a class="skip" href="#panel">
+    Skip to orders
+  </a>
+  <Watch local={local} client:only="@astrokjs/solid" articles={articles} examples={examples}>
+    <p slot="fallback">
+      Opening the watch… <a href={guide.get('guide').url}>Read the field guide</a>
+    </p>
+  </Watch>
+  <noscript>Turn on JavaScript to play Tell.</noscript>
+</Page>

@@ -105,7 +105,7 @@ theorem step_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (step s i) := by
   · exact h
   · exact action_inv _ _ h
 
-theorem dawn_inv (opening : Nat) : Inv (dawn opening) := by
+theorem dawn_inv (opening : Nat) (cause : String) : Inv (dawn opening cause) := by
   constructor
   · simp [dawn]
   · simp [dawn]
@@ -123,12 +123,12 @@ theorem dawn_inv (opening : Nat) : Inv (dawn opening) := by
     omega
 
 inductive Reachable : Snapshot → Prop
-  | init (opening : Nat) : Reachable (dawn opening)
+  | init (opening : Nat) (cause : String) : Reachable (dawn opening cause)
   | next {s : Snapshot} (prior : Reachable s) (i : Input) : Reachable (step s i)
 
 theorem reachable_inv {s : Snapshot} (h : Reachable s) : Inv s := by
   induction h with
-  | init opening => exact dawn_inv opening
+  | init opening cause => exact dawn_inv opening cause
   | next _ i ih => exact step_inv _ i ih
 
 theorem resources_monotone (s : Snapshot) (i : Input) :
@@ -234,6 +234,56 @@ theorem progress (s : Snapshot) (i : Input) (h : Inv s) (a : admissible s i) :
       omega
   · simp [step, p, k, remaining]
 
-theorem day_bound (opening : Nat) : remaining (dawn opening) = 73 := by rfl
+theorem day_bound (opening : Nat) (cause : String) : remaining (dawn opening cause) = 73 := by rfl
+
+end Tell
+
+namespace Tell
+
+-- Historical causes, locations and hours survive every later order.
+theorem roots_preserved (s : Snapshot) (i : Input) :
+    ∃ more, (step s i).roots = s.roots ++ more := by
+  unfold step
+  split
+  · exact ⟨[], (List.append_nil _).symm⟩
+  split
+  · exact ⟨[], (List.append_nil _).symm⟩
+  split
+  · exact ⟨starts s i, rfl⟩
+  split <;> exact ⟨[], (List.append_nil _).symm⟩
+
+theorem no_dusk_starts (s : Snapshot) (i : Input) (h : s.hour = 12) :
+    (endHour s i).roots = s.roots := by
+  change s.roots ++ starts s i = s.roots
+  simp [starts, h]
+
+-- This relation includes only inputs satisfying the clock, budget and ballot
+-- constraints. Movement and information checks belong to the Rust validator.
+inductive Run : Snapshot → List Input → Snapshot → Prop
+  | nil (s : Snapshot) : Run s [] s
+  | cons {s last : Snapshot} {i : Input} {tail : List Input}
+      (allowed : admissible s i) (rest : Run (step s i) tail last) :
+      Run s (i :: tail) last
+
+theorem Run.result {s last : Snapshot} {xs : List Input} (r : Run s xs last) :
+    xs.foldl step s = last := by
+  induction r with
+  | nil => rfl
+  | cons _ _ ih => exact ih
+
+theorem replay_unique {s a b : Snapshot} {xs : List Input}
+    (ra : Run s xs a) (rb : Run s xs b) : a = b :=
+  ra.result.symm.trans rb.result
+
+theorem Run.length_le {s last : Snapshot} {xs : List Input}
+    (r : Run s xs last) (h : Inv s) : xs.length ≤ remaining s := by
+  induction r with
+  | nil => exact Nat.zero_le _
+  | cons allowed _ ih =>
+    exact Nat.succ_le_of_lt (Nat.lt_of_le_of_lt (ih (step_inv _ _ h)) (progress _ _ h allowed))
+
+theorem trace_bound {opening : Nat} {cause : String} {last : Snapshot} {xs : List Input}
+    (r : Run (dawn opening cause) xs last) : xs.length ≤ 73 :=
+  r.length_le (dawn_inv _ _)
 
 end Tell

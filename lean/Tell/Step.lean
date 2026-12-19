@@ -5,6 +5,21 @@ import Std
 supplied explicitly. Codes 0, 1..3 and 4 mean clear, active and lost. -/
 namespace Tell
 open Lean
+structure Root where
+  cell : Nat
+  origin : String
+  hour : Nat
+  deriving FromJson, ToJson, BEq, Repr
+
+structure Weather where
+  cell : Nat
+  sensitivity : Nat
+  access : Nat
+  barrier : Bool
+  natural : Nat
+  accident : Nat
+  deriving FromJson
+
 structure Snapshot where
   hour : Nat
   phase : Nat
@@ -14,7 +29,7 @@ structure Snapshot where
   close : Nat
   cells : List Nat
   families : List Nat
-  roots : Nat
+  roots : List Root
   visibility : List Nat
   reduced : List Nat
   deriving FromJson, ToJson, BEq, Repr
@@ -53,7 +68,7 @@ structure Input where
   fatigue : Nat
   disruption : Nat
   roll : Nat
-  starts : List Nat
+  weather : List Weather
   ready : Bool
   candidates : List Candidate
   sample : Nat
@@ -99,21 +114,32 @@ def choose (signal : List Nat) (draw : Nat) : List Candidate → List Nat
 def decideAttack (v : OpponentView) : List Nat :=
   if v.ready then choose v.signal v.sample v.candidates else []
 
-def starts (s : Snapshot) (i : Input) : List Nat :=
-  let attack := decideAttack ⟨i.ready, i.candidates, s.visibility, i.sample⟩
-  if s.hour < 12 then i.starts ++ attack else []
+-- Weather contains the rolls for each eligible clear cell in cell order.
+-- Resolve both hazards before choosing a hostile target from the remaining cells.
+def starts (s : Snapshot) (i : Input) : List Root :=
+  if s.hour ≥ 12 then [] else
+  let natural := (i.weather.filter fun w =>
+    w.natural < 2 * (w.sensitivity + i.strength)).map (·.cell)
+  let accidents := (i.weather.filter fun w =>
+    3 ≤ s.hour && s.hour ≤ 9 && w.access > 0 && !natural.contains w.cell &&
+    w.accident < (if w.barrier then 6 else 12)).map (·.cell)
+  let available := i.candidates.filter fun c =>
+    !natural.contains c.cell && !accidents.contains c.cell
+  let attack := decideAttack ⟨i.ready, available, s.visibility, i.sample⟩
+  let born := fun (cause : String) (ids : List Nat) => ids.map fun id => Root.mk id cause s.hour
+  born "Natural" natural ++ born "Accidental" accidents ++ born "Hostile" attack
 
 def winningEdges (i : Input) : List Edge :=
   (i.edges.filter fun e => e.roll < spreadChance e i).mergeSort (fun a b => a.source ≤ b.source)
 
 def arrivals (s : Snapshot) (i : Input) : List Nat :=
-  starts s i ++ (winningEdges i).map (·.target)
+  (starts s i).map (·.cell) ++ (winningEdges i).map (·.target)
 
 -- Zero denotes no active incident. New roots precede all incoming fronts.
 def familyMap (s : Snapshot) (cells roots : List Nat) (edges : List Edge) : List Nat :=
   cells.mapIdx fun id level =>
     if level = 0 ∨ level = 4 then 0
-    else if roots.contains id then s.roots + roots.idxOf id + 1
+    else if roots.contains id then s.roots.length + roots.idxOf id + 1
     else if let some e := edges.find? (fun e => e.target == id) then s.families[e.source]?.getD 0
     else s.families[id]?.getD 0
 
@@ -170,8 +196,8 @@ def endHour (s : Snapshot) (i : Input) : Snapshot :=
     orders := if done then 0 else 1 + fit - alert.toNat
     fit
     cells
-    families := familyMap s cells (starts s i) (winningEdges i)
-    roots := s.roots + (starts s i).length
+    families := familyMap s cells ((starts s i).map (·.cell)) (winningEdges i)
+    roots := s.roots ++ starts s i
     reduced := []
     ranged := s.ranged - reached.toNat
     close := s.close - (reached && s.ranged == 0).toNat
@@ -189,11 +215,11 @@ end Tell
 
 namespace Tell
 
-def dawn (opening : Nat) : Snapshot :=
+def dawn (opening : Nat) (cause : String) : Snapshot :=
   { hour := 1, phase := 0, orders := 5, fit := 4, ranged := 8, close := 4,
     cells := (List.range 127).map fun j => if j == opening then 1 else 0
     families := (List.range 127).map fun j => if j == opening then 1 else 0
-    roots := 1
+    roots := [⟨opening, cause, 1⟩]
     visibility := List.replicate 5 0
     reduced := [] }
 

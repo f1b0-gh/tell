@@ -12,11 +12,12 @@ ACTIONS = {"Deploy", "Move", "Recall", "Resupply", "Observe", "Ranged", "Close",
            "Prevent", "Patrol", "Investigate", "MovePost", "EndHour", "Ballot"}
 
 
-def check(trace, expected_failure=None):
+def check(trace, expected_failure=None, field=None):
     reply = subprocess.run([ORACLE], input=json.dumps(trace)+"\n",
                            capture_output=True, text=True, timeout=30)
     if expected_failure is not None:
-        if reply.returncode == 0 or f"command {expected_failure} " not in reply.stderr:
+        if (reply.returncode == 0 or f"command {expected_failure} " not in reply.stderr
+                or f"field {field} " not in reply.stderr):
             raise RuntimeError(f"mutation check failed: {reply.stderr}")
     elif reply.returncode or reply.stdout.strip() != f"ok {len(trace['events'])}":
         raise RuntimeError(f"{trace['id']}: {reply.stderr} {reply.stdout}")
@@ -24,14 +25,15 @@ def check(trace, expected_failure=None):
 
 def boundary_controls():
     """Hand-derived projections. Independently catch equality and winner mistakes."""
-    initial = dict(hour=1, phase=0, orders=5, fit=4, ranged=8, close=4, roots=1,
+    initial = dict(hour=1, phase=0, orders=5, fit=4, ranged=8, close=4,
+                   roots=[dict(cell=1, origin="Natural", hour=1)],
                    cells=[0]*127, families=[0]*127, visibility=[0]*5, reduced=[])
     initial["cells"][1] = initial["families"][1] = 1
     base = dict(kind="EndHour", cell=1, zone=0, specialist=True, fatigue=0,
-                disruption=0, roll=65, starts=[], ready=False, candidates=[], sample=0,
+                disruption=0, roll=65, weather=[], ready=False, candidates=[], sample=0,
                 edges=[], severity=1, wind=0, strength=0, newWind=0, newStrength=0,
                 exposures=[], adjacent=[], alert=[], settlements=[])
-    trace = dict(opening=1, id="79/80", initial=initial)
+    trace = dict(opening=1, openingOrigin="Natural", id="79/80", initial=initial)
     for fatigue in [79, 80]:
         after = copy.deepcopy(initial)
         after.update(orders=4, ranged=7, visibility=[4, 0, 0, 0, 0])
@@ -40,10 +42,12 @@ def boundary_controls():
         event = dict(input=dict(base, kind="Ranged", fatigue=fatigue), after=after)
         check(dict(trace, events=[event]))
         event["input"]["fatigue"] = 159 - fatigue
-        check(dict(trace, events=[event]), 0)
+        check(dict(trace, events=[event]), 0, "cells")
 
     one = copy.deepcopy(initial)
-    one.update(hour=2, roots=2)
+    one["hour"] = 2
+    one["roots"].append(dict(cell=5, origin="Natural", hour=1))
+    roll = dict(cell=5, sensitivity=1, access=1, barrier=False, natural=0, accident=0)
     one["cells"][1], one["cells"][5], one["families"][5] = 2, 1, 2
     two = copy.deepcopy(one)
     two.update(hour=3)
@@ -51,11 +55,31 @@ def boundary_controls():
     two["cells"][2] = two["families"][2] = 1
     edges = [dict(source=i, target=2, sensitivity=1, direction=6, roll=0) for i in [5, 1]]
     trace.update(id="collision", events=[
-        dict(input=dict(base, starts=[5]), after=one),
+        dict(input=dict(base, weather=[roll]), after=one),
         dict(input=dict(base, edges=edges), after=two)])
     check(trace)
     two["families"][2] = 2
-    check(trace, 1)
+    check(trace, 1, "families")
+    two["families"][2] = 1
+
+    # Hour 3. Cell 3 has two successes and is also an attack candidate.
+    # A barrier cuts the accident threshold for cell 4 from 12 to 6.
+    three = copy.deepcopy(two)
+    three["hour"] = 4
+    three["cells"][1], three["families"][1] = 4, 0
+    three["cells"][2], three["cells"][5] = 2, 3
+    for cell, origin in [(3, "Natural"), (6, "Accidental"), (7, "Hostile")]:
+        three["roots"].append(dict(cell=cell, origin=origin, hour=3))
+        three["cells"][cell] = 1
+        three["families"][cell] = len(three["roots"])
+    weather = [dict(roll, cell=3), dict(roll, cell=4, barrier=True, natural=2, accident=6),
+               dict(roll, cell=6, natural=2, accident=6)]
+    candidates = [dict(cell=c, zone=0, access=1, value=1) for c in [3, 6, 7]]
+    trace["events"].append(dict(input=dict(base, weather=weather, candidates=candidates,
+                                            ready=True), after=three))
+    check(trace)
+    three["roots"][2]["origin"] = "Accidental"
+    check(trace, 2, "roots")
 
 
 def main():
@@ -88,14 +112,14 @@ def main():
             check(trace)
             if not tested_mutation:
                 events[0]["after"]["orders"] += 1
-                check(trace, 0)
+                check(trace, 0, "orders")
                 tested_mutation = True
             count += 1
         if proc.wait():
             raise RuntimeError("Rust trace generator failed")
     if risky == 0 or count != args.seeds * 8 or not tested_mutation or ACTIONS - coverage.keys():
         raise RuntimeError(f"insufficient coverage: {count} {coverage}")
-    print(f"{count} days, {coverage.total()} projected transitions agree. {risky} nonzero-risk contacts. Budget, fatigue and collision mutations rejected.")
+    print(f"{count} days, {coverage.total()} projected transitions agree. {risky} nonzero-risk contacts. Budget, fatigue, collision and origin mutations rejected.")
     print(dict(sorted(coverage.items())))
 
 

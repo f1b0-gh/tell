@@ -13,9 +13,18 @@ struct Snapshot {
     close: u8,
     cells: Vec<u8>,
     families: Vec<usize>,
-    roots: usize,
+    roots: Vec<Root>,
     visibility: [u8; ZONES],
     reduced: Vec<Cell>,
+}
+#[derive(Serialize)]
+struct Weather {
+    cell: Cell,
+    sensitivity: u8,
+    access: u8,
+    barrier: bool,
+    natural: u32,
+    accident: u32,
 }
 #[derive(Serialize)]
 struct Edge {
@@ -50,7 +59,7 @@ struct Input {
     fatigue: u8,
     disruption: u8,
     roll: u32,
-    starts: Vec<Cell>,
+    weather: Vec<Weather>,
     ready: bool,
     candidates: Vec<Candidate>,
     sample: u32,
@@ -73,6 +82,8 @@ struct Event {
 #[derive(Serialize)]
 pub struct Trace {
     opening: Cell,
+    #[serde(rename = "openingOrigin")]
+    opening_origin: Origin,
     id: String,
     initial: Snapshot,
     events: Vec<Event>,
@@ -88,7 +99,7 @@ impl Game<'_> {
             fit: s.crew.iter().filter(|c| c.fit).count(),
             ranged: s.ranged,
             close: s.close,
-            roots: s.roots.len(),
+            roots: s.roots.clone(),
             families: s
                 .board
                 .iter()
@@ -164,33 +175,45 @@ impl Game<'_> {
                 });
             }
         }
-        // Environmental start generation is outside the proof. Recreate just this phase.
-        let mut env = self.clone();
-        if s.setup.scenario == Scenario::Mystery {
-            env.s.setup.scenario = Scenario::Rescue;
+        // Supply raw rolls for both hazards, including competing successes and
+        // ineligible times. Lean independently reserves cells and assigns origins.
+        if s.setup.scenario != Scenario::Quiet {
+            for (id, t) in p.tiles.iter().enumerate() {
+                let g = &p.data.terrain[t.terrain];
+                if s.board[id] == Occupancy::Clear {
+                    i.weather.push(Weather {
+                        cell: id,
+                        access: g.access,
+                        sensitivity: g.sensitivity,
+                        barrier: s.barriers[id],
+                        natural: self.dice.roll(Domain::Natural, s.hour, id, 0, 10000),
+                        accident: self.dice.roll(Domain::Accident, s.hour, id, 0, 10000),
+                    });
+                }
+            }
         }
-        env.starts();
-        i.starts = env.s.roots[s.roots.len()..]
-            .iter()
-            .map(|r| r.cell)
-            .collect();
-        if s.hour < HOURS
-            && let Some(home) = s.opponent
-        {
+        if let Some(home) = s.opponent {
             i.ready = !s.cooldown && self.dice.roll(Domain::Ready, s.hour, 0, 0, 4) == 0;
+            // The Rust sampler needs the bound after the environment acts.
+            // Export candidates from before it acts so Lean computes its own exclusions.
+            let mut env = self.clone();
+            env.s.setup.scenario = Scenario::Rescue;
+            env.starts();
             let mut total = 0;
             for (id, t) in p.tiles.iter().enumerate() {
                 let g = &p.data.terrain[t.terrain];
-                if p.connected[home][t.zone] && g.access > 0 && env.s.board[id] == Occupancy::Clear
-                {
+                if p.connected[home][t.zone] && g.access > 0 && s.board[id] == Occupancy::Clear {
                     i.candidates.push(Candidate {
                         cell: id,
                         zone: t.zone,
                         value: g.value,
                         access: g.access,
                     });
-                    total +=
-                        u32::from((2 * g.value + g.access).saturating_sub(s.visibility[t.zone]));
+                    if env.s.board[id] == Occupancy::Clear {
+                        total += u32::from(
+                            (2 * g.value + g.access).saturating_sub(s.visibility[t.zone]),
+                        );
+                    }
                 }
             }
             i.sample = self.dice.roll(Domain::Attack, s.hour, 0, 0, total);
@@ -221,6 +244,7 @@ pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, ReplayError>
     let mut game = Game::new(pack, j.setup);
     let mut trace = Trace {
         opening: pack.opening,
+        opening_origin: game.s.roots[0].origin,
         id,
         initial: game.snapshot(),
         events: vec![],

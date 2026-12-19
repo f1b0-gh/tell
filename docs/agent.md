@@ -13,7 +13,11 @@ Run the loopback server with `python3 tools/serve.py`. Start `python3 tools/agen
 
 The first incident is innocent. Quiet permits only its spread. Rescue adds weather and accidental starts. Mystery and Trail can have an opponent. Containment in Trail gives a weak clue. Paid investigation of a handled case gives an independent clue and in Trail two possible home zones. A hostile case includes the real home. An innocent case yields a random pair. Patrolling one zone can divert attacks elsewhere.
 
-If `view.spot_chance` is positive, an early `Investigate` surveys three cells once. Its case can gain a `warning` with a cell ID and the end hour `due`. The opening is due in hour 2, later cases two hours after ignition through hour 11. A clear unprotected site has a 35% chance to ignite even without investigation. Use `Prevent` on a currently visible clear site to protect it for the day. Check `view.barriers_left` for the two-per-hour limit. With these rules you start with four orders and four shots of each response type. Each new hour allows one order per fit crew member, less one if a fire is within two hexes of the post, down to zero.
+If `view.spot_chance` is positive, an early `Investigate` surveys three cells once. Its case can gain a `warning` with a cell ID and the end hour `due`. The opening is due in hour 2, later cases two hours after ignition through hour 11. For case 0 use `view.briefing.opening_chance` when a briefing exists. The other cases use `view.spot_chance`. The draw applies to a clear unprotected site even without investigation. Use `Prevent` on a currently visible clear site to protect it for the day. Check `view.barriers_left` for the two-per-hour limit. With these rules you start with four orders and four shots of each response type. Each new hour allows one order per fit crew member, less one if a fire is within two hexes of the post, down to zero.
+
+On a day with a `view.briefing`, the opening intensity can be 1 or 2. Hostile starts favor exposed approaches, especially around the post. A barrier reduces that preference but cannot prevent a direct attack.
+
+A patrol in any zone or an active lookout gives a single reading at the end of hours 1–11. A lookout in transit or out of endurance cannot listen. Each `view.briefing.watch` entry contains a completed `hour` and a Boolean `heard`. The probability of a signal is 80% given an attempted attack, even if deterred, and 5% otherwise. An unwatched hour produces no entry. Keep quiet readings separate from missing observations.
 
 ## Ballot and evaluation
 

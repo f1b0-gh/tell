@@ -12,7 +12,9 @@ python3 tools/serve.py
 
 Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
 
-The opening has a 35% chance to flare at the marked site at the end of hour 2 if the site stays clear and unprotected. The risk exists even when you skip the investigation. You start with four orders, four ranged shots and four close kits. You can build two barriers per hour.
+At dawn, check the fire intensity and the opening flare chance of **5%, 35% or 65%**. The first flare is due at the end of hour 2, even if you skip the survey. A fire at intensity 2 takes two successful Close orders or one successful Ranged order to clear. Later cases have a 35% flare chance. A flare needs a clear, unprotected site. You start with four orders, four ranged shots and four close kits. You can build two barriers per hour.
+
+A **Patrol** listens for attacks this hour. An active **lookout** listens each hour after arrival. Check **Cases** for signals and quiet readings. A signal is possible even on a day without an opponent. Watching the same hour twice gives one reading.
 
 - **Solo** lets you review the timeline, replay an earlier decision and branch into an independent game.
 - **Campaign** follows the same hidden threat and crew fatigue for up to three days. Daily results withhold the answer until defeat or the final ballot.
@@ -42,7 +44,7 @@ prevent G6
 forecast
 ```
 
-G6 is the site for seed 10. On other days use the site in the warning. A survey gives current sight for this hour. You may need to observe again if you wait.
+G6 is the site for seed 10, with a 65% chance to flare. Compare with seed 3 at 5%, or seed 4 with a level-2 opening. On other days use the site in the warning. A survey gives current sight for this hour. You may need to observe again if you wait.
 
 The first fire is always natural or accidental. Even a suspicious clue about it leaves the chance of a hidden opponent unchanged. Later incidents can be hostile. The forecast is a heuristic based on public information.
 
@@ -70,9 +72,9 @@ End the hour even if you have orders left or no visible fires. Losing all four c
 | `mystery` (terminal default) | As in rescue, with a hidden opportunist on two thirds of days in expectation. |
 | `trail` (browser default) | A possible persistent adversary, free containment evidence, a stronger paid clue and two possible home zones. |
 
-The [new flare and supply rules](docs/balance.md) apply to Mystery and Trail in valley, test-basin, wildfire and planet. Network and frontier keep their own spread rules. Existing journals retain their original rules.
+The [opening, monitoring and targeting rules](docs/strategy.md) apply to Mystery and Trail in valley, test-basin, wildfire and planet. Network and frontier keep their own spread rules. Existing journals retain their original rules.
 
-Choose a [pack](docs/current.md#packs) with `--pack valley`, `test-basin`, `wildfire`, `network`, `frontier` or `planet`. The terminal defaults to valley and seed 19. To automate a full day, add `--policy mixed`, `saved`, `response`, `blind` or `wait`.
+Choose a [pack](docs/current.md#packs) with `--pack valley`, `test-basin`, `wildfire`, `network`, `frontier` or `planet`. The terminal defaults to valley and seed 19. To automate a full day, add `--policy mixed`, `saved`, `response`, `blind`, `always`, `skip-dawn` or `wait`. Compare `always` and `skip-dawn` to test spending an order on case 0.
 
 ```sh
 cargo run --locked --bin tell -- play --scenario quiet --seed 20 --save day.journal.json
@@ -80,7 +82,8 @@ cargo run --locked --bin tell -- resume day.journal.json --save continued.journa
 cargo run --locked --bin tell -- replay fixtures/replay/v1.json
 cargo run --locked --bin tell -- replay fixtures/replay/v2.json
 cargo run --locked --bin tell -- replay fixtures/replay/v3.json
-cargo run --locked --bin tell -- debug fixtures/replay/v3.json --at 15 --save branch.journal.json
+cargo run --locked --bin tell -- replay fixtures/replay/v4.json
+cargo run --locked --bin tell -- debug fixtures/replay/v4.json --at 15 --save branch.journal.json
 ```
 
 Use `quit` to save a partial day. Saving happens on exit or completion and requires a new file. Resume and replay need the same pack. **Keep journals private** since the seed allows reconstruction of the hidden game. In the debugger use `back`, `next` or `goto 12` to step through a verified journal, then `branch` to play from that point.
@@ -92,7 +95,9 @@ cargo test --locked --workspace
 tools/verify.sh
 ```
 
-The full script also needs Bash, Python 3.10+ and Lean via elan with [the pinned version](lean/lean-toolchain). It checks formatting, production Clippy, the [vendored libara package](vendor/README.md), Rust and Python tests, Lean theorems, Rust and Lean trace agreement, the local server and agent, all three journal versions and simulation checks.
+The full script also needs Bash, Python 3.10+ and Lean via elan with [the pinned version](lean/lean-toolchain). It checks formatting, production Clippy, the [vendored libara package](vendor/README.md), Rust and Python tests, Lean theorems, Rust and Lean trace agreement, the local server and agent, all four journal versions and simulation checks.
+
+For direct checks of Rust gameplay functions, [install the pinned Charon toolchain](docs/formal-v2.md#direct-rust-proofs) and run `tools/verify_rust.sh`. This regenerates the Aeneas translation and checks the proofs against Tell’s Lean model.
 
 For the browser suite, build the release engine and install the locked test dependency. Use Node 22 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
 
@@ -106,6 +111,7 @@ npm --prefix web run test:e2e
 ## Evidence and design
 
 - [Current implementation and limits](docs/current.md) and [formal coverage](docs/formal-v2.md)
+- [Strategic depth and 52,000 games](docs/strategy.md)
 - [Balance changes and paired results](docs/balance.md), [earlier experiment](docs/experiment.md) and [human playtest script](docs/playtests/pilot.md)
 - [Critical review](docs/tell-critical-review.md), [implementation plan](docs/superpowers/plans/2026-12-19-tell.md) and [proposed rules](docs/tell-rules-v0.md)
 - [Historical rules baseline and private source inventory](docs/baseline.md) and [original verification](docs/assurance.md)

@@ -1,6 +1,6 @@
 # Formal checks for solo play
 
-The second revision of the oracle covers **Quiet, Rescue and Mystery with default tuning**. It accepts their journals through Rust replay. The model describes the original single-day rules even when Rust writes a version 2 journal. The full-day exporter rejects v3 journals, Trail and nondefault tuning. The full-day comparison excludes season carry, Trail profiles and extra clues. Separate finite checks cover six functions used by newer modes.
+Tell checks the mechanics in three ways. Lean proves properties of an executable model. Charon and [Aeneas](https://github.com/AeneasVerif/aeneas) translate selected production Rust functions, and Lean proves that those translations implement the corresponding definitions. The Rust and Lean engines also compare entire days on a fixed sample. These checks cover different parts of the game.
 
 ## Run locally
 
@@ -13,6 +13,34 @@ python3 tools/oracle/compare.py --seeds 8
 ```
 
 The [comparison runner](../tools/oracle/compare.py) builds the executable. [Check.lean](../lean/Check.lean) lists the theorem dependencies and exercises the fatigue 79/80 and scout endurance 0/1 boundaries. [The verification script](../tools/verify.sh) also checks for proof placeholders. The private oracle input includes hidden facts and should stay out of player responses.
+
+## Direct Rust proofs
+
+On Linux x86-64, install the pinned Lean toolchain as above, plus the nightly used by Charon. The game itself still builds on the stable compiler in `rust-toolchain.toml`.
+
+```sh
+rustup toolchain install nightly-2026-11-25 --profile minimal \
+  --component rustc-dev --component rust-src --component llvm-tools-preview
+tools/verify_rust.sh
+```
+
+[The translation script](../tools/translate.sh) checks the SHA-256 of the [matched release](https://github.com/AeneasVerif/aeneas/releases/tag/nightly-2026.12.17-ab0f217) and its extracted tools. Charon reads the production `tell-sim` Cargo library with the locked dependencies. Its entry points select the actual functions called by the game. Aeneas produces [TellSim.lean](../lean/rust/TellSim.lean). A byte difference fails verification, including changed source locations. After an intentional change use `tools/translate.sh --write`, inspect the generated diff, update the proofs and run the check again. Keep the generated file unedited.
+
+[The proof script](../tools/verify_rust.sh) builds the model and checks [Refinement.lean](../lean/rust/Refinement.lean) against the generated functions with the [pinned backend](../lean/rust/lake-manifest.json). Its first run needs network access and enough space for Mathlib. For local reuse, `AENEAS_BIN` may point to a directory with the four pinned tool files. `AENEAS_PACKAGES` may point to an existing Lake packages directory with matching checked-out revisions and built libraries. The script checks the hashes and revisions. CI has a dedicated job for this check.
+
+| Production function | What the proof covers |
+|---|---|
+| `briefing::opening_intensity`, `opening_chance` | Agrees with the model for every intensity input and each of the three bounded risk draws. |
+| `briefing::reading` | For all hour, flag and roll inputs, returns the model’s optional observation. A missing watch and a negative reading differ. |
+| `opponent::priority` | All combinations of proximity, protection, settlement and approach flags give the model multiplier. The geometry producing those flags is separate. |
+| `spot::landing` | For every 32-bit roll, 8-bit chance, occupancy and barrier flag, all four results agree. A protected site cannot flare. |
+| `spot::due`, `scheduled` | For starts through hour 12, the deadline and schedule agree without overflow. The caller supplies the opening flag. |
+| `spot::shift_budget` | Every crew count and alert flag returns the model budget, at most four and no more than the fit count. |
+| `orders::lead` | For partner draws below four the returned array agrees with the model’s sorted pair. With a first zone below five, `Trail.lead_valid` also proves two distinct valid members. |
+
+The [recorded axiom check](evidence/rust-v4.txt) covers all eleven theorems. In an isolated negative control, changing the landing comparison in Rust from `>=` to `>` first caused a translation difference. After regenerating the altered translation, the landing proof itself failed at the threshold.
+
+The success conditions exclude a Rust arithmetic failure in the translated computations under the stated assumptions. They rely on the translation, Aeneas library models and Lean's kernel. This is a source-level check of nine functions. It does not certify the Rust compiler, the executable, the random number generator, the calling code, or a full `Game::step`.
 
 ## What Lean proves
 
@@ -43,7 +71,15 @@ The earlier bounds on resources, signal, board, clock and incident history remai
 | V3 deadline | `one_flare_window` limits a root to a single eligible hour before dusk. All 288 combinations of opening flag, ignition hour and resolution hour agree. |
 | V3 order limit | `shift_budget` bounds the next budget by both fit crew and four. All ten combinations of 0–4 fit crew and post alert agree. |
 
-Site selection, scheduling each root in the board update, sampling, survey visibility and barrier placement limits are covered by Rust tests and replay. The full v3 transition remains outside the Lean model.
+## Timed v3 and v4 games
+
+[Depth.lean](../lean/Tell/Depth.lean) extends the classic projection for first-day Mystery and Trail under default tuning. Its seven additional proofs cover the third barrier refusal, a missing watch, the single-reading bound, barrier protection for arbitrary risk, targeting bounds, the order cap and unchanged state after a rejected command. The 31 classic invariant checks apply to their original transition function.
+
+For these games the [private exporter](../crates/sim/src/formal/depth.rs) supplies the potential landing ring and raw draws for each existing root, including the bounded offset, clue rolls, lead draws and addressed spark roll. Lean computes the three survey cells, site, warning, evidence, timings and resolution order. It updates visibility, reservations, spread, case families, post safety and score. Starting with the supplied home, profile, connected candidates and random samples, it recomputes readiness from the supplied readiness draw, targeting weights, attention, cooldown and watch history. It also checks disturbance reports.
+
+The [recorded v4 run](evidence/oracle-v4.txt) matched 3,595 accepted transitions with complete menus, 54,259 rejected probes and 784 score comparisons under timed rules. Including the classic sample gives 176 games, 5,612 transitions, 84,704 rejections and 1,232 score comparisons.
+
+The runner adds 112 games across Valley and Test Basin, Mystery and Trail, Wait and Mixed, versions 3 and 4, and seeds 0, 1, 2, 3, 4, 5 and 11. It requires all four profiles on present days, all landing results and both watch readings. It mutates watch history, flare outcomes, barrier count, attention, warnings and disturbance reports separately. Each corruption must fail at the changed command.
 
 ## How Rust and Lean are compared
 
@@ -51,7 +87,7 @@ The [Rust exporter](../crates/sim/src/formal.rs) replays each journal and submit
 
 The [Lean executable](../lean/Oracle.lean) starts at its own dawn and carries its own computed state forward. It checks the menu and probes before accepting a command. It recomputes geometry-dependent validation, unit movement and timing, specialist fatigue, crew injury, post penalties, timed sightings, local handles, handled and investigated flags, fire levels and families, resources, phase and the ballot score. Seven comparisons per completed day exercise the Rust score ordering against Lean, including a hypothetical perfect result with one additional casualty.
 
-The [trace generator](../crates/host/src/bin/traces.rs) runs seeds 0 through 7 on valley and test-basin. Each group uses Mystery with Wait and Legacy, Rescue with Response and a scripted Quiet day. Legacy preserves the earlier mixed-policy workload.
+For classic rules, the [trace generator](../crates/host/src/bin/traces.rs) runs seeds 0 through 7 on valley and test-basin. Each group uses Mystery with Wait and Legacy, Rescue with Response and a scripted Quiet day. Legacy preserves the earlier mixed-policy workload.
 
 The [recorded eight-seed run](evidence/oracle-v3.txt) completed 64 days with no mismatches. The 31 core theorem dependency checks passed without proof placeholders.
 
@@ -69,4 +105,4 @@ Independent hand-built inputs test stale sightings, an attempted second hop, a s
 
 ## Remaining assumptions
 
-Rust supplies the opening, validated terrain and neighbours, weather rolls, spread candidates and directions, attack eligibility and bounded sample, readiness, exposure details, wind and opponent presence for scoring. Lean does not derive these from a seed or prove pack parsing, contact creation, clue values, forecast calibration, report flags, policy behavior, journal encodings or the browser interface. The sampled comparison is evidence of agreement on these runs. A general refinement proof for Rust remains open.
+Rust supplies the opening cell and cause, terrain and neighbours, weather rolls, spread candidates and directions, attack eligibility and bounded sample, exposure details, wind and opponent presence for scoring. Classic scenarios also supply readiness. For timed games the bounded draws and candidate lists remain trusted inputs. Lean does not derive these from a seed or prove pack parsing, contact creation, forecast calibration, policy behavior, journal encodings or the browser interface. Campaign carry and alternate tunings are excluded from the full-day comparison. The sampled comparison is evidence of agreement on these runs.

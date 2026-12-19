@@ -21,13 +21,15 @@ Start the local browser game from the repository root with `python3 tools/serve.
 
 ### Facilitator check before recruitment
 
-In a separate session, use **Close** at I3 with the head scout approaching from I4, then **Investigate** case 0. Spend no further orders. End each hour, lock a ballot and check the debrief. The following controls were checked with those exact commands on the valley Trail v3 rules. Repeat this check if the pack, rules or random streams change.
+In a separate session, use **Close** at I3 with role 0 approaching from I4. On seed 4 use a second **Close** with role 1 approaching from I4. Then **Investigate** case 0. Spend no further orders. End each hour, lock a ballot and check the debrief. The following controls were checked with those exact commands on the Valley Trail v4 rules. Repeat this check if the pack, rules or random streams change.
 
 | Seed | Opening and paid clue | Hour 2 with no barrier | Opponent in this control |
 | --- | --- | --- | --- |
-| 0 | Natural, weather signs | H6 ignited | Absent |
-| 2 | Accidental, weather signs | No flare at G6 | Targeted, hostile starts in hours 3 and 7 |
-| 4 | Accidental, physical trace | No flare at J5 | Infiltrated, no hostile starts |
+| 0 | Level 1, 65%, natural, weather signs | H6 ignited | Absent |
+| 2 | Level 1, 35%, accidental, weather signs | No flare at G6 | Targeted, hostile start in hour 3 |
+| 4 | Level 2, 35%, accidental, physical trace | No flare at J5 | Infiltrated, no hostile starts |
+
+Record the first response and the stated reason for spending or saving the survey order. If the player watches an hour, ask after the game what a signal or a quiet reading meant to them. Record whether it changed a later defence or the final ballot.
 
 A participant can change later events. Use their actual debrief to classify the run. The opening is always innocent. Its clue can inform the case vote but does not update the presence estimate. Probe a later case when possible. A day without an eligible later decision is a finding worth recording.
 

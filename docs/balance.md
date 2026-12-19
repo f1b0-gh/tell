@@ -1,5 +1,7 @@
 # Balance in Tell v3
 
+This study and its commands describe the rules at `da080f97`. See [strategic depth](strategy.md) for v4.
+
 **Paying for a clue can now prevent a specific loss.** In 24,000 fresh games on Valley and Test Basin, the informed policy beat both controls in net tactical wins on both maps and both scenarios. It lost fewer crew members on average in each comparison. The [earlier rules](experiment.md) rewarded saving the investigation order.
 
 ## Playing the change

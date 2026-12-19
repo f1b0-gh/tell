@@ -1,4 +1,4 @@
-"""Loopback-only Tell server. Rust owns every rule and the public projection."""
+"""Loopback-only Tell room API. Rust owns every rule and the public projection."""
 
 import argparse
 import json
@@ -18,13 +18,6 @@ from protocol import INVESTIGATION, REQUEST, unique
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = {
-    "/": "index.html",
-    "/index.html": "index.html",
-    "/app.js": "app.js",
-    "/style.css": "style.css",
-}
-TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
 READS = {"view", "seek"}
 GRANT_OPS = {"delegate", "revoke"}
 DELEGATE = "investigator."
@@ -309,17 +302,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def send(self, code, payload, kind="application/json"):
+    def send(self, code, payload):
         self.send_response(code)
-        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        if code == 405:
+            self.send_header("Allow", "POST")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header(
-            "Content-Security-Policy",
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
-        )
         self.end_headers()
         self.wfile.write(payload)
 
@@ -335,12 +325,7 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_GET(self):
-        page = PAGES.get(self.path.partition("?")[0])
-        if not page or not self.valid_host():
-            self.send(404, b"{}")
-            return
-        path = ROOT / "web" / page
-        self.send(200, path.read_bytes(), TYPES[path.suffix])
+        self.send(405, encode({"error": "Use POST /api"}))
 
     def do_POST(self):
         try:
@@ -473,7 +458,7 @@ def main():
         )
         pdp = (target / "debug/tell-pdp").resolve(strict=True)
     with local(args.db, args.engine.resolve(strict=True), args.port, pdp) as httpd:
-        print(f"Tell at http://127.0.0.1:{httpd.server_port}/", flush=True)
+        print(f"Tell API at http://127.0.0.1:{httpd.server_port}/api", flush=True)
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

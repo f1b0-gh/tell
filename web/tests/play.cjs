@@ -20,7 +20,7 @@ const pick = (p,name) => p.locator('[data-kind="' + name + '"]').click();
 async function openPage(browser, url) {
   const p = await browser.newPage({viewport:{width:1440,height:900},hasTouch:true});
   p.setDefaultTimeout(15000);
-  p.on('pageerror',e => failures.push(e.message));
+  p.on('pageerror',e => { console.error(e); failures.push(e.message); });
   p.on('request',req => {
     if (!req.url().startsWith(url) && !req.url().startsWith('data:')) failures.push('External resource');
   });
@@ -40,7 +40,10 @@ async function openPage(browser, url) {
     } catch (e) { failures.push(e.message); }
   });
   await p.goto(url);
-  await p.waitForSelector('#cell-84');
+  await p.waitForSelector('#cell-84').catch(async error => {
+    console.error(await p.locator('#error').textContent());
+    throw error;
+  });
   return p;
 }
 async function send(p,op,fn) {
@@ -66,11 +69,87 @@ async function start(p,mode,scenario,seed,pack='valley') {
 }
 const command = (p,k) => send(p,'order',() => press(p,k));
 async function vote(p) {
-  await p.selectOption('[name=present]','no');
+  await p.check('[name=present][value=no]');
   await p.locator('[name=calls]').first().selectOption('Natural');
   return send(p,'order',() => p.click('#ballot button'));
 }
 
+async function help(p) {
+  await start(p,'solo','trail',4);
+  await pick(p,'Close');
+  const before = await p.locator('.preview').innerText();
+  const requests = [];
+  const track = req => { if (req.url().endsWith('/api')) requests.push(req.method()); };
+  p.on('request',track);
+  await press(p,'explain');
+  assert.equal(await p.locator('#dialog-title').innerText(),'Close');
+  assert.equal(await p.locator('dialog h1').count(),0);
+  await p.locator('dialog').getByText('Why this risk?',{exact:true}).waitFor();
+  await p.getByRole('searchbox').fill('examine a handled case');
+  await p.locator('dialog .rule-search a[href="/actions/investigate/"]').waitFor();
+  const [manual] = await Promise.all([p.waitForEvent('popup'),p.locator('dialog .read').click()]);
+  try {
+    await manual.waitForSelector('article');
+    assert.equal(new URL(manual.url()).pathname,'/actions/close/');
+    assert.equal(await manual.evaluate(() => sessionStorage.length),0);
+    assert.equal(await manual.locator('article h1').innerText(),'Close');
+    const lookups = [];
+    manual.on('request',req => lookups.push(new URL(req.url()).pathname));
+    await manual.locator('article a[href="/practice/"]').click();
+    assert.equal(lookups.includes('/api'),false);
+    assert.equal(lookups.includes('/okf/search.json'),false);
+    const [practice] = await Promise.all([
+      manual.waitForEvent('popup'),manual.getByText('Try this opening',{exact:false}).click()
+    ]);
+    try {
+      await practice.waitForSelector('#cell-84');
+      assert.equal(new URL(practice.url()).hash,'');
+      assert.notEqual(await practice.evaluate(() => sessionStorage.getItem('tell-seat')),
+        await p.evaluate(() => sessionStorage.getItem('tell-seat')));
+      assert.match(await practice.locator('.preview').innerText(),/60% chance/);
+      await pick(practice,'Close');
+      for (const [site,risk] of [['72','10%'],['83','30%']]) {
+        await practice.selectOption('#stage',site);
+        assert.ok((await practice.locator('.preview').innerText()).includes(risk + ' injury risk'));
+      }
+      assert.equal(await practice.locator('#head').getAttribute('data-step'),'0');
+    } finally { await practice.close(); }
+    await manual.fill('#search','examine a handled case');
+    await manual.waitForSelector('nav a[hidden]',{state:'attached'});
+    assert.equal(lookups.filter(url=>url==='/okf/search.json').length,1);
+    assert.equal(lookups.includes('/api'),false);
+    assert.equal(await manual.locator('nav a:visible').innerText(),'Investigate');
+    await manual.locator('nav a:visible').click();
+    await manual.locator('article h1').getByText('Investigate').waitFor();
+  } finally { await manual.close(); }
+  await press(p,'dismiss');
+  assert(await button(p,'explain').evaluate(el => el === document.activeElement));
+  assert.equal(await p.locator('.preview').innerText(),before);
+  await press(p,'help');
+  await p.locator('dialog').getByText('First orders').waitFor();
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('dialog',{state:'hidden'});
+  p.off('request',track);
+  assert.deepEqual(requests,[]);
+}
+async function retryFromDialog(p) {
+  await press(p,'setup');
+  const attempts = [];
+  await p.route('**/api', async route => {
+    attempts.push(route.request().postData());
+    if (attempts.length <= 2) return route.abort();
+    return route.continue();
+  });
+  try {
+    await p.click('#new button');
+    await p.locator('#dialog-error [data-do=retry]').click();
+    await send(p,'start',() => p.locator('#dialog-error [data-do=retry]').click());
+    await p.waitForSelector('dialog',{state:'hidden'});
+    assert.equal(attempts.length,3);
+    assert.equal(new Set(attempts).size,1);
+    assert.ok(JSON.parse(attempts[0]).requestId);
+  } finally { await p.unroute('**/api'); }
+}
 async function layout(p) {
   // The level-2 opening has the longest Close risk label on narrow screens.
   await start(p,'solo','trail',4);
@@ -78,14 +157,17 @@ async function layout(p) {
   assert.equal(await p.locator('.site').count(),127);
   for (const [width,height] of [[1440,900],[1280,720],[390,844],[320,640]]) {
     await p.setViewportSize({width,height});
+    if(width===390)await p.locator('#sheet-toggle').tap();
     const {x,y,width:w,height:h} = await p.locator('[data-kind=Ranged]').boundingBox();
     assert(x>=0 && x+w<=width && y+h<=height && h>=44,'Response at ' + width);
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   await p.setViewportSize({width:390,height:844});
+  await p.locator('#sheet-toggle').tap();
   await button(p,'zoom-in').tap();
   await button(p,'zoom-reset').tap();
   await p.locator('#cell-84').tap();
+  await p.locator('#sheet-toggle').tap();
   const commit = await button(p,'commit').boundingBox();
   assert(commit.y + commit.height <= 844 && commit.height >= 44);
   await p.locator('#cell-84').focus();
@@ -120,14 +202,21 @@ async function quiet(p) {
   assert.match(await p.locator('.preview').innerText(),/injury risk/);
   // Drop the first successful response after commit. Retry must carry the same ID.
   const retries = [];
+  let receipt;
   await p.route('**/api', async route => {
-    const data = route.request().postDataJSON();
-    retries.push(data.requestId);
+    retries.push(route.request().postData());
     if (retries.length !== 1) return route.continue();
-    await route.fetch();
+    receipt = await (await route.fetch()).text();
     await route.abort();
   });
   await button(p,'commit').dblclick();
+  await button(p,'retry').waitFor();
+  assert.equal(retries.length,1);
+  const [delivery] = await Promise.all([
+    p.waitForResponse(r=>r.url().endsWith('/api')),
+    press(p,'retry')
+  ]);
+  assert.equal(await delivery.text(),receipt);
   await p.waitForSelector('[data-kind=Investigate]');
   await p.unroute('**/api');
   assert(retries[0] && retries.length===2 && retries[0]===retries[1]);
@@ -313,14 +402,102 @@ async function delegate(p) {
   assert.equal(result.revision,grant.revision+1);
   // The owner's board should pick up the agent's order without a reload.
   await p.locator('#head[data-step="' + result.revision + '"]').waitFor();
-  await send(p,'revoke',() => press(p,'revoke'));
+  // Hold a successful poll until after revocation. A stale grant must stay revoked.
+  const polled=Promise.withResolvers(),release=Promise.withResolvers(),finished=Promise.withResolvers();
+  await p.route('**/api',async route=>{
+    if(route.request().postDataJSON().op!=='view')return route.continue();
+    const response=await route.fetch();
+    polled.resolve();
+    await release.promise;
+    await route.fulfill({response});
+    finished.resolve();
+  });
+  try {
+    await Promise.race([polled.promise,p.waitForTimeout(10000).then(()=>{throw Error('No background poll');})]);
+    await send(p,'revoke',() => press(p,'revoke'));
+  } finally {release.resolve();}
+  await finished.promise;
+  await p.unroute('**/api');
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await p.getByText('Investigator access revoked.').waitFor();
-  assert.equal(await button(p,'delegate').count(),0);
-  assert.equal((await p.request.post(api,{data:order})).status(),403);
+  const denied = await p.request.post(api,{data:order});
+  const { revoked } = await import('@astrokjs/testing');
+  revoked(await button(p,'delegate').count() !== 0 || await button(p,'revoke').count() !== 0,denied.ok());
+  assert.equal(denied.status(),403);
 }
 
+async function foreground(p) {
+  const game=await start(p,'solo','trail',4);
+  await pick(p,'Close');
+  await p.selectOption('#stage','83');
+  const transition=type=>p.evaluate(type=>window.dispatchEvent(new PageTransitionEvent(type,{persisted:true})),type);
+  await transition('pagehide');
+  await send(p,'view',()=>transition('pageshow'));
+  assert.equal(await p.locator('#stage').inputValue(),'83');
+  await transition('pagehide');
+  const api=new URL('/api',p.url()).href;
+  const other=await p.request.post(api,{data:{op:'order',command:'EndHour',token:game.token,revision:0,requestId:'another-client-order'}});
+  assert.equal(other.status(),200);
+  await send(p,'view',()=>transition('pageshow'));
+  await p.getByText('The revision or access changed.',{exact:false}).waitFor();
+  assert.equal(await button(p,'commit').count(),0);
+  if(!process.env.TELL_PDP)return;
+  await tab(p,'agent');
+  const grant=await send(p,'delegate',()=>press(p,'delegate'));
+  await p.getByLabel('Private investigator token').waitFor();
+  await transition('pagehide');
+  const revoke=await p.request.post(api,{data:{op:'revoke',token:grant.token,revision:grant.revision,requestId:'another-client-revoke'}});
+  assert.equal(revoke.status(),200);
+  await send(p,'view',()=>transition('pageshow'));
+  await p.getByText('Investigator access revoked.').waitFor();
+  assert.equal(await p.getByLabel('Private investigator token').count(),0);
+  assert.equal(await button(p,'delegate').count(),0);
+  assert.equal((await p.request.post(api,{data:{op:'view',token:grant.delegateToken}})).status(),403);
+}
+async function historicalHelp(p) {
+  await start(p,'solo','trail',4);
+  await command(p,'end');
+  await p.route('**/api',async route=>{
+    if(route.request().postDataJSON().op!=='seek')return route.continue();
+    const response=await route.fetch();
+    const data=await response.json();
+    assert.equal(data.rulesVersion,4);
+    await route.fulfill({response,json:{...data,rulesVersion:2}});
+  });
+  try{
+    await press(p,'history');
+    await send(p,'seek',()=>button(p,'seek').first().click());
+    await press(p,'help');
+    await p.getByText('Guidance is unavailable',{exact:false}).waitFor();
+    assert.equal(await p.locator('dialog .rule').count(),0);
+    await press(p,'dismiss');
+    await send(p,'view',()=>button(p,'live').first().click());
+  }finally{await p.unroute('**/api');}
+}
+async function staticGuide(url,browser) {
+  const reader = await browser.newPage({javaScriptEnabled:false,viewport:{width:320,height:640}});
+  const requests = [];
+  reader.on('request',req => requests.push(new URL(req.url()).pathname));
+  try {
+    await reader.goto(url+'guide/');
+    assert.equal(await reader.locator('#search').isVisible(),false);
+    await reader.locator('nav a[href="/evidence/"]').click();
+    await reader.getByText('Stale for rules v4').waitFor();
+    assert.equal(await reader.locator('article section').count(),3);
+    assert(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await reader.locator('nav a[href="/practice/"]').click();
+    await reader.getByText('Try this opening',{exact:false}).waitFor();
+    assert(!requests.includes('/api') && !requests.includes('/okf/search.json'));
+  } finally { await reader.close(); }
+}
 async function run(url,browser) {
+  await staticGuide(url,browser);
   const p = await openPage(browser,url);
+  await help(p);
+  await retryFromDialog(p);
+  await historicalHelp(p);
+  await foreground(p);
+  console.log('Astrok handbook, search and in-game explanations passed');
   await layout(p);
   console.log('Keyboard, accessibility and responsive layout passed');
   await quiet(p);
@@ -345,23 +522,17 @@ async function main() {
   assert(fs.existsSync(engine),'Build table --release or set TELL_ENGINE.');
   const tmp = fs.mkdtempSync(join(os.tmpdir(),'tell-ui-'));
   console.log('Temporary browser database in',tmp);
-  const serve = spawn('uv',['run','--locked','python','-B','-u','-c',`
-from pathlib import Path
-import os, sys
-sys.path.insert(0,"tools")
-import serve
-with serve.local(Path(sys.argv[1]),Path(sys.argv[2]),0,pdp=os.getenv("TELL_PDP")) as s:
-    print(s.server_port)
-    s.serve_forever()
-`,join(tmp,'test.sqlite'),resolve(engine)],{cwd:root,stdio:['ignore','pipe','inherit']});
+  const serve = spawn(process.execPath,['web/server.mjs','--port','0',
+    '--db',join(tmp,'test.sqlite'),'--engine',resolve(engine),
+    ...(process.env.TELL_PDP ? ['--pdp'] : [])], {cwd:root,stdio:['ignore','pipe','inherit']});
   let browser;
   try {
-    const [port] = await Promise.race([
+    const [ready] = await Promise.race([
       once(serve.stdout,'data'),
       once(serve,'exit').then(() => { throw Error('Could not start Tell'); })
     ]);
     browser = await chromium.launch({executablePath:chrome});
-    await run('http://127.0.0.1:' + String(port).trim() + '/',browser);
+    await run(String(ready).trim().split(' ').at(-1),browser);
   } finally {
     await browser?.close();
     if (serve.exitCode === null && serve.signalCode === null) {

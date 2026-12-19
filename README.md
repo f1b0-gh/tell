@@ -4,11 +4,28 @@ Defend five settlements through a twelve-hour day. Spend limited orders on scout
 
 ## Play in the browser
 
-Install [uv](https://docs.astral.sh/uv/) for Python and [rustup](https://rustup.rs/) for Rust. Run the following command at the repository root. The first launch installs the Python dependencies from [uv.lock](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml).
+Use Node 26 LTS with npm, [uv](https://docs.astral.sh/uv/) for the room API and [rustup](https://rustup.rs/) for Rust. From the repository root, install the locked packages and build the Astrok frontend once. Rebuild after changing the engine, packs, game interface or field guide.
 
 ```sh
-uv run --locked python tools/serve.py
+npm ci --prefix web --ignore-scripts
+rustup target add wasm32-wasip1
+npm --prefix web run build
+npm --prefix web start
 ```
+
+On subsequent runs use `npm --prefix web start`. This starts the frontend and launches the local API through uv. The first launch installs [Python dependencies](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml). Use `npm --prefix web start -- --port 8860` for another port.
+
+The [web project](web/package.json) installs seven Astrok packages at `0.2.0-beta.1` directly from npm. The [lockfile](web/package-lock.json) pins their registry URLs and integrity checksums. Install development dependencies too. The guide checks practice evidence at build time with `@astrokjs/testing`.
+
+The same Rust engine runs on the room server and in the offline solo game. The interface and guide use Astro and Solid 2. See [how the layers fit together](docs/layers.md#browser-and-field-guide).
+
+For a path prefix, build with `npm --prefix web run build -- --base /training/` and open the address printed at startup. The room API stays at `/api`. Run the usual build again to restore the default paths below.
+
+### Try the practice lesson
+
+Open [An approach to I3](http://127.0.0.1:8859/practice/) and choose **Practice offline**. Select I3, then **Close**. Keep the head scout selected and compare H3 with I2. The previews leave all four orders available. Return to the guide and expand **Compare injury risks** to check your answer against the native Rust engine and the browser. The practice game is separate from your current room.
+
+### Play a full day
 
 Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
 
@@ -21,9 +38,19 @@ A **Patrol** listens for attacks this hour. An active **lookout** listens each h
 - **Co-op** gives two seats the same public board. Open a second tab on the same machine and join with the invitation. Seats take turns after each command.
 - **Agent** plays one command at a time. Compare Mixed with Save investigation orders. External clients can take an [unranked MCP seat](docs/agent.md).
 
-For optional delegation, launch with `uv run --locked python tools/serve.py --pdp`. In Solo, open **Agent → Grant investigator access**. A [local investigator](docs/agent.md#delegate-investigations) can read the board during hours 3–5 and spend up to two orders on investigations. You keep the ballot. Only this optional worker needs Git read access to the private `f1b0-gh/lo-commons` repository to fetch `lo-pdp` on first build.
+Open the [field guide](http://127.0.0.1:8859/guide/) to search the rules. The same [Markdown sources](web/knowledge) supply the in-game help and the [OKF manifest](http://127.0.0.1:8859/okf/manifest.json). Select **Why this risk?** under a Close order to read the explanation without leaving the board. Follow [An approach to I3](http://127.0.0.1:8859/practice/) and select **Try this opening** to practice in a separate tab. Your original order stays selected. [How we check the rules](http://127.0.0.1:8859/evidence/) identifies the rules version behind each proof, replay and balance result.
 
-For a first practice day, choose **Quiet** to learn containment or **Rescue** to handle new incidents without an opponent.
+On a phone, tap a hex to see a magnified selection. Tap the strip below the map to open **Orders**. Drag or pinch inside the map, or use the zoom and fit buttons. The coordinate picker also reaches every cell. In landscape the orders sit beside the map. Selecting a cell or comparing approaches spends nothing. **Send crew** confirms a Close order.
+
+After you switch apps, Tell checks the seat with the host. A changed revision or revoked grant clears the pending order. If a reply is lost, keep the tab open and select **Retry**. Tell resends the original request with its original revision and ID so the host can return a saved receipt. Reloading the tab discards that pending request and loads the saved seat.
+
+For offline play, open the [field guide](http://127.0.0.1:8859/guide/) on the device while connected. Select **Save guide and solo offline** at the bottom of an article and wait for confirmation. Choose **Play solo offline** to start or resume [a game on this device](http://127.0.0.1:8859/solo/). The guide, search, **Practice offline** example, solo orders, built-in policies, timeline and branching work without a connection. You can also use your browser's install or Add to Home Screen command. Close all Tell tabs to apply a waiting update.
+
+Offline solo uses the Rust engine compiled to WebAssembly. Saves stay in this browser's IndexedDB for the same origin and path prefix. Clearing site data or browser storage eviction can erase them. Reconnecting never uploads a save or sends orders to the host. Open the live watch for shared rooms, campaigns and investigator access.
+
+For optional delegation, launch with `npm --prefix web start -- --pdp`. In Solo, open **Agent → Grant investigator access**. A [local investigator](docs/agent.md#delegate-investigations) can read the board during hours 3–5 and spend up to two orders on investigations. You keep the ballot. Only this optional worker needs Git read access to the private `f1b0-gh/lo-commons` repository to fetch `lo-pdp` on first build.
+
+Try [An approach to I3](http://127.0.0.1:8859/practice/) for a reproducible opening in a separate tab. For a first practice day, choose **Quiet** to learn containment or **Rescue** to handle new incidents without an opponent.
 
 The server binds to loopback. Reloading the tab recovers the seat. The private SQLite store lives in `.tell/` and seat tokens are in tab session storage. Treat both as private. This pilot has no public matchmaking or ranking.
 
@@ -103,14 +130,41 @@ Run `tools/verify_pdp.sh` to check the optional local policy worker, delegated o
 
 For direct checks of Rust gameplay functions, [install the pinned Charon toolchain](docs/formal-v2.md#direct-rust-proofs) and run `tools/verify_rust.sh`. This regenerates the Aeneas translation and checks the proofs against Tell’s Lean model.
 
-For the browser suite, build the release engine and install the locked test dependency. Use Node 22 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
+Open [How we check the rules](http://127.0.0.1:8859/evidence/) to follow the response check from the Rust function to the Aeneas translation, Lean theorem and axiom report. After installing the web dependencies, run `npm --prefix web run verify:proof` to repeat the verification and compare the [reviewed record](web/src/verified.json). See [updating a source reference](docs/formal-v2.md#updating-a-source-reference) when a proof input changes.
+
+The [executable lesson](docs/executable-lessons.md) checks two previews in Chromium and native Rust. CI repeats both examples. When the article or an implementation input changes, the next guide build withholds the checked answer until a fresh lo-spec run confirms it.
+
+For the browser suite, build the release engine and the frontend. Use Node 26 LTS and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
+
+The site tests also build a [Rust static host fixture](crates/host/examples/static_manifest.rs) and compare it with the Node launcher on a prefixed build. Both use the same deployment manifest. The fixture accepts trusted, local test builds and serves static files only.
 
 ```sh
 cargo build --locked --release --bin table
 npm ci --prefix web --ignore-scripts
+rustup target add wasm32-wasip1
 npm --prefix web run build
+npm --prefix web test
+npm --prefix web run test:lesson
 npm --prefix web run test:e2e
 ```
+
+For mobile checks, install Playwright's matching WebKit build and its system libraries, then run both suites.
+
+```sh
+node web/node_modules/playwright-core/cli.js install --with-deps webkit
+npm --prefix web run test:mobile
+npm --prefix web run test:offline
+```
+
+The [touch tests](web/tests/mobile.mjs) use Chromium and WebKit emulation and verify a solo order and reload after stopping the server. The [engine comparisons](web/tests/wasm.test.mjs) check native and WebAssembly responses across packs and scenarios. The [offline test](web/tests/offline.mjs) installs Tell under `/training/` in Chromium and exercises a lost reply, conflicting tabs, branching and an upgrade while the live API is unavailable. A real device must reach the same host over a secure connection. The default loopback server is local to the device running it.
+
+The [guide search](web/src/search.js) uses Astrok's local matcher for small indexes. Larger public indexes use a dedicated worker only after someone searches. If the worker is blocked, the guide still offers ordinary links. Search receives public text and a query. The host remains responsible for room commands and authorization.
+
+Set `TELL_PDP=1` for revocation coverage in the browser and mobile tests. The mobile suite also injects a larger public index, checks dialog accessibility with axe-core and verifies receipt recovery against the room journal.
+
+For bounded Chromium exploration, run `npm --prefix web run test:explore` after building the release engine and web client. The [Bombadil specification](web/tests/tell.bombadil.ts) uses a fresh loopback database with policy enforcement. It compares the two I3 previews, opens help, checks access in an independent practice room and confirms a single effect in the original room. Set `SECONDS_LIMIT=30` for a longer run or `INJECT_FAULT=1` for the extra-order negative control. A missed required action or detected fault fails the run.
+
+Private reports stay in ignored `local/exploration/`. Pass an absolute trace path in `REPLAY` or `SHRINK` to repeat or minimize a failure with the same fault setting. Each attempt keeps its own trace. The accompanying `claims.json` records browser observations for the [practice article](web/knowledge/practice.md). Formal evidence and simulation checks have separate scopes.
 
 ## Evidence and design
 

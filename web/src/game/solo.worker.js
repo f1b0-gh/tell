@@ -1,0 +1,124 @@
+import { taskHandler } from '@astrokjs/worker';
+import { soloTask } from './solo-task.js';
+import { runTable } from './table.js';
+
+const base = import.meta.env.BASE_URL;
+const writes = new Set(['start', 'order', 'advance', 'auto', 'branch']);
+const reads = new Set(['list', 'view', 'seek']);
+const reject = (message) => ({ status: 'rejected', message });
+const conflict = () => ({
+  status: 'conflict',
+  message: 'This game changed in another tab. Reload to see the latest orders.',
+});
+
+async function compile() {
+  const response = await fetch(base + 'table.wasm', { credentials: 'omit', redirect: 'error' });
+  if (!response.ok) throw Error('Missing engine');
+  return WebAssembly.compile(await response.arrayBuffer());
+}
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('tell-solo:' + base, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('games');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+  });
+}
+
+// Read, replay, compare the revision and save the receipt in one transaction.
+// WASM is ready before the transaction opens. No awaits inside its callbacks.
+function deliver(db, module, raw, body) {
+  const { op, token, requestId, revision, pack, scenario, command, policy, at } = body;
+  const create = op === 'start' || op === 'branch';
+  const write = writes.has(op);
+  const target = create ? 'local-' + requestId : token;
+  const remember = write || (op === 'view' && body.resume);
+  return new Promise((resolve) => {
+    const tx = remember
+      ? db.transaction('games', 'readwrite', { durability: 'strict' })
+      : db.transaction('games', 'readonly');
+    const games = tx.objectStore('games');
+    const source = token && games.get(token);
+    const destination = create ? games.get(target) : source;
+    const recent = games.get('recent');
+    let reply;
+    tx.onabort = () => resolve(reject('Could not access the save. Check available browser storage.'));
+    tx.oncomplete = () => resolve(reply);
+    recent.onsuccess = () => {
+      const seats = recent.result ?? [];
+      if (op === 'list') {
+        reply = { status: 'accepted', value: { seats } };
+        return;
+      }
+      const current = source?.result;
+      const prior = destination?.result;
+      const retry = write && prior?.requestId === requestId;
+      if ((retry && prior.raw !== raw) || (create && prior && !retry)) {
+        reply = conflict();
+        return;
+      }
+      if (!retry && op !== 'start') {
+        if (current?.room.mode !== 'solo') {
+          reply = reject('This game is unavailable on this device.');
+          return;
+        }
+        if (write && revision !== current.room.journal.entries.length) {
+          reply = conflict();
+          return;
+        }
+      }
+      const request = retry
+        ? { op: 'view', room: prior.room }
+        : op === 'start'
+          ? { op, mode: 'solo', pack, scenario, seed: body.seed }
+          : { op, room: current.room, command, policy, at };
+      const result = runTable(module, request);
+      if (result.error) {
+        reply = reject(result.error);
+        return;
+      }
+      const state = result.public;
+      if (write && !retry) games.put({ requestId, raw, room: result.room }, target);
+      if (remember && !retry) {
+        const index = seats.findIndex((s) => s.token === target);
+        if (index >= 0) seats.splice(index, 1);
+        seats.unshift({
+          token: target,
+          pack: state.pack,
+          scenario: state.view.scenario,
+          hour: state.view.hour,
+          revision: state.revision,
+        });
+        games.put(seats, 'recent');
+      }
+      reply = { status: 'accepted', value: { ...state, token: target, local: true, seats } };
+    };
+  });
+}
+
+function permitted({ op, mode, seed, token, requestId }) {
+  if (!reads.has(op) && !writes.has(op)) return false;
+  if (mode !== undefined && mode !== 'solo') return false;
+  if (op === 'start' && (!Number.isSafeInteger(seed) || seed < 0)) return false;
+  if (writes.has(op) && (typeof requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(requestId))) return false;
+  if (op === 'start' || op === 'list') return token === undefined;
+  return typeof token === 'string' && /^local-[a-f0-9-]{36}$/.test(token);
+}
+
+let engine;
+const handle = taskHandler(soloTask, async (raw) => {
+  const body = JSON.parse(raw);
+  if (!permitted(body)) return reject('Only local solo games are available here.');
+  let db;
+  try {
+    engine ??= await compile();
+    db = await openDatabase();
+    return await deliver(db, engine, raw, body);
+  } catch {
+    return reject('Cannot open solo play. Check browser storage and save the guide again while online.');
+  } finally {
+    db?.close();
+  }
+});
+self.onmessage = async ({ data }) => self.postMessage(await handle(data));

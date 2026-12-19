@@ -1,11 +1,47 @@
 {
   "name": "tell-web",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
   "scripts": {
-    "build": "node --check app.js && node --check tests/play.cjs",
-    "test:e2e": "node tests/play.cjs"
+    "build": "astro build",
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "verify:proof": "node verify-proof.mjs --check",
+    "record:proof": "node verify-proof.mjs --record",
+    "baseline:lesson": "node verify-lesson.mjs --baseline",
+    "record:lesson": "node verify-lesson.mjs --record",
+    "verify:lesson": "node verify-lesson.mjs --check",
+    "test:lesson": "node verify-lesson.mjs --test",
+    "test:e2e": "node tests/play.cjs",
+    "test:mobile": "node tests/mobile.mjs",
+    "test:offline": "node tests/offline.mjs",
+    "test:explore": "node tests/explore.mjs"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.4.0",
+    "@astrokjs/astro": "0.2.0-beta.1",
+    "@astrokjs/okf": "0.2.0-beta.1",
+    "@astrokjs/pwa": "0.2.0-beta.1",
+    "@astrokjs/runtime": "0.2.0-beta.1",
+    "@astrokjs/syntax": "0.2.0-beta.1",
+    "@astrokjs/worker": "0.2.0-beta.1",
+    "@solidjs/web": "2.0.5",
+    "astro": "7.4.13",
+    "solid-js": "2.0.5"
   },
   "devDependencies": {
-    "playwright-core": "1.58.2"
+    "@antithesishq/bombadil": "0.9.0",
+    "@astrokjs/testing": "0.2.0-beta.1",
+    "@solidjs/compiler": "2.0.4",
+    "@solidjs/vite-plugin": "3.0.1",
+    "axe-core": "4.14.1",
+    "playwright-core": "1.58.2",
+    "sharp": "0.35.6"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   }
 }

@@ -1,5 +1,5 @@
-//! One private request on stdin for the local server. Only the "public"
-//! object may be sent to a browser. The room belongs to the storage adapter.
+//! One private request on stdin for the host or offline worker. Only the "public"
+//! object may reach the UI. The room belongs to the storage adapter.
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::io::{self, Read};
@@ -282,6 +282,7 @@ fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value,
         "history": history, "view": v, "forecast": f, "events": events,
         "severity": p.rules().effective_severity(v.hour, &v.barriers),
         "cells": cells, "actions": actions, "revision": room.journal.entries.len(),
+        "rulesVersion": s.journal().version,
         "at": s.journal().entries.len(), "outcome": outcome, "insights": insights,
         "summary": summary, "canAdvance": can_advance, "listening": v.listening()
     }))

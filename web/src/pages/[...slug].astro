@@ -1,0 +1,162 @@
+---
+import Page from '../layouts/Page.astro';
+import { manual } from '../manual.mjs';
+import { currentRules } from '../publication.mjs';
+import { publishedProof } from '../proof.mjs';
+import { lessonForGuide } from '../lesson.mjs';
+import PracticeCheck from '../layouts/PracticeCheck.astro';
+import ProofTrail from '../layouts/ProofTrail.astro';
+import { evidenceFor, exampleLink } from '@astrokjs/okf/browser';
+export async function getStaticPaths() {
+  const guide = await manual(import.meta.env.BASE_URL);
+  const entries = [...guide.values()].map(({ id, url, title }) => ({ id, url, title }));
+  return Promise.all(
+    [...guide].map(async ([id, doc]) => ({
+      params: { slug: id },
+      props: {
+        article: {
+          id,
+          title: doc.title,
+          sourceUrl: doc.sourceUrl,
+          html: await doc.render(),
+          lesson: id === 'practice' ? await lessonForGuide(doc.source) : undefined,
+          metadata: doc.metadata,
+        },
+        entries,
+      },
+    })),
+  );
+}
+const { article, entries } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const evidence = article.id === 'evidence' ? evidenceFor(article.metadata.evidence, currentRules) : [];
+const proof = article.id === 'evidence' ? await publishedProof(article.metadata) : undefined;
+const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: 'Empirical study' };
+---
+
+<Page title={article.title}>
+  <header class="folio-head row spread">
+    <a class="title" href={base}>
+      Tell
+    </a>
+    <a href={base}>Open the watch →</a>
+  </header>
+  <main class="folio">
+    <article>
+      <div set:html={article.html} />
+      {article.id === 'practice' && <PracticeCheck lesson={article.lesson} />}
+      {article.id === 'practice' && (
+        <p>
+          <a {...exampleLink(base, article.metadata.example.id)}>Try this opening in a new tab ↗</a>
+          {' · '}
+          <a {...exampleLink(base + 'solo/', article.metadata.example.id)}>Practice offline ↗</a>
+        </p>
+      )}
+      {evidence.map((record) => (
+        <section>
+          <h2>
+            {record.kind === 'proof' && !proof?.checked ? 'Proof reference' : kinds[record.kind]} · v{record.version}
+          </h2>
+          {record.stale && (
+            <p>
+              <strong>Stale for rules v{currentRules}</strong>
+            </p>
+          )}
+          <p>
+            <strong>{record.claim}</strong> {record.scope}
+          </p>
+          {record.kind === 'proof' && proof?.checked ? (
+            <ProofTrail binding={proof.binding} axioms={proof.axioms} />
+          ) : (
+            <p>
+              {record.kind === 'proof' && <strong>Verification needs review. The evidence no longer matches this build. </strong>}
+              {record.tool} {record.toolVersion} ·{' '}
+              <a
+                href={`https://github.com/f1b0-gh/tell/blob/${article.metadata.source_revision}/${record.sourceId}`}
+              >
+                {record.sourceId}
+              </a>
+            </p>
+          )}
+        </section>
+      ))}
+      <footer>
+        <span>Rules v{currentRules} · English</span>
+        <a href={base + 'solo/'}>Play solo offline</a>
+        <button id="offline" hidden>
+          Save guide and solo offline
+        </button>
+        <span id="connectivity" aria-live="polite"></span>
+        <a href={article.sourceUrl}>Original Markdown</a>
+        <a href={base + 'okf/manifest.json'}>Agent manifest</a>
+      </footer>
+    </article>
+    <nav aria-label="Field guide" data-index={base + 'okf/search.json'}>
+      <label hidden>
+        Find a rule
+        <input type="search" id="search" placeholder="Search the guide" />
+      </label>
+      {entries.map((entry) => (
+        <a href={entry.url} aria-current={entry.id === article.id ? 'page' : undefined} data-id={entry.id}>
+          {entry.title}
+        </a>
+      ))}
+      <p role="status" hidden></p>
+    </nav>
+  </main>
+  <script>
+    import { bindRuleSearch } from '../search.js';
+    import { saveOffline } from '@astrokjs/pwa/browser';
+    const nav = document.querySelector<HTMLElement>('[data-index]')!;
+    const search = nav.querySelector<HTMLInputElement>('#search')!;
+    const links = nav.querySelectorAll<HTMLAnchorElement>('[data-id]');
+    const status = nav.querySelector<HTMLElement>('[role=status]')!;
+
+    const controller = new AbortController();
+    nav.querySelector('label')!.hidden = false;
+    window.addEventListener('pagehide', (event) => {
+      if (!event.persisted) controller.abort();
+    });
+    bindRuleSearch(
+      search,
+      controller.signal,
+      (ids: string[]) => {
+        const hits = new Set(ids);
+        for (const link of links) link.hidden = !hits.has(link.dataset.id!);
+        status.textContent = 'No matching rules.';
+        status.hidden = hits.size !== 0;
+      },
+      (failed: boolean) => {
+        for (const link of links) link.hidden = false;
+        status.hidden = !failed;
+        status.textContent = failed ? 'Search unavailable. Browse the guide below.' : '';
+      },
+    );
+    const save = document.querySelector<HTMLButtonElement>('#offline')!;
+    const message = document.querySelector<HTMLElement>('#connectivity')!;
+    const base = import.meta.env.BASE_URL;
+    const connection = () => {
+      message.textContent = navigator.onLine ? '' : 'Offline. Live play requires the room host.';
+    };
+    window.addEventListener('offline', connection);
+    window.addEventListener('online', connection);
+    connection();
+    if ('serviceWorker' in navigator) {
+      save.hidden = false;
+      save.onclick = async () => {
+        save.disabled = true;
+        message.textContent = 'Saving the guide and solo game…';
+        try {
+          const status = await saveOffline(base, 'guide-worker.js');
+          message.textContent = status === 'waiting'
+            ? 'Update ready. Close Tell tabs to apply it.'
+            : 'Guide saved. Solo is ready offline. Live play requires the room host.';
+        } catch {
+          message.textContent = 'Guide could not be saved. Reconnect and try again.';
+        } finally {
+          save.disabled = false;
+        }
+      };
+    }
+  </script>
+</Page>

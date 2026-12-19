@@ -19,6 +19,30 @@ For [solo delegation](agent.md#delegate-investigations), the local server authen
 3. [End of hour](../crates/sim/src/incidents.rs) resolves independent starts, delayed landings and one hop of spread before safety. The exposure rule used for the preview also determines the contact and shift thresholds. All contacts resolve first. Only fit responders with an eligible shift face the second roll. A scout recalled after commitment cannot remove the cover already recorded.
 4. The scenario assigns draw domains and addresses. The [core sampler](../crates/core/src/dice.rs) derives each roll independently. A successful response or injury requires a roll strictly below the threshold.
 
+## Browser and field guide
+
+The [Astrok build](../web/astro.config.mjs) turns the [public articles](../web/knowledge) into
+pages, in-game explanations, original Markdown downloads and a local search index. The
+[publication policy](../web/src/publication.mjs) checks the selected articles and their rules
+versions. Keep private room data out of every article, including frontmatter.
+
+Tell installs Astro, OKF, Runtime, Worker, PWA, Syntax and Testing from the
+[`@astrokjs` npm scope](https://www.npmjs.com/org/astrokjs). Keep their exact versions aligned in
+[package.json](../web/package.json) and commit the [npm lockfile](../web/package-lock.json).
+Tell supplies its own styles. An ordinary install needs no sibling Astrok repository.
+
+| Surface | Execution | Saved state |
+|---|---|---|
+| Live game | The Solid interface sends commands to the room API. The Rust host checks the game rules. | The server stores rooms, receipts and grants. |
+| Offline solo | A dedicated worker runs the Rust host compiled to WebAssembly. | IndexedDB on this device stores games and receipts. |
+| Field guide | Astro renders static pages. Readers can save approved pages and solo assets for offline use. | The service worker caches the selected public deployment files. |
+| Executable lesson | A trusted adapter reads a native preview and the visible browser preview for each practice case. | A reviewed receipt goes in source control. Browser traces stay private. |
+
+The [practice lesson](executable-lessons.md) checks concrete observations. Tree-sitter locates
+the Rust code linked from the answer. The [Aeneas and Lean checks](formal-v2.md#direct-rust-proofs)
+establish separate properties of specific functions. None of the documentation tools resolves an
+order or grants access to a room.
+
 ## Compose a pack
 
 The [tuning block](../crates/sim/src/tuning.rs) supports these independent choices. The two optional fields preserve existing behavior and pack digests when omitted.

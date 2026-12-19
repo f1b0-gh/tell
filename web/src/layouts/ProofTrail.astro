@@ -1,0 +1,41 @@
+---
+const { binding, axioms } = Astro.props;
+const sources = [
+  ['Rust implementation', binding.rust],
+  ['Aeneas translation', binding.translation],
+  ['Lean theorem', binding.theorem],
+  ['Axiom check', binding.check],
+];
+const blob = 'https://github.com/f1b0-gh/tell/blob/' + binding.revision + '/';
+---
+
+<div class="proof">
+  <p><strong>Checked by Lean {binding.toolVersion}</strong> at revision <code>{binding.revision.slice(0, 12)}</code>.</p>
+  <ol>
+    {sources.map(([label, source]) => (
+      <li>
+        <span>{label}</span>
+        <a href={blob + source.path + '#L' + source.startLine + (source.endLine ? '-L' + source.endLine : '')}>
+          <code>{source.symbol}</code>
+        </a>
+      </li>
+    ))}
+  </ol>
+  <details>
+    <summary>Verification record</summary>
+    <p>The Rust translation was regenerated and matched the version used by Lean. The guide checks the recorded inputs when it builds.</p>
+    <p><code>{axioms}</code></p>
+    <p>Source revision <code>{binding.revision}</code></p>
+    <p>Input SHA-256 <code>{binding.inputsSha256}</code></p>
+    <p>Reproduce with <code>npm --prefix web run verify:proof</code> from the Tell repository.</p>
+  </details>
+</div>
+
+<style>
+  .proof { overflow-wrap: anywhere; }
+  .proof ol { padding-left: 1.4rem; }
+  .proof li { padding-block: .4rem; }
+  .proof li span { display: block; font-size: .9em; }
+  .proof summary { cursor: pointer; padding-block: .7rem; }
+  .proof code { font-size: .88em; white-space: normal; }
+</style>

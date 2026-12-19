@@ -21,6 +21,7 @@ fn new(mode: &str) -> Value {
 #[test]
 fn public_results_and_time_travel() {
     let first = new("solo");
+    assert_eq!(first["public"]["rulesVersion"], 4);
     let public = first["public"].to_string();
     for word in [
         "seed", "head", "weights", "opponent", "roots", "entries", "spots",
@@ -80,6 +81,7 @@ fn reject_substituted_campaign_history_and_scores() {
     let second = send(&json!({"op":"next", "room":current["room"]}));
     assert_eq!(second["public"]["day"], 2);
     assert_eq!(second["room"]["journal"]["version"], 2);
+    assert_eq!(second["public"]["rulesVersion"], 2);
     assert_eq!(second["public"]["view"]["spot_chance"], 0);
     let mut altered = second["room"].clone();
     altered["scores"][0]["loss"] = json!(999);

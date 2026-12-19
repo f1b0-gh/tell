@@ -1,0 +1,33 @@
+{
+  "command": "tools/verify_rust.sh",
+  "exitCode": 0,
+  "binding": {
+    "revision": "063811a0692d3b693bd67eb49bcf409a96a9414c",
+    "inputsSha256": "30e989c469e49cce8cf1b3511042e3cda3d96875a497a76571169b67334c4fe7",
+    "tool": "Lean",
+    "toolVersion": "4.36.0",
+    "rust": {
+      "path": "crates/mechanics/src/response.rs",
+      "symbol": "tell_mechanics::response::percent_hit",
+      "startLine": 23,
+      "endLine": 25,
+      "digest": "4a5b99ce0153d1a9cde4abe227ca55a7df0f21a77545b209ac1a1088b0a03686"
+    },
+    "translation": {
+      "path": "lean/rust/TellMechanics.lean",
+      "symbol": "response.percent_hit",
+      "startLine": 126
+    },
+    "theorem": {
+      "path": "lean/rust/Refinement.lean",
+      "symbol": "Tell.Rust.percent_hit",
+      "startLine": 112
+    },
+    "check": {
+      "path": "lean/rust/Check.lean",
+      "symbol": "#print axioms",
+      "startLine": 14
+    }
+  },
+  "axioms": "'Tell.Rust.percent_hit' depends on axioms: [propext, Classical.choice, Quot.sound]"
+}

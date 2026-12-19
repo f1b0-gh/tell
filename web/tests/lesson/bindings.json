@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "bindings": {
+    "close.preview.web": {
+      "target": "web",
+      "module": "preview.mjs",
+      "export": "observe",
+      "files": ["implementation.json"]
+    }
+  }
+}

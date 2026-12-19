@@ -1,4 +1,5 @@
 /target/
+/vendor/libara/target/
 /lean/.lake/
 __pycache__/
 *.journal.json

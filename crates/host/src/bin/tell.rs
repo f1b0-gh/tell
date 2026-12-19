@@ -8,7 +8,7 @@ use tell_sim::{Command::*, *};
 
 const HELP: &str = "Tell  ·  defend a valley for twelve hours
   tell play [--pack valley|test-basin|wildfire|network|frontier|planet] [--scenario trail|mystery|rescue|quiet] [--seed 19]
-            [--policy wait|response|mixed|blind] [--save PATH]
+            [--policy wait|response|mixed|blind|saved] [--save PATH]
   tell inspect --cell I3
   tell replay FILE [--pack valley|test-basin|wildfire|network|frontier|planet]
   tell resume FILE [--save NEW_PATH]
@@ -271,6 +271,17 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
                         Err(err) => println!("Unavailable · {err}"),
                         Ok(p) => {
                             print!("1 order   zone {} +{} visibility", p.zone, p.signal);
+                            if let Patrol(z) = c
+                                && let Some(effect) = patrol_preview(&v, z)
+                            {
+                                print!(
+                                    "   attack forecast {} → {}   damage per 10,000 hours {} → {}",
+                                    percent(effect.before_bp),
+                                    percent(effect.after_bp),
+                                    effect.risk_before,
+                                    effect.risk_after
+                                );
+                            }
                             if let Some(n) = p.success {
                                 print!("   {n}% success")
                             }
@@ -323,7 +334,10 @@ fn debrief(r: &Outcome) {
         }
     );
     match r.home {
-        Some(z) => println!("Opportunist based in zone {z}"),
+        Some(z) => println!(
+            "{:?} based in zone {z}",
+            r.profile.unwrap_or(Profile::Opportunist)
+        ),
         None => println!("No opponent"),
     }
     for (id, root) in r.roots.iter().enumerate() {

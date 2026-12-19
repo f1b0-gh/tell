@@ -1,6 +1,6 @@
 use std::error::Error;
 use tell_host::*;
-use tell_sim::{Audit, Command, Setup, replay};
+use tell_sim::{Audit, Command, Setup};
 fn main() -> Result<(), Box<dyn Error>> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let val = |flag: &str| {
@@ -17,28 +17,28 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("empty seed range".into());
     }
     let scenario = scenario(val("--scenario").unwrap_or("mystery"))?;
+    let policies = if args.iter().any(|a| a == "--stress") {
+        if val("--policies").is_some() {
+            return Err("choose --stress or --policies".into());
+        }
+        "random,reckless,retreat,patrol,prevent"
+    } else {
+        val("--policies").unwrap_or("wait,response,mixed,blind")
+    };
     let mut runs = 0u64;
     for name in val("--packs").unwrap_or("valley,test-basin").split(',') {
         let pack = builtin(name)?;
-        for bot in val("--policies")
-            .unwrap_or("wait,response,mixed,blind")
-            .split(',')
-        {
+        for bot in policies.split(',') {
             let policy = Policy::parse(bot)?;
             let (mut wins, mut casualties, mut clues, mut actions, mut hostile, mut losses) =
                 (0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
             let mut audit = Audit::default();
             let mut starts = [0u64; 3];
             for seed in range.clone() {
-                let session = run_checked(&pack, Setup { seed, scenario }, policy, &mut audit)
-                    .inspect_err(|_| eprintln!("failure {name} {bot} seed {seed}"))?;
+                let session = run_verified(&pack, Setup { seed, scenario }, policy, &mut audit)
+                    .inspect_err(|_| eprintln!("failure {name} {scenario:?} {bot} seed {seed}"))?;
                 let j = session.journal();
                 let outcome = session.game().result().ok_or("unfinished day")?;
-                let verified = replay(&pack, j)
-                    .inspect_err(|_| eprintln!("divergence {name} {bot} seed {seed}"))?;
-                if verified.game().result() != Some(outcome) {
-                    return Err("outcome mismatch".into());
-                }
                 for root in outcome.roots.iter().skip(1) {
                     starts[root.origin as usize] += 1;
                 }

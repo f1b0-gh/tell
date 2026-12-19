@@ -51,4 +51,10 @@ pub fn scenario(s: &str) -> Result<tell_sim::Scenario, &'static str> {
     }
 }
 mod forecast;
-pub use forecast::{Forecast, estimate, forecast};
+pub use forecast::{Forecast, PatrolPreview, estimate, forecast, patrol_preview};
+
+/// Keep the campaign result private through the final unlocked ballot.
+/// `survived` is absent until the player has locked the ballot.
+pub fn campaign_sealed(day: usize, survived: Option<bool>) -> bool {
+    survived.is_none_or(|held| day < 3 && held)
+}

@@ -55,6 +55,7 @@ impl Game<'_> {
         let s = &mut self.s;
         let p = self.pack;
         let wind = p.data.wind[s.hour as usize - 1];
+        let severity = p.data.effective_severity(s.hour, &s.barriers);
         let mut hits = [None; SIZE];
         for (source, &occ) in old.iter().enumerate() {
             let Occupancy::Fire(root, _) = occ else {
@@ -71,7 +72,7 @@ impl Game<'_> {
                 let terrain = &p.data.terrain[p.tiles[target].terrain];
                 let chance = p.data.tuning.spread_chance(
                     terrain.sensitivity,
-                    p.data.severity,
+                    severity,
                     wind,
                     direction(source, target),
                 );

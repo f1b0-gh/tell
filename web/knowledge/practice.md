@@ -6,6 +6,8 @@ example:
   inputs: {pack: valley, mode: solo, scenario: trail, seed: 4}
 type: Guide
 title: An approach to I3
+properties: [publicPreview, isolatedPractice, oneOrder]
+verification: [bombadil]
 description: Compare two approaches to the same fire in a separate Solo game.
 ---
 # An approach to I3

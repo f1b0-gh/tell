@@ -465,7 +465,9 @@ export function startSession(root, publish, showDialog, report, examples) {
         report((previous) => (previous?.poll ? null : previous));
         return true;
       }
-      $('modal').close();
+      // Remove any displayed grant before publishing the new access state.
+      // A native dialog's close event runs in a later task.
+      showDialog(null);
       adopt(live, 'view');
       order = undefined;
       render();

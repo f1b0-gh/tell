@@ -139,6 +139,14 @@ npm --prefix web run test:offline
 
 The [touch tests](web/tests/mobile.mjs) use Chromium and WebKit emulation. The [offline test](web/tests/offline.mjs) installs the guide worker under `/training/` in Chromium and verifies cache replacement after a source is retired. A real device must reach the same host over a secure connection. The default loopback server is local to the device running it.
 
+The [guide search](web/src/search.js) uses Astrok's local matcher for small indexes. Larger public indexes use a dedicated worker only after someone searches. If the worker is blocked, the guide still offers ordinary links. Search receives public text and a query. The host remains responsible for room commands and authorization.
+
+Set `TELL_PDP=1` for revocation coverage in the browser and mobile tests. The mobile suite also injects a larger public index, checks dialog accessibility with axe-core and verifies receipt recovery against the room journal.
+
+For bounded Chromium exploration, run `npm --prefix web run test:explore` after building the release engine and web client. The [Bombadil specification](web/tests/tell.bombadil.ts) uses a fresh loopback database with policy enforcement. It compares the two I3 previews, opens help, checks access in an independent practice room and confirms a single effect in the original room. Set `SECONDS_LIMIT=30` for a longer run or `INJECT_FAULT=1` for the extra-order negative control. A missed required action or detected fault fails the run.
+
+Private reports stay in ignored `local/exploration/`. Pass an absolute trace path in `REPLAY` or `SHRINK` to repeat or minimize a failure with the same fault setting. Each attempt keeps its own trace. The accompanying `claims.json` records browser observations for the [practice article](web/knowledge/practice.md). Formal evidence and simulation checks have separate scopes.
+
 ## Evidence and design
 
 - [Gameplay layers and pack configuration](docs/layers.md)

@@ -5,6 +5,59 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
+import { approvedHits, identicalRetry, preserved, restored, revoked, singleEffect } from '@astrokjs/testing';
+import { createRequire } from 'node:module';
+
+async function largeGuide(browser, url, options, blocked) {
+  const page = await browser.newPage(options);
+  try {
+    const workers = [];
+    page.on('worker', (worker) => workers.push(worker.url()));
+    if (blocked)
+      await page.addInitScript(() => {
+        window.Worker = class {
+          constructor() {
+            throw Error('Disabled by test');
+          }
+        };
+      });
+    const response = await page.request.get(url + 'okf/search.json');
+    const index = await response.json();
+    const approved = index.map((entry) => entry.url);
+    // Keep the published IDs and URLs. Only the size and searchable words change.
+    index[0].text += ' padding'.repeat(8000);
+    await page.route('**/okf/search.json', (route) => route.fulfill({ json: index }));
+    await page.goto(url + 'guide/');
+    assert.equal(workers.length, 0);
+    const search = page.locator('#search');
+    const started = !blocked && page.waitForEvent('worker');
+    await search.fill('padding');
+    if (blocked) {
+      await page.getByText('Search unavailable.', { exact: false }).waitFor();
+      assert.equal(await page.locator('nav [data-id]:visible').count(), approved.length);
+    } else {
+      await started;
+      await search.fill('definitely absent');
+      await search.fill('examine a handled case');
+      await page.locator('nav [data-id][hidden]').first().waitFor({ state: 'attached' });
+      await page.waitForFunction(() => {
+        const links = document.querySelectorAll('nav [data-id]:not([hidden])');
+        return links.length === 1 && links[0].textContent.includes('Investigate');
+      });
+      approvedHits(
+        url,
+        approved,
+        await page.locator('nav [data-id]:visible').evaluateAll((links) => links.map((link) => link.href)),
+      );
+      await search.fill('');
+      assert.equal(await page.locator('nav [data-id]:visible').count(), approved.length);
+    }
+    await page.locator('nav a[href="/actions/close/"]').tap();
+    await page.locator('article h1').getByText('Close').waitFor();
+  } finally {
+    await page.close();
+  }
+}
 
 const sizes = [
   [320, 640],
@@ -23,6 +76,59 @@ const resume = (page) =>
     window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
   });
+
+async function interruptedAccess(page, url) {
+  const post = (data) => page.request.post(url + 'api', { data });
+  const transition = (type) =>
+    page.evaluate((event) => {
+      window.dispatchEvent(new PageTransitionEvent(event, { persisted: true }));
+    }, type);
+  await page.goto(url + '#example=valley-opening');
+  await step(page, 0);
+  await page.locator('#sheet-toggle').tap();
+  await page.locator('[data-kind=Close]').tap();
+  await page.selectOption('#stage', '83');
+  const token = await page.evaluate(() => sessionStorage.getItem('tell-seat'));
+  await transition('pagehide');
+  const changed = await post({
+    op: 'order',
+    token,
+    command: 'EndHour',
+    requestId: 'other',
+    revision: 0,
+  });
+  assert.equal(changed.status(), 200);
+  await transition('pageshow');
+  await step(page, 1);
+  await page.getByText('The revision or access changed.', { exact: false }).waitFor();
+  assert.equal(await action(page, 'commit').count(), 0);
+  if (!process.env.TELL_PDP) return;
+  await page.locator('[data-tab=agent]').tap();
+  await action(page, 'delegate').tap();
+  const field = page.getByLabel('Private investigator token');
+  const grant = await field.inputValue();
+  await transition('pagehide');
+  const response = await post({
+    op: 'revoke',
+    token,
+    revision: 1,
+    requestId: 'revoke',
+  });
+  assert.equal(response.status(), 200);
+  await transition('pageshow');
+  await page.getByText('Investigator access revoked.').waitFor();
+  assert.equal(await field.count(), 0);
+  const denied = await post({
+    op: 'order',
+    token: grant,
+    revision: 1,
+    requestId: 'late',
+    command: { Investigate: 0 },
+  });
+  revoked((await action(page, 'delegate').count()) !== 0, denied.ok());
+  assert.equal(denied.status(), 403);
+  assert.equal((await (await post({ op: 'view', token })).json()).revision, 1);
+}
 async function fits(page) {
   const size = page.viewportSize();
   await page.waitForFunction(({ width, height }) => innerWidth === width && innerHeight === height, size);
@@ -112,8 +218,21 @@ async function run(engine, url) {
   );
   const errors = [];
   try {
-    const options = { viewport: viewport(sizes[0]), isMobile: true, hasTouch: true, reducedMotion: 'reduce' };
-    const reader = await browser.newPage({ ...options, javaScriptEnabled: false });
+    const options = {
+      viewport: viewport(sizes[0]),
+      isMobile: true,
+      hasTouch: true,
+      reducedMotion: 'reduce',
+    };
+    await largeGuide(browser, url, options, false);
+    await largeGuide(browser, url, options, true);
+    const interrupted = await browser.newPage(options);
+    await interruptedAccess(interrupted, url);
+    await interrupted.close();
+    const reader = await browser.newPage({
+      ...options,
+      javaScriptEnabled: false,
+    });
     await reader.goto(url + 'guide/');
     await reader.locator('a[href="/actions/close/"]').first().tap();
     await reader.locator('article h1').getByText('Close').waitFor();
@@ -121,6 +240,9 @@ async function run(engine, url) {
     assert(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await reader.close();
     const page = await browser.newPage(options);
+    await page.addInitScript({
+      path: createRequire(import.meta.url).resolve('axe-core/axe.min.js'),
+    });
     page.setDefaultTimeout(15000);
     page.on('pageerror', (e) => errors.push(e.message));
     const orders = [];
@@ -160,13 +282,24 @@ async function run(engine, url) {
       assert((await page.locator('.preview').innerText()).includes(risk + ' injury risk'));
     }
     await fits(page);
-    const detail = await page.locator('.preview').innerText();
+    const observe = async () => ({
+      draft: await stage.inputValue(),
+      preview: await page.locator('.preview').innerText(),
+      revision: Number(await page.locator('#head').getAttribute('data-step')),
+      writes: orders.length,
+    });
+    const initial = await observe();
     await page.locator('#sheet-body').evaluate((el) => (el.scrollTop = 115));
     const scroll = () => page.locator('#sheet-body').evaluate((el) => el.scrollTop);
     await action(page, 'explain').scrollIntoViewIfNeeded();
     const prior = await scroll();
     assert(prior > 0);
     await action(page, 'explain').tap();
+    const violations = await page.evaluate(async () => {
+      const result = await window.axe.run(document.querySelector('dialog'));
+      return result.violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)]);
+    });
+    assert.deepEqual(violations, []);
     await page.setViewportSize(viewport(sizes[2]));
     await action(page, 'dismiss').tap();
     await page.setViewportSize(viewport(sizes[1]));
@@ -174,10 +307,9 @@ async function run(engine, url) {
       (initial) => document.querySelector('#world').getAttribute('style') === initial,
       before,
     );
-    assert(await action(page, 'explain').evaluate((el) => el === document.activeElement));
+    restored('explain', await page.evaluate(() => document.activeElement.dataset.do));
     assert(Math.abs((await scroll()) - prior) < 3);
-    assert.equal(await stage.inputValue(), '83');
-    assert.equal(await page.locator('.preview').innerText(), detail);
+    preserved(initial, await observe());
     if (engine === chromium) {
       await page.context().setOffline(true);
       await page.locator('#error').getByText('Offline.', { exact: false }).waitFor();
@@ -211,7 +343,19 @@ async function run(engine, url) {
     await action(page, 'retry').tap();
     await step(page, 1);
     assert.equal(orders.length, 2);
-    assert.equal(orders[0], orders[1]);
+    identicalRetry(Buffer.from(orders[0]), Buffer.from(orders[1]));
+    const receipt = await page.evaluate(async () => {
+      const r = await fetch('/api', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          op: 'view',
+          token: sessionStorage.getItem('tell-seat'),
+        }),
+      });
+      return r.json();
+    });
+    singleEffect(initial.revision, receipt.revision, receipt.events.length);
     await page.locator('[data-kind=Close]').tap();
     await action(page, 'commit').tap();
     await step(page, 2);
@@ -263,6 +407,7 @@ const server = spawn(
     join(temp, 'test.sqlite'),
     '--engine',
     process.env.TELL_ENGINE || resolve('../target/release/table'),
+    ...(process.env.TELL_PDP ? ['--pdp'] : []),
   ],
   { stdio: ['ignore', 'pipe', 'inherit'] },
 );

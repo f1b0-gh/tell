@@ -4,6 +4,21 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { loadSite } from '@astrokjs/okf/site';
 import { createFrontend } from '../frontend.mjs';
+import { loadDeployment } from '@astrokjs/astro/deployment';
+
+test('the client ships search workers without test drivers or exploration code', async () => {
+  const { routes } = await loadDeployment('dist');
+  let workers = 0;
+  for (const { file, body } of routes.values()) {
+    if (file.mime !== 'text/javascript') continue;
+    if (file.path.includes('search.worker')) workers++;
+    assert.doesNotMatch(
+      body.toString(),
+      /Violated property |@astrokjs\/testing|fast-check|axe-core|playwright-core|bombadil/,
+    );
+  }
+  assert.equal(workers, 1);
+});
 
 test('the build publishes only the reviewed manual, with matching raw sources', async () => {
   const {
@@ -46,7 +61,11 @@ test('static origin exposes no repository files and rejects foreign and oversize
   }
   const headers = { 'Content-Type': 'application/json' };
   const post = (body, extra = {}) =>
-    fetch(base + '/api', { method: 'POST', headers: { ...headers, ...extra }, body });
+    fetch(base + '/api', {
+      method: 'POST',
+      headers: { ...headers, ...extra },
+      body,
+    });
   assert.equal((await post('{}', { Origin: 'https://example.invalid' })).status, 403);
   assert.equal((await post('{}', { 'Content-Type': 'text/plain' })).status, 400);
   assert.equal((await post('x'.repeat(16385))).status, 413);
@@ -83,7 +102,11 @@ test('review rejects private sources, assets and mismatched commands with a sour
   const { bundle } = await loadSite({ strictLinks: true });
   review(bundle);
   assert.throws(
-    () => review({ ...bundle, documents: [...bundle.documents, { id: 'draft', path: 'draft.md' }] }),
+    () =>
+      review({
+        ...bundle,
+        documents: [...bundle.documents, { id: 'draft', path: 'draft.md' }],
+      }),
     /draft.md/,
   );
   assert.throws(() => review({ ...bundle, assets: new Map([['grant.txt', new Uint8Array()]]) }), /grant.txt/);
@@ -91,7 +114,11 @@ test('review rejects private sources, assets and mismatched commands with a sour
   copy.documents.find((d) => d.id === 'actions/close').metadata.command = 'Ranged';
   assert.throws(() => review(copy), /actions\/close.md/);
   assert.throws(
-    () => review({ ...bundle, documents: bundle.documents.filter((d) => d.id !== 'guide') }),
+    () =>
+      review({
+        ...bundle,
+        documents: bundle.documents.filter((d) => d.id !== 'guide'),
+      }),
     /guide.md/,
   );
   const evidence = await readFile('dist/evidence/index.html', 'utf8');

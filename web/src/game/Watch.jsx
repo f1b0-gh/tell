@@ -331,6 +331,11 @@ export default function Watch(props) {
       root,
       (value) => flush(() => publish(value)),
       (value, opener) => {
+        if (!value) {
+          modal.close();
+          flush(() => show(null));
+          return;
+        }
         flush(() => show(value));
         if (opener) openKnowledge(modal, opener);
         else modal.showModal();

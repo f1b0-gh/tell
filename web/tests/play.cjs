@@ -420,8 +420,10 @@ async function delegate(p) {
   await p.unroute('**/api');
   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await p.getByText('Investigator access revoked.').waitFor();
-  assert.equal(await button(p,'delegate').count(),0);
-  assert.equal((await p.request.post(api,{data:order})).status(),403);
+  const denied = await p.request.post(api,{data:order});
+  const { revoked } = await import('@astrokjs/testing');
+  revoked(await button(p,'delegate').count() !== 0 || await button(p,'revoke').count() !== 0,denied.ok());
+  assert.equal(denied.status(),403);
 }
 
 async function foreground(p) {

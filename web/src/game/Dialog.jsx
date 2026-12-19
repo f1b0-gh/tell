@@ -1,5 +1,5 @@
-import { resolveArticle, searchIndex } from '@astrokjs/okf/browser';
-import { bindKnowledgeSearch } from '@astrokjs/runtime/mobile';
+import { resolveArticle } from '@astrokjs/okf/browser';
+import { bindRuleSearch } from '../search.js';
 import { createSignal, onSettled } from 'solid-js';
 import { icon, modes, packs, scenarios } from './display.js';
 
@@ -95,17 +95,11 @@ function RuleSearch(props) {
   let input;
   onSettled(() => {
     const controller = new AbortController();
-    bindKnowledgeSearch(
+    bindRuleSearch(
       input,
-      async () => {
-        const response = await fetch(import.meta.env.BASE_URL + 'okf/search.json');
-        if (!response.ok) throw Error('Search unavailable');
-        return response.json();
-      },
-      (index, query) => {
-        const hits = searchIndex(index, query)
-          .map((id) => props.find(id))
-          .filter(Boolean);
+      controller.signal,
+      (ids) => {
+        const hits = ids.map((id) => props.find(id)).filter(Boolean);
         setResults(hits);
         setMessage(hits.length ? '' : 'No matching rules for this watch.');
       },
@@ -113,7 +107,6 @@ function RuleSearch(props) {
         setResults([]);
         setMessage(failed ? 'Search unavailable. Browse the full guide.' : '');
       },
-      controller.signal,
     );
     return () => controller.abort();
   });

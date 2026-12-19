@@ -90,8 +90,7 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
     </nav>
   </main>
   <script>
-    import { bindKnowledgeSearch } from '@astrokjs/runtime/mobile';
-    import { searchIndex } from '@astrokjs/okf/browser';
+    import { bindRuleSearch } from '../search.js';
     const nav = document.querySelector<HTMLElement>('[data-index]')!;
     const search = nav.querySelector<HTMLInputElement>('#search')!;
     const links = nav.querySelectorAll<HTMLAnchorElement>('[data-id]');
@@ -99,25 +98,23 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
 
     const controller = new AbortController();
     nav.querySelector('label')!.hidden = false;
-    bindKnowledgeSearch(
+    window.addEventListener('pagehide', (event) => {
+      if (!event.persisted) controller.abort();
+    });
+    bindRuleSearch(
       search,
-      async () => {
-        const r = await fetch(nav.dataset.index!);
-        if (!r.ok) throw Error('Index unavailable');
-        return r.json();
-      },
-      (data, query) => {
-        const hits = new Set(searchIndex(data, query));
+      controller.signal,
+      (ids: string[]) => {
+        const hits = new Set(ids);
         for (const link of links) link.hidden = !hits.has(link.dataset.id!);
         status.textContent = 'No matching rules.';
         status.hidden = hits.size !== 0;
       },
-      (failed) => {
+      (failed: boolean) => {
         for (const link of links) link.hidden = false;
         status.hidden = !failed;
         status.textContent = failed ? 'Search unavailable. Browse the guide below.' : '';
       },
-      controller.signal,
     );
     const save = document.querySelector<HTMLButtonElement>('#offline')!;
     const message = document.querySelector<HTMLElement>('#connectivity')!;

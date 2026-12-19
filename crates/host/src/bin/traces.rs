@@ -27,13 +27,12 @@ fn main() -> Result<(), Box<dyn Error>> {
                         Resupply(0),
                         Patrol(0),
                         Prevent(id("G6")?),
+                        Deploy(2, id("G4")?),
                         EndHour,
                         Close(id("I3")?, 1, id("J3")?),
                         EndHour,
                     ] {
-                        if s.view().phase == Phase::Playing && s.view().check(&cmd).is_ok() {
-                            s.submit(cmd)?
-                        }
+                        s.submit(cmd)?;
                     }
                     while s.game().result().is_none() {
                         let v = s.view();

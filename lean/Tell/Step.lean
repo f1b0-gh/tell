@@ -13,11 +13,14 @@ structure Snapshot where
   ranged : Nat
   close : Nat
   cells : List Nat
+  families : List Nat
+  roots : Nat
   visibility : List Nat
   reduced : List Nat
   deriving FromJson, ToJson, BEq, Repr
 
 structure Edge where
+  source : Nat
   target : Nat
   sensitivity : Nat
   direction : Nat
@@ -46,7 +49,8 @@ structure Input where
   kind : String
   cell : Nat
   zone : Nat
-  rested : Bool
+  specialist : Bool
+  fatigue : Nat
   disruption : Nat
   roll : Nat
   starts : List Nat
@@ -95,17 +99,30 @@ def choose (signal : List Nat) (draw : Nat) : List Candidate → List Nat
 def decideAttack (v : OpponentView) : List Nat :=
   if v.ready then choose v.signal v.sample v.candidates else []
 
-def arrivals (s : Snapshot) (i : Input) : List Nat :=
+def starts (s : Snapshot) (i : Input) : List Nat :=
   let attack := decideAttack ⟨i.ready, i.candidates, s.visibility, i.sample⟩
-  let roots := if s.hour < 12 then i.starts ++ attack else []
-  roots ++ ((i.edges.filter fun e => e.roll < spreadChance e i).map (·.target))
+  if s.hour < 12 then i.starts ++ attack else []
+
+def winningEdges (i : Input) : List Edge :=
+  (i.edges.filter fun e => e.roll < spreadChance e i).mergeSort (fun a b => a.source ≤ b.source)
+
+def arrivals (s : Snapshot) (i : Input) : List Nat :=
+  starts s i ++ (winningEdges i).map (·.target)
+
+-- Zero denotes no active incident. New roots precede all incoming fronts.
+def familyMap (s : Snapshot) (cells roots : List Nat) (edges : List Edge) : List Nat :=
+  cells.mapIdx fun id level =>
+    if level = 0 ∨ level = 4 then 0
+    else if roots.contains id then s.roots + roots.idxOf id + 1
+    else if let some e := edges.find? (fun e => e.target == id) then s.families[e.source]?.getD 0
+    else s.families[id]?.getD 0
 
 def resolve (s : Snapshot) (i : Input) (incoming : List Nat) (id level : Nat) : Nat :=
   if i.kind == "EndHour" then
     if level == 0 then if incoming.contains id then 1 else 0
     else if s.reduced.contains id then level else level + 1
   else if id != i.cell then level
-  else if i.kind == "Ranged" && i.roll < responseChance i.rested level i.disruption then 0
+  else if i.kind == "Ranged" && i.roll < responseChance (i.specialist && i.fatigue < 80) level i.disruption then 0
   else if i.kind == "Close" then level - 1
   else level
 
@@ -130,6 +147,7 @@ def action (s : Snapshot) (i : Input) : Snapshot :=
     min 31 (v + if j == i.zone then signalCost i.kind else 0)
   { s with
     cells
+    families := familyMap s cells [] []
     reduced
     visibility
     orders := s.orders - 1
@@ -152,6 +170,8 @@ def endHour (s : Snapshot) (i : Input) : Snapshot :=
     orders := if done then 0 else 1 + fit - alert.toNat
     fit
     cells
+    families := familyMap s cells (starts s i) (winningEdges i)
+    roots := s.roots + (starts s i).length
     reduced := []
     ranged := s.ranged - reached.toNat
     close := s.close - (reached && s.ranged == 0).toNat
@@ -172,6 +192,8 @@ namespace Tell
 def dawn (opening : Nat) : Snapshot :=
   { hour := 1, phase := 0, orders := 5, fit := 4, ranged := 8, close := 4,
     cells := (List.range 127).map fun j => if j == opening then 1 else 0
+    families := (List.range 127).map fun j => if j == opening then 1 else 0
+    roots := 1
     visibility := List.replicate 5 0
     reduced := [] }
 

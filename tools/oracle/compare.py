@@ -1,6 +1,7 @@
-"""Recompute the public mechanics projection after every accepted command."""
+"""Compare private deterministic test traces against the Lean mechanics projection."""
 import argparse
 import collections
+import copy
 import json
 from pathlib import Path
 import subprocess
@@ -9,6 +10,52 @@ ROOT = Path(__file__).resolve().parents[2]
 ORACLE = ROOT / "lean/.lake/build/bin/oracle"
 ACTIONS = {"Deploy", "Move", "Recall", "Resupply", "Observe", "Ranged", "Close",
            "Prevent", "Patrol", "Investigate", "MovePost", "EndHour", "Ballot"}
+
+
+def check(trace, expected_failure=None):
+    reply = subprocess.run([ORACLE], input=json.dumps(trace)+"\n",
+                           capture_output=True, text=True, timeout=30)
+    if expected_failure is not None:
+        if reply.returncode == 0 or f"command {expected_failure} " not in reply.stderr:
+            raise RuntimeError(f"mutation check failed: {reply.stderr}")
+    elif reply.returncode or reply.stdout.strip() != f"ok {len(trace['events'])}":
+        raise RuntimeError(f"{trace['id']}: {reply.stderr} {reply.stdout}")
+
+
+def boundary_controls():
+    """Hand-derived projections. Independently catch equality and winner mistakes."""
+    initial = dict(hour=1, phase=0, orders=5, fit=4, ranged=8, close=4, roots=1,
+                   cells=[0]*127, families=[0]*127, visibility=[0]*5, reduced=[])
+    initial["cells"][1] = initial["families"][1] = 1
+    base = dict(kind="EndHour", cell=1, zone=0, specialist=True, fatigue=0,
+                disruption=0, roll=65, starts=[], ready=False, candidates=[], sample=0,
+                edges=[], severity=1, wind=0, strength=0, newWind=0, newStrength=0,
+                exposures=[], adjacent=[], alert=[], settlements=[])
+    trace = dict(opening=1, id="79/80", initial=initial)
+    for fatigue in [79, 80]:
+        after = copy.deepcopy(initial)
+        after.update(orders=4, ranged=7, visibility=[4, 0, 0, 0, 0])
+        if fatigue == 79:
+            after["cells"][1] = after["families"][1] = 0
+        event = dict(input=dict(base, kind="Ranged", fatigue=fatigue), after=after)
+        check(dict(trace, events=[event]))
+        event["input"]["fatigue"] = 159 - fatigue
+        check(dict(trace, events=[event]), 0)
+
+    one = copy.deepcopy(initial)
+    one.update(hour=2, roots=2)
+    one["cells"][1], one["cells"][5], one["families"][5] = 2, 1, 2
+    two = copy.deepcopy(one)
+    two.update(hour=3)
+    two["cells"][1], two["cells"][5] = 3, 2
+    two["cells"][2] = two["families"][2] = 1
+    edges = [dict(source=i, target=2, sensitivity=1, direction=6, roll=0) for i in [5, 1]]
+    trace.update(id="collision", events=[
+        dict(input=dict(base, starts=[5]), after=one),
+        dict(input=dict(base, edges=edges), after=two)])
+    check(trace)
+    two["families"][2] = 2
+    check(trace, 1)
 
 
 def main():
@@ -20,7 +67,9 @@ def main():
     subprocess.run(["lake", "build"], cwd=ROOT / "lean", check=True)
     cmd = ["cargo", "run", "--quiet", "--locked", "--release", "-p", "tell-host",
            "--features", "formal", "--bin", "traces", "--", str(args.seeds)]
+    boundary_controls()
     coverage = collections.Counter()
+    risky = 0
     count = 0
     tested_mutation = False
     with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, text=True) as proc:
@@ -31,22 +80,22 @@ def main():
                 raise RuntimeError("empty or incomplete trace")
             for event in events:
                 coverage[event["input"]["kind"]] += 1
-            reply = subprocess.run([ORACLE], input=line, capture_output=True, text=True)
-            if reply.returncode or reply.stdout.strip() != f"ok {len(events)}":
-                raise RuntimeError(f"Trace {count} {trace['id']}: {reply.stderr} {reply.stdout}")
+                i = event["input"]
+                for e in i["exposures"]:
+                    down = (e["direction"] - i["wind"]) % 6 in (0, 1, 5)
+                    if e["level"] - 1 + down * i["strength"] > e["cover"]:
+                        risky += 1
+            check(trace)
             if not tested_mutation:
                 events[0]["after"]["orders"] += 1
-                bad = subprocess.run([ORACLE], input=json.dumps(trace)+"\n",
-                                     capture_output=True, text=True)
-                if bad.returncode == 0 or "command 0" not in bad.stderr:
-                    raise RuntimeError("negative control failed")
+                check(trace, 0)
                 tested_mutation = True
             count += 1
         if proc.wait():
             raise RuntimeError("Rust trace generator failed")
-    if count != args.seeds * 8 or not tested_mutation or ACTIONS - coverage.keys():
+    if risky == 0 or count != args.seeds * 8 or not tested_mutation or ACTIONS - coverage.keys():
         raise RuntimeError(f"insufficient coverage: {count} {coverage}")
-    print(f"{count} days, {coverage.total()} projected transitions agree. Altered order count rejected.")
+    print(f"{count} days, {coverage.total()} projected transitions agree. {risky} nonzero-risk contacts. Budget, fatigue and collision mutations rejected.")
     print(dict(sorted(coverage.items())))
 
 

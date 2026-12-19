@@ -1,0 +1,19 @@
+name: Tell verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean toolchain manager
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y elan
+          elan toolchain install "$(cat lean/lean-toolchain)"
+      - name: Check gameplay, proofs and replay agreement
+        run: tools/verify.sh

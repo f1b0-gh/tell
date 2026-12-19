@@ -12,11 +12,14 @@ struct Snapshot {
     ranged: u8,
     close: u8,
     cells: Vec<u8>,
+    families: Vec<usize>,
+    roots: usize,
     visibility: [u8; ZONES],
     reduced: Vec<Cell>,
 }
 #[derive(Serialize)]
 struct Edge {
+    source: Cell,
     target: Cell,
     sensitivity: u8,
     direction: u8,
@@ -43,7 +46,8 @@ struct Input {
     kind: &'static str,
     cell: Cell,
     zone: usize,
-    rested: bool,
+    specialist: bool,
+    fatigue: u8,
     disruption: u8,
     roll: u32,
     starts: Vec<Cell>,
@@ -84,6 +88,15 @@ impl Game<'_> {
             fit: s.crew.iter().filter(|c| c.fit).count(),
             ranged: s.ranged,
             close: s.close,
+            roots: s.roots.len(),
+            families: s
+                .board
+                .iter()
+                .map(|c| match c {
+                    Occupancy::Fire(root, _) => root + 1,
+                    _ => 0,
+                })
+                .collect(),
             cells: s
                 .board
                 .iter()
@@ -124,7 +137,8 @@ impl Game<'_> {
             i.zone = self.view().preview(cmd)?.zone;
             if let Ranged(id) | Close(id, ..) = *cmd {
                 i.cell = id;
-                i.rested = s.crew[2].fit && s.crew[2].fatigue < 80;
+                i.specialist = s.crew[2].fit;
+                i.fatigue = s.crew[2].fatigue;
                 i.disruption = self.pack.data.disruption;
                 i.roll = self
                     .dice
@@ -190,6 +204,7 @@ impl Game<'_> {
             for &b in t.near.iter().chain(&t.links) {
                 if s.board[b] == Occupancy::Clear && !s.barriers[b] {
                     i.edges.push(Edge {
+                        source: a,
                         target: b,
                         sensitivity: p.data.terrain[p.tiles[b].terrain].sensitivity,
                         direction: direction(a, b).unwrap_or(6),

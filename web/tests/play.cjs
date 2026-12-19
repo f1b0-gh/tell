@@ -69,7 +69,7 @@ async function start(p,mode,scenario,seed,pack='valley') {
 }
 const command = (p,k) => send(p,'order',() => press(p,k));
 async function vote(p) {
-  await p.selectOption('[name=present]','no');
+  await p.check('[name=present][value=no]');
   await p.locator('[name=calls]').first().selectOption('Natural');
   return send(p,'order',() => p.click('#ballot button'));
 }
@@ -85,6 +85,8 @@ async function help(p) {
   assert.equal(await p.locator('#dialog-title').innerText(),'Close');
   assert.equal(await p.locator('dialog h1').count(),0);
   await p.locator('dialog').getByText('Why this risk?',{exact:true}).waitFor();
+  await p.getByRole('searchbox').fill('examine a handled case');
+  await p.locator('dialog .rule-search a[href="/actions/investigate/"]').waitFor();
   const [manual] = await Promise.all([p.waitForEvent('popup'),p.locator('dialog .read').click()]);
   try {
     await manual.waitForSelector('article');
@@ -155,14 +157,17 @@ async function layout(p) {
   assert.equal(await p.locator('.site').count(),127);
   for (const [width,height] of [[1440,900],[1280,720],[390,844],[320,640]]) {
     await p.setViewportSize({width,height});
+    if(width===390)await p.locator('#sheet-toggle').tap();
     const {x,y,width:w,height:h} = await p.locator('[data-kind=Ranged]').boundingBox();
     assert(x>=0 && x+w<=width && y+h<=height && h>=44,'Response at ' + width);
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   await p.setViewportSize({width:390,height:844});
+  await p.locator('#sheet-toggle').tap();
   await button(p,'zoom-in').tap();
   await button(p,'zoom-reset').tap();
   await p.locator('#cell-84').tap();
+  await p.locator('#sheet-toggle').tap();
   const commit = await button(p,'commit').boundingBox();
   assert(commit.y + commit.height <= 844 && commit.height >= 44);
   await p.locator('#cell-84').focus();
@@ -419,6 +424,34 @@ async function delegate(p) {
   assert.equal((await p.request.post(api,{data:order})).status(),403);
 }
 
+async function foreground(p) {
+  const game=await start(p,'solo','trail',4);
+  await pick(p,'Close');
+  await p.selectOption('#stage','83');
+  const transition=type=>p.evaluate(type=>window.dispatchEvent(new PageTransitionEvent(type,{persisted:true})),type);
+  await transition('pagehide');
+  await send(p,'view',()=>transition('pageshow'));
+  assert.equal(await p.locator('#stage').inputValue(),'83');
+  await transition('pagehide');
+  const api=new URL('/api',p.url()).href;
+  const other=await p.request.post(api,{data:{op:'order',command:'EndHour',token:game.token,revision:0,requestId:'another-client-order'}});
+  assert.equal(other.status(),200);
+  await send(p,'view',()=>transition('pageshow'));
+  await p.getByText('The revision or access changed.',{exact:false}).waitFor();
+  assert.equal(await button(p,'commit').count(),0);
+  if(!process.env.TELL_PDP)return;
+  await tab(p,'agent');
+  const grant=await send(p,'delegate',()=>press(p,'delegate'));
+  await p.getByLabel('Private investigator token').waitFor();
+  await transition('pagehide');
+  const revoke=await p.request.post(api,{data:{op:'revoke',token:grant.token,revision:grant.revision,requestId:'another-client-revoke'}});
+  assert.equal(revoke.status(),200);
+  await send(p,'view',()=>transition('pageshow'));
+  await p.getByText('Investigator access revoked.').waitFor();
+  assert.equal(await p.getByLabel('Private investigator token').count(),0);
+  assert.equal(await button(p,'delegate').count(),0);
+  assert.equal((await p.request.post(api,{data:{op:'view',token:grant.delegateToken}})).status(),403);
+}
 async function historicalHelp(p) {
   await start(p,'solo','trail',4);
   await command(p,'end');
@@ -461,6 +494,7 @@ async function run(url,browser) {
   await help(p);
   await retryFromDialog(p);
   await historicalHelp(p);
+  await foreground(p);
   console.log('Astrok handbook, search and in-game explanations passed');
   await layout(p);
   console.log('Keyboard, accessibility and responsive layout passed');

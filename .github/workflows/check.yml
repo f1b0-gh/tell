@@ -33,6 +33,11 @@ jobs:
           npm --prefix web run build
           npm --prefix web test
           npm --prefix web run test:e2e
+      - name: Test mobile play and offline guide updates
+        run: |
+          node web/node_modules/playwright-core/cli.js install --with-deps webkit
+          npm --prefix web run test:mobile
+          npm --prefix web run test:offline
   native:
     strategy:
       fail-fast: false

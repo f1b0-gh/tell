@@ -1,5 +1,6 @@
-import { resolveArticle } from '@astrokjs/okf/browser';
-import { createSignal } from 'solid-js';
+import { resolveArticle, searchIndex } from '@astrokjs/okf/browser';
+import { bindKnowledgeSearch } from '@astrokjs/runtime/mobile';
+import { createSignal, onSettled } from 'solid-js';
 import { icon, modes, packs, scenarios } from './display.js';
 
 const notes = {
@@ -88,6 +89,55 @@ function Setup(props) {
   );
 }
 
+function RuleSearch(props) {
+  const [results, setResults] = createSignal([]);
+  const [message, setMessage] = createSignal('');
+  let input;
+  onSettled(() => {
+    const controller = new AbortController();
+    bindKnowledgeSearch(
+      input,
+      async () => {
+        const response = await fetch(import.meta.env.BASE_URL + 'okf/search.json');
+        if (!response.ok) throw Error('Search unavailable');
+        return response.json();
+      },
+      (index, query) => {
+        const hits = searchIndex(index, query)
+          .map((id) => props.find(id))
+          .filter(Boolean);
+        setResults(hits);
+        setMessage(hits.length ? '' : 'No matching rules for this watch.');
+      },
+      (failed) => {
+        setResults([]);
+        setMessage(failed ? 'Search unavailable. Browse the full guide.' : '');
+      },
+      controller.signal,
+    );
+    return () => controller.abort();
+  });
+  return (
+    <div class="rule-search">
+      <label>
+        Find a rule for this watch
+        <input
+          ref={(el) => {
+            input = el;
+          }}
+          type="search"
+        />
+      </label>
+      <span aria-live="polite">{message()}</span>
+      {results().map((article) => (
+        <a href={article.url} target="_blank" rel="noopener">
+          {article.title} ↗
+        </a>
+      ))}
+    </div>
+  );
+}
+
 function Guide(props) {
   const room = props.data.game;
   const general = props.data.article === 'guide';
@@ -133,6 +183,7 @@ function Guide(props) {
       <a class="read" href={article.url} target="_blank" rel="noopener">
         Open the full guide ↗
       </a>
+      <RuleSearch find={find} />
       {general && (
         <label class="row toggle">
           <input type="checkbox" class="aids" checked={props.data.aids} />

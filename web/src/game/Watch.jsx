@@ -2,7 +2,8 @@ import { createSignal, flush, onSettled } from 'solid-js';
 import { Show } from '@solidjs/web';
 import { startSession } from './session.js';
 import { apple, icon, modes, packs, scenarios, wind } from './display.js';
-import { compass } from './board.js';
+import { compass, magnifiedCell } from './board.js';
+import { openKnowledge } from '@astrokjs/runtime/mobile';
 import Dialog from './Dialog.jsx';
 import { panelContent } from './panels.jsx';
 
@@ -82,7 +83,6 @@ function Header(props) {
 }
 
 function Atlas(props) {
-  const extent = () => props.screen.zoom * 100 + '%';
   return (
     <section class="atlas" aria-label="Map and journal">
       <div id="map-tools">
@@ -98,14 +98,25 @@ function Atlas(props) {
           <option value="zones">Zones</option>
           {props.screen.aids && <option value="risk">Attack risk</option>}
         </select>
+        <div class="zoom">
+          <button data-do="zoom-in" aria-label="Zoom in">
+            <Icon name="plus" />
+          </button>
+          <button data-do="zoom-out" aria-label="Zoom out">
+            <Icon name="minus" />
+          </button>
+          <button data-do="zoom-reset" aria-label="Fit map">
+            <Icon name="reset" />
+          </button>
+        </div>
       </div>
       <div id="map">
-        <div id="board" class={props.screen.zoom > 1 ? 'zoomed' : ''}>
+        <div id="board">
           <svg
+            id="world"
             viewBox="-282 -252 564 504"
             role="group"
             aria-label="Tactical map. Arrow keys move selection. Press Enter for orders."
-            style={{ width: extent(), height: extent() }}
             innerHTML={props.screen.svg}
           />
         </div>
@@ -114,18 +125,20 @@ function Atlas(props) {
           <small>Next wind</small>
           <strong>{wind(props.screen.view.forecast)}</strong>
         </div>
-        <div class="zoom">
-          <button data-do="zoom-in" aria-label="Zoom in" disabled={props.screen.zoom >= 3}>
-            <Icon name="plus" />
-          </button>
-          <button data-do="zoom-out" aria-label="Zoom out" disabled={props.screen.zoom <= 1}>
-            <Icon name="minus" />
-          </button>
-          <button data-do="zoom-reset" aria-label="Fit map">
-            <Icon name="reset" />
-          </button>
-        </div>
       </div>
+      <Timeline screen={props.screen} />
+    </section>
+  );
+}
+
+function Timeline(props) {
+  const room = () => props.screen.game;
+  const events = () =>
+    room()
+      .events.filter((e) => e.revision <= room().at)
+      .reverse();
+  return (
+    <div id="journal">
       <div id="key">
         {props.screen.layer === 'risk' && props.screen.aids ? (
           'Red shading shows estimated hostile starts by zone this hour. Includes possible absence and waiting.'
@@ -155,19 +168,7 @@ function Atlas(props) {
           </>
         )}
       </div>
-      <Timeline screen={props.screen} />
-    </section>
-  );
-}
 
-function Timeline(props) {
-  const room = () => props.screen.game;
-  const events = () =>
-    room()
-      .events.filter((e) => e.revision <= room().at)
-      .reverse();
-  return (
-    <div id="journal">
       <div class="row spread latest">
         <span>
           {events().length ? (
@@ -234,37 +235,69 @@ function Timeline(props) {
 
 function CommandPost(props) {
   const room = () => props.screen.game;
+  const cell = () => props.screen.panel.cells[props.screen.panel.focusCell];
+  const summary = () => {
+    const { order, focusCell, status, view } = props.screen.panel;
+    if (view.phase !== 'Playing') return view.phase === 'Ballot' ? 'Cast your ballot' : 'Read the debrief';
+    if (props.screen.reviewing) return 'History · Read only';
+    if (!props.screen.myTurn) return 'Waiting for partner';
+    if (!order) return status(focusCell);
+    const risk =
+      order.kind === 'Close'
+        ? order.preview.injury + '% injury'
+        : order.kind === 'Ranged'
+          ? order.preview.success + '% to clear'
+          : '';
+    return [order.kind, risk, '1 order'].filter(Boolean).join(' · ');
+  };
   return (
     <aside id="panel" tabindex="-1" aria-label="Command post">
-      <Show when={props.screen.view.phase === 'Playing'}>
-        <nav aria-label="Watch">
-          {['orders', 'cases', 'crew', 'agent'].map((name) => (
-            <button data-do="tab" data-tab={name} aria-pressed={String(props.screen.tab === name)}>
-              <Icon name={name} /> {name[0].toUpperCase() + name.slice(1)}
-            </button>
-          ))}
-        </nav>
-      </Show>
-      <div class="panel-content">
-        {props.screen.reviewing ? (
-          <div class="coop">History · Orders are read only</div>
-        ) : (
-          room().mode === 'coop' && (
-            <div class="coop">
-              Seat {room().seat + 1} · {props.screen.myTurn ? 'Your turn' : 'Partner’s turn'}
-              {room().invite && (
-                <label id="invite-code">
-                  Send this invite to seat 2
-                  <input readonly value={room().invite} />
-                </label>
-              )}
-            </div>
-          )
-        )}
-        <div class="panel-body">
-          <Show when={props.screen.panel} keyed>
-            {(state) => panelContent(state)}
-          </Show>
+      <button id="sheet-toggle" aria-expanded="false" aria-controls="sheet-body">
+        <svg class="loupe" viewBox={magnifiedCell(cell())} aria-hidden="true">
+          <use href="#world" x="-282" y="-252" width="564" height="504" />
+        </svg>
+        <span class="sheet-title">
+          <strong>
+            {cell().label} · {cell().terrain}
+          </strong>
+          <small>{summary()}</small>
+        </span>
+        <span class="sheet-label">
+          <span>{props.screen.view.phase === 'Playing' ? 'Orders' : 'Report'}</span>
+          <Icon name="down" />
+        </span>
+      </button>
+      <div id="sheet-body">
+        <Show when={props.screen.view.phase === 'Playing'}>
+          <nav aria-label="Watch">
+            {['orders', 'cases', 'crew', 'agent'].map((name) => (
+              <button data-do="tab" data-tab={name} aria-pressed={String(props.screen.tab === name)}>
+                <Icon name={name} /> {name[0].toUpperCase() + name.slice(1)}
+              </button>
+            ))}
+          </nav>
+        </Show>
+        <div class="panel-content">
+          {props.screen.reviewing ? (
+            <div class="coop">History · Orders are read only</div>
+          ) : (
+            room().mode === 'coop' && (
+              <div class="coop">
+                Seat {room().seat + 1} · {props.screen.myTurn ? 'Your turn' : 'Partner’s turn'}
+                {room().invite && (
+                  <label id="invite-code">
+                    Send this invite to seat 2
+                    <input readonly value={room().invite} />
+                  </label>
+                )}
+              </div>
+            )
+          )}
+          <div class="panel-body">
+            <Show when={props.screen.panel} keyed>
+              {(state) => panelContent(state)}
+            </Show>
+          </div>
         </div>
       </div>
     </aside>
@@ -297,9 +330,10 @@ export default function Watch(props) {
     startSession(
       root,
       (value) => flush(() => publish(value)),
-      (value) => {
+      (value, opener) => {
         flush(() => show(value));
-        modal.showModal();
+        if (opener) openKnowledge(modal, opener);
+        else modal.showModal();
       },
       report,
       props.examples,
@@ -307,6 +341,7 @@ export default function Watch(props) {
   );
   return (
     <div
+      class="watch-shell"
       ref={(el) => {
         root = el;
       }}
@@ -316,7 +351,7 @@ export default function Watch(props) {
       </Show>
       <SessionError error={!error()?.dialog && error()} />
       <Show when={!!screen()} fallback={<p>Opening the watch…</p>}>
-        <main>
+        <main class="watch">
           <Atlas screen={screen()} />
           <CommandPost screen={screen()} />
         </main>

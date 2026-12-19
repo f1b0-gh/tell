@@ -1,16 +1,16 @@
 # Astrok packages used by Tell
 
 These are npm archives built from [Astrok](https://github.com/f1b0-gh/astrok) commit
-`b67e8e9fb800c549a422f75e1ab1995f908858df` with Node 24.22.1 and npm 11.19.1.
-They include unreleased changes to the site compiler, browser helpers, deployment inventory
-and command queue. The workspace version is still `0.1.0-beta.1`. Use the committed archives
+`9812af0e4f9dc345b06d7379cd8fd6021a452782` with Node 24.22.1 and npm 11.19.1.
+They include unreleased changes to the site compiler, browser helpers, deployment inventory,
+command queue and mobile controls. The workspace version is still `0.1.0-beta.1`. Use the committed archives
 and [lockfile](../package-lock.json) together. Building Tell needs no Astrok checkout.
 
 | Archive | SHA-256 |
 |---|---|
-| `astrokjs-astro-0.1.0-beta.1.tgz` | `4b744a187296ce0194deaa31aba431977a6c690233de1d3cc929f7326b446616` |
-| `astrokjs-okf-0.1.0-beta.1.tgz` | `051ec9b67d7036c1e590fc7ba0d4622bacedac2d15688a4b79b0b979c185ddef` |
-| `astrokjs-runtime-0.1.0-beta.1.tgz` | `4db6670bf92393697695f530ce457562c0321c3eae5782b2b6a6bdf3d56366ea` |
+| `astrokjs-astro-0.1.0-beta.1.tgz` | `f53a9d4682473eb11aedbbea860e291a64c07399facca7186054f17448aa6f9c` |
+| `astrokjs-okf-0.1.0-beta.1.tgz` | `68d4af8fc8cdb0f2fa98eff690386be5411645a170e6a579f29284752349a751` |
+| `astrokjs-runtime-0.1.0-beta.1.tgz` | `8e9e36f61a38eb7569c5e295bfd2957830da04562afadfa55fc1647dd6f9c9ee` |
 
 Astro and OKF include their MIT and Apache 2.0 licenses. Runtime includes its MIT license
 and notice.
@@ -23,8 +23,8 @@ and notice.
 2. Compare the three files with `sha256sum`. For an update, copy the verified archives here,
    record the revision and hashes above, and update the `file:vendor/` references in
    [package.json](../package.json). If filenames are unchanged, remove the three corresponding
-   `node_modules/@astrokjs/…` package entries from the lockfile before regenerating it so npm
+   `node_modules/@astrokjs/…` package entries and their nested dependency entries from the lockfile so npm
    recomputes integrity.
 3. From Tell's root run `npm --prefix web install --package-lock-only --ignore-scripts`.
    Review the lockfile and follow the [browser verification instructions](../../README.md#verify-the-rules),
-   including `npm --prefix web test` and `npm --prefix web run test:e2e`.
+   including the mobile and offline suites.

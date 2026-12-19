@@ -284,6 +284,12 @@ export function panelContent({
         <div class="row spread line-item">
           <span>
             <strong>{view.orders === 1 ? 'Last order' : '1 order'}</strong>
+            {kind === 'Close' && (
+              <b class="compact-risk">
+                {label(order.arg[2])} · {p.injury}% injury
+              </b>
+            )}
+            {kind === 'Ranged' && <b class="compact-risk">{p.success}% to clear</b>}
             <small>{p.signal ? '+' + p.signal + ' visibility · ' + zoneName(p.zone) : 'No visibility'}</small>
           </span>
           <button class="primary" data-do="commit" disabled={readOnly()}>
@@ -640,14 +646,17 @@ export function panelContent({
           you saw.
         </p>
         <form id="ballot">
-          <label>
-            Opponent present?
-            <select name="present" required>
-              <option value="">Choose…</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-            </select>
-          </label>
+          <fieldset class="vote-choice">
+            <legend>Opponent present?</legend>
+            <div class="row">
+              <label>
+                <input type="radio" name="present" value="yes" required /> Yes
+              </label>
+              <label>
+                <input type="radio" name="present" value="no" required /> No
+              </label>
+            </div>
+          </fieldset>
           {view.cases.map((c, i) => (
             <section class="case">
               {evidence(c, i)}

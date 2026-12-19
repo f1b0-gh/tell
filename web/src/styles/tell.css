@@ -130,7 +130,6 @@ main {
   opacity:.27; mask-image:linear-gradient(90deg,black,transparent 29% 71%,black);
 }
 #board { position:absolute; inset:0; overflow:hidden }
-#board.zoomed { overflow:auto; overscroll-behavior:contain }
 #board svg { display:block; user-select:none; -webkit-tap-highlight-color:transparent }
 .tile { stroke:var(--map); stroke-width:1.4 }
 .t0 { fill:var(--forest) } .t1 { fill:var(--pasture) } .t2 { fill:var(--fields) }
@@ -251,8 +250,6 @@ dialog input { font:inherit }
   .stats>div svg,.pips,h1 svg,.next,.compass { display:none }
   .stats { gap:24px }
   #map-tools { flex-wrap:wrap; gap:5px }
-  .zoom { bottom:7px }
-  .zoom button { width:42px }
   .latest { flex-wrap:wrap }
   #key { gap:7px 12px }
   .panel-content { gap:12px }
@@ -277,8 +274,6 @@ dialog input { font:inherit }
   #key { order:4; padding:5px; gap:5px 13px }
   #journal { order:5; border:none; border-radius:10px; background:var(--paper) }
   .latest { padding:8px 12px }
-  .zoom { bottom:6px; right:6px; flex-direction:column }
-  .zoom button+button { border-left:none; border-top:1px solid var(--line) }
   .compass { top:6px; left:6px }
   .next { top:6px; right:6px }
   nav button { min-height:48px }
@@ -301,8 +296,6 @@ dialog input { font:inherit }
   #layer { max-width:112px; padding:5px 2px; font-size:14px; background:transparent; border-color:transparent }
   #map { height:min(42svh,85vw) }
   #map:before { display:none }
-  .zoom button { width:42px }
-  .zoom button:disabled,.zoom:has(button[data-do=zoom-out]:disabled) button[data-do=zoom-reset] { display:none }
   .next { font-size:13px; line-height:1.15 }
   .next small { font-size:11px }
   .compass { width:42px }
@@ -370,3 +363,118 @@ main.folio { max-width:1100px; margin:clamp(8px,4vw,48px) auto; grid-template-co
 .folio nav a[aria-current],.folio nav a:hover { background:var(--selected); color:var(--accent) }
 .folio input { padding:11px; margin-bottom:12px }
 @media (max-width:740px) { main.folio { grid-template-columns:1fr } }
+
+/* Only the drawing handles multi-touch. Browser zoom stays available elsewhere. */
+#board { touch-action:none; user-select:none; -webkit-user-select:none }
+.zoom { position:static; flex-direction:row; flex:none }
+.zoom button,.zoom button:disabled { display:flex; min-width:44px; height:44px }
+#sheet-toggle { display:none }
+.loupe { pointer-events:none; width:56px; height:56px }
+.loupe text { text-anchor:middle; font:750 10px var(--sans) }
+.compact-risk {display:none}
+.rule-search a {color:var(--accent); display:flex; align-items:center; min-height:44px}
+.vote-choice {border:none;padding:0;margin:0}
+.vote-choice label {display:flex;align-items:center;gap:8px;min-height:44px;background:var(--selected);padding:4px 12px;border-radius:8px}
+.vote-choice label input[type=radio] {margin:0;min-width:20px;min-height:20px;width:20px;height:20px}
+dialog { max-height:calc(var(--app-height,100dvh) - 24px); overscroll-behavior:contain }
+dialog summary { min-height:44px; padding-block:10px }
+dialog>div:first-child { position:sticky; top:-1px; background:var(--paper); z-index:1 }
+@media (max-width:850px), (max-height:550px) and (max-width:1100px) {
+  .watch-shell {
+    height:min(var(--app-height,100dvh),100dvh); padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display:flex; flex-direction:column; --sheet:82px;
+  }
+  .watch-shell select:not(#site),.watch-shell input,.folio input { font-size:1rem }
+  .watch-shell button, .watch-shell select, .watch-shell input:not([type=checkbox]) { min-height:44px; min-width:44px }
+  .watch-shell #head { flex:none; padding:3px 8px; gap:0 4px; }
+  .stats { gap:8px; padding:2px 3px }
+  .stats>div>span,.stats strong {font-size:.875rem}
+  .watch-shell main.watch {
+    flex:1; min-height:0; max-width:none; width:100%; display:flex; flex-direction:column; align-items:stretch;
+    position:relative; gap:0; padding:0 6px var(--sheet)
+  }
+  .watch .atlas { display:flex; flex-direction:column; flex:1; min-height:0; border:none; background:none; box-shadow:none; border-radius:0 }
+  .watch #map-tools { flex:none; margin:0; padding:3px 0; gap:4px; justify-content:space-between; flex-wrap:nowrap }
+  #map-tools h1 {display:none}
+  .watch .incidents { margin:0; padding:3px; white-space:nowrap; font-size:.875rem }
+  .watch #layer { flex:1; min-width:0; padding:4px 0; font-size:.94rem }
+  .watch #map { flex:1; height:auto; min-height:0; overflow:hidden; border:1px solid var(--line); border-radius:12px }
+  .watch #key {display:none}
+  .watch #journal:has(.replay) #key { display:flex }
+  .watch #journal { order:3; flex:none; margin:3px 0; border:none; border-radius:8px; background:var(--paper) }
+  .watch #journal:has(.replay) { max-height:75%; overflow:auto; overscroll-behavior:contain }
+  .watch .latest { padding:0 6px; flex-wrap:nowrap; font-size:.8125rem }
+  .watch .latest>span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .watch .latest button {flex:none; padding:0 5px}
+  .watch #panel {
+    display:flex; flex-direction:column; min-height:0; max-height:100%; position:absolute;
+    inset:auto 0 0; z-index:2; border-radius:16px 16px 0 0; box-shadow:0 -4px 20px #332e261c;
+  }
+  #sheet-toggle {
+    display:flex; flex:none; width:100%; min-height:var(--sheet); padding:6px 12px; text-align:left;
+    border:0; border-radius:0; gap:10px; justify-content:space-between; background:var(--paper);
+  }
+  .loupe { border:2px solid var(--line); border-radius:50%; background:var(--map) }
+  .sheet-title { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.35 }
+  .sheet-title strong {font:700 1.15rem var(--display)}
+  .sheet-title small {font-size:.83rem;margin-top:3px}
+  .sheet-label { color:var(--accent); display:flex; flex-direction:column; align-items:center }
+  .sheet-label svg { transform:rotate(180deg) }
+  #panel[data-expanded=true] .sheet-label svg { transform:none }
+  #panel[data-expanded=true] {height:min(78dvh,100%)}
+  #panel[data-expanded=true] #sheet-toggle {min-height:60px}
+  #panel[data-expanded=true] .loupe {width:48px;height:48px}
+  #panel:not([data-expanded=true]) #sheet-body {display:none}
+  #sheet-body {flex:1; overflow:auto; overscroll-behavior:contain; min-height:0; scroll-padding-block:4px}
+  #panel:has(.line-item) #sheet-body {margin-bottom:70px}
+  #panel .line-item {
+    position:absolute; inset:auto 0 0; margin:0; min-height:68px; padding:8px 12px; gap:5px;
+    background:var(--paper); z-index:1; border-bottom:none; line-height:1.25;
+  }
+  .watch .panel-content { padding:8px 12px 16px; }
+  .watch .panel-content>* {flex-shrink:0}
+  .watch nav button {font-size:.875rem;padding:4px 2px}
+  .watch .responses button {font-size:.855rem}
+  .watch .responses strong {flex-wrap:wrap}
+  .panel-content .row>label { min-width:0 }
+  .watch-shell #error:not(:empty), #dialog-error:not(:empty) {padding:5px 10px; max-height:28dvh; overflow:auto}
+  #error button,#dialog-error button {margin:3px}
+  .watch-shell dialog {
+    padding:12px; overflow:auto; top:var(--app-top,0px);
+    bottom:max(0px,calc(100dvh - var(--app-top,0px) - var(--app-height,100dvh)));
+  }
+  .folio nav a,.folio footer a {display:flex;align-items:center;min-height:44px}
+  .folio article {min-width:0}
+  .folio article h2 {overflow-wrap:anywhere}
+  .folio nav { min-width:0 }
+  .folio input { max-width:100% }
+  .folio-head {padding-inline:12px}
+}
+@media (max-width:370px) {
+  .sheet-label>span,.incidents .glyph {display:none}
+  .watch-shell .stats>div>span,.watch-shell .stats strong {font-size:.8rem}
+  .watch-shell .subtitle {max-width:90px}
+  .watch-shell .stats {gap:3px}
+  .watch-shell .responses strong svg {display:none}
+  .watch-shell .brand .title {font-size:26px}
+}
+@media (orientation:landscape) and (min-width:560px) and (max-width:850px),
+       (orientation:landscape) and (min-width:560px) and (max-width:1100px) and (max-height:550px) {
+  .watch-shell #head { display:flex; gap:5px; padding:2px 6px }
+  .watch-shell .stats { margin-left:auto; width:auto; gap:12px }
+  .watch-shell .stats>div>span { display:flex; align-items:center; gap:6px }
+  .watch-shell .stats strong { font-size:.95rem }
+  .stats .glyph,.brand .subtitle,.stats .pips,.end .glyph,.brand .glyph {display:none}
+  .watch-shell .brand .title {font-size:26px}
+  .watch-shell main.watch { display:grid; grid-template-columns:minmax(0,1fr) clamp(280px,44%,385px); gap:6px; grid-template-rows:minmax(0,1fr); padding:2px 4px }
+  .watch #panel { position:relative; height:100%; border-radius:9px; box-shadow:none }
+  .watch #sheet-toggle {display:none}
+  .watch #panel #sheet-body { display:block }
+  .watch .latest { font-size:12px }
+  .watch .incidents .glyph,.watch nav .glyph { display:none }
+  .watch .responses button { padding:6px }
+  .watch .next,.watch .compass { display:none }
+  .compact-risk {display:block;color:var(--accent);font-size:.875rem}
+  .line-item:has(.compact-risk) small {display:none}
+  .watch .panel-content { padding:6px 8px 14px }
+}

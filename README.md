@@ -29,7 +29,11 @@ A **Patrol** listens for attacks this hour. An active **lookout** listens each h
 
 Open the [field guide](http://127.0.0.1:8859/guide/) to search the rules. The same [Markdown sources](web/knowledge) supply the in-game help and the [OKF manifest](http://127.0.0.1:8859/okf/manifest.json). Select **Why this risk?** under a Close order to read the explanation without leaving the board. Follow [An approach to I3](http://127.0.0.1:8859/practice/) and select **Try this opening** to practice in a separate tab. Your original order stays selected. [How we check the rules](http://127.0.0.1:8859/evidence/) identifies the rules version behind each proof, replay and balance result.
 
-If a reply is lost, keep the tab open and select **Retry**. Tell resends the original request with its original revision and ID so the host can return a saved receipt. Reloading the tab discards that pending request.
+On a phone, tap a hex to see a magnified selection. Tap the strip below the map to open **Orders**. Drag or pinch inside the map, or use the zoom and fit buttons. The coordinate picker also reaches every cell. In landscape the orders sit beside the map. Selecting a cell or comparing approaches spends nothing. **Send crew** confirms a Close order.
+
+After you switch apps, Tell checks the seat with the host. A changed revision or revoked grant clears the pending order. If a reply is lost, keep the tab open and select **Retry**. Tell resends the original request with its original revision and ID so the host can return a saved receipt. Reloading the tab discards that pending request and loads the saved seat.
+
+Select **Save guide offline** at the bottom of a guide article to keep this version on the device. You can also use your browser's install or Add to Home Screen command where available. Open the guide once on the same origin before disconnecting. Reading and search work offline. Practice and live orders require the host. Close all Tell tabs to let a waiting guide update replace the old copy.
 
 For optional delegation, launch with `npm --prefix web start -- --pdp`. In Solo, open **Agent → Grant investigator access**. A [local investigator](docs/agent.md#delegate-investigations) can read the board during hours 3–5 and spend up to two orders on investigations. You keep the ballot. Only this optional worker needs Git read access to the private `f1b0-gh/lo-commons` repository to fetch `lo-pdp` on first build.
 
@@ -124,6 +128,16 @@ npm --prefix web run build
 npm --prefix web test
 npm --prefix web run test:e2e
 ```
+
+For mobile checks, install Playwright's matching WebKit build and its system libraries, then run both suites.
+
+```sh
+node web/node_modules/playwright-core/cli.js install --with-deps webkit
+npm --prefix web run test:mobile
+npm --prefix web run test:offline
+```
+
+The [touch tests](web/tests/mobile.mjs) use Chromium and WebKit emulation. The [offline test](web/tests/offline.mjs) installs the guide worker under `/training/` in Chromium and verifies cache replacement after a source is retired. A real device must reach the same host over a secure connection. The default loopback server is local to the device running it.
 
 ## Evidence and design
 

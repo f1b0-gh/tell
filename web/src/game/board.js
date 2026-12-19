@@ -4,6 +4,10 @@ import { esc, join, pct, units } from './display.js';
 // Sighting rings, units and incidents are drawn over them in a separate layer.
 const hex = 'M0 -24 20.785 -12V12L0 24 -20.785 12V-12Z';
 const pos = ({ q, r }) => [+(24 * Math.sqrt(3) * (q + r / 2)).toFixed(2), 36 * r];
+export function magnifiedCell(cell) {
+  const [x,y]=pos(cell);
+  return [x-27,y-27,54,54].join(' ');
+}
 const stamps = [
   '<use href="#fir" transform="translate(-8 3) scale(.71)"/><use href="#fir" transform="translate(7 -2) scale(.8)"/><use href="#fir" y="2"/>',
   '<path d="M-14 3q5-4 9-1t10-1q4-3 10-1M-8 9q5-3 10-1t9-1m-13-8-3-7m4 6 2-9m0 8 4-4"/>',

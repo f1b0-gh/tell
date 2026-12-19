@@ -1,4 +1,11 @@
 import { createCommandQueue } from '@astrokjs/runtime';
+import {
+  bindAppShell,
+  bindBottomSheet,
+  connectionStatus,
+  createAppLifecycle,
+  createZoomableSurface,
+} from '@astrokjs/runtime/mobile';
 import { exampleInputs } from '@astrokjs/okf/browser';
 import { modes, packs, units } from './display.js';
 import { boardSvg } from './board.js';
@@ -19,7 +26,6 @@ export function startSession(root, publish, showDialog, report, examples) {
   let tab = 'orders',
     order,
     unit = 0,
-    zoom = 1,
     layer = 'terrain',
     historyOpen = false;
   let completedCoop = false;
@@ -50,13 +56,13 @@ export function startSession(root, publish, showDialog, report, examples) {
   const flareChance = (handle) =>
     handle === 0 && view.briefing ? view.briefing.opening_chance : view.spot_chance;
   function alertAt(i) {
-    if (view.phase !== 'Playing' || view.barriers[i]) return null;
     let next = null;
-    view.cases.forEach(({ warning }, handle) => {
-      if (warning?.cell === i && warning.due >= view.hour && (!next || warning.due < next.due)) {
-        next = { due: warning.due, chance: flareChance(handle) };
-      }
-    });
+    if (view.phase === 'Playing' && !view.barriers[i])
+      view.cases.forEach(({ warning }, handle) => {
+        if (warning?.cell === i && warning.due >= view.hour && (!next || warning.due < next.due)) {
+          next = { due: warning.due, chance: flareChance(handle) };
+        }
+      });
     return next;
   }
   const alertDue = (i) => alertAt(i)?.due;
@@ -141,8 +147,8 @@ export function startSession(root, publish, showDialog, report, examples) {
       scenario: view?.scenario,
     });
   }
-  function guide(article = 'guide') {
-    showDialog({ kind: 'guide', article, game, aids, opening: flareChance(0) });
+  function guide(opener, article = 'guide') {
+    showDialog({ kind: 'guide', article, game, aids, opening: flareChance(0) }, opener);
   }
   function incidentList() {
     const incidents = cells.flatMap((_, i) =>
@@ -171,6 +177,8 @@ export function startSession(root, publish, showDialog, report, examples) {
     }
     (next || $('panel')).focus({ preventScroll: true });
   }
+  let surface, expand;
+  bindAppShell(root, signal);
   function render(center = false) {
     const active = document.activeElement;
     document.body.dataset.pack = game.pack;
@@ -184,7 +192,6 @@ export function startSession(root, publish, showDialog, report, examples) {
       tab,
       unit,
       layer,
-      zoom,
       current,
       choices,
       selectedCase,
@@ -210,7 +217,6 @@ export function startSession(root, publish, showDialog, report, examples) {
       tab,
       aids,
       layer,
-      zoom,
       historyOpen,
       completedCoop,
       fireCount: fires().length,
@@ -219,20 +225,24 @@ export function startSession(root, publish, showDialog, report, examples) {
       svg: boardSvg(state),
       panel: state,
     });
-    if (center && zoom > 1) {
-      const board = $('board');
-      const site = $('cell-' + focusCell).getBoundingClientRect();
-      const box = board.getBoundingClientRect();
-      board.scrollBy(
-        site.x - box.x + (site.width - box.width) / 2,
-        site.y - box.y + (site.height - box.height) / 2,
-      );
+    if (!surface) {
+      surface = createZoomableSurface($('board'), {
+        aspect: 564 / 504,
+        signal,
+        changed: (scale) => {
+          root.querySelector('[data-do=zoom-in]').disabled = scale >= 4;
+          root.querySelector('[data-do=zoom-out]').disabled = scale <= 1;
+        },
+      });
+      expand = bindBottomSheet($('sheet-toggle'), $('panel'), signal);
     }
+    if (center) surface.centerOn($('cell-' + focusCell));
     restoreFocus(active);
   }
   function pickCell(i, mapFocus = false) {
     selectCell(i);
     render(true);
+    $('sheet-body').scrollTop = 0;
     if (mapFocus) $('cell-' + i).focus({ preventScroll: true });
     $('notice').textContent = description(i);
   }
@@ -262,7 +272,7 @@ export function startSession(root, publish, showDialog, report, examples) {
       sessionStorage.setItem('tell-seat', game.token);
     }
     if (fresh) {
-      zoom = 1;
+      surface?.zoom(1);
       unit = 0;
       layer = 'terrain';
       historyOpen = false;
@@ -292,10 +302,17 @@ export function startSession(root, publish, showDialog, report, examples) {
     else selectCell(focusCell);
     render(fresh || newHour || op === 'seek');
     $('notice').textContent = 'Hour ' + view.hour + '. ' + (last?.text || description(focusCell));
-    if (phaseChanged && !fresh && op !== 'seek') $('panel').focus();
+    if (phaseChanged && !fresh && op !== 'seek') {
+      expand(true);
+      $('sheet-body').scrollTop = 0;
+      $('panel').focus();
+    }
   }
   // This tab has one active seat. Never transfer an ambiguous write to a new seat.
   const scope = 'active-seat';
+  let reads = new AbortController(),
+    needsCheck = false,
+    checking = false;
   let queuedSeek,
     pendingOp,
     generation = 0;
@@ -314,7 +331,13 @@ export function startSession(root, publish, showDialog, report, examples) {
           : response.status === 409
             ? 'conflict'
             : 'rejected';
-      return { status, error: new Error(data?.error || 'Unable to update the watch.') };
+      return {
+        status,
+        error: new Error(
+          (status === 'conflict' ? connectionStatus('conflict') + ' ' : '') +
+            (data?.error || 'Unable to update the watch.'),
+        ),
+      };
     }
     const value = await response.json();
     if (!value?.view) throw new Error('Incomplete room response.');
@@ -326,7 +349,7 @@ export function startSession(root, publish, showDialog, report, examples) {
     transport: (_, bytes, owner) => transport(bytes, owner),
   });
   async function read(body) {
-    const result = await transport(JSON.stringify(body), signal);
+    const result = await transport(JSON.stringify(body), AbortSignal.any([signal, reads.signal]));
     if (result.status !== 'accepted') throw result.error;
     return result.value;
   }
@@ -338,6 +361,15 @@ export function startSession(root, publish, showDialog, report, examples) {
       return;
     }
     const open = $('modal').open;
+    if (!navigator.onLine) {
+      report({
+        message: connectionStatus(pendingOp ? 'uncertain' : 'offline'),
+        retry: !!pendingOp,
+        poll: !pendingOp,
+        dialog: open,
+      });
+      return;
+    }
     if (pendingOp && !retry) {
       report({ message: 'Recover the previous reply first.', retry: true, dialog: open });
       return;
@@ -345,22 +377,29 @@ export function startSession(root, publish, showDialog, report, examples) {
     if (retry) {
       if (!pendingOp) return;
       op = pendingOp;
+    } else if (needsCheck && game && !['view', 'start', 'join'].includes(op)) {
+      await reconcile();
+      return;
     }
     busy = true;
-    generation++;
+    const epoch = ++generation;
     const body =
       op === 'start' || op === 'join'
         ? { op, ...fields }
         : { op, token: game?.token, revision: game?.revision ?? 0, ...fields };
     try {
       let data;
-      if (op === 'view' || op === 'seek') data = await read(body);
-      else {
+      if (op === 'view' || op === 'seek') {
+        data = await read(body);
+        if (epoch !== generation) return;
+        needsCheck = false;
+      } else {
         const response = await (retry ? commands.retry(scope) : commands.submit(scope, body));
         if (signal.aborted) return;
         pendingOp = commands.paused(scope) ? op : undefined;
         if (response.status !== 'accepted') throw response.error ?? new Error('Command cancelled.');
         data = response.value;
+        if (['start', 'join'].includes(op)) needsCheck = false;
       }
       if (signal.aborted) return;
       report(null);
@@ -368,13 +407,19 @@ export function startSession(root, publish, showDialog, report, examples) {
       const grant = data.delegateToken;
       delete data.delegateToken;
       adopt(data, op);
-      if (grant) showDialog({ kind: 'grant', title: 'Investigator access', grant });
+      if (grant && (!needsCheck || (await reconcile(true))))
+        showDialog({ kind: 'grant', title: 'Investigator access', grant });
     } catch (e) {
-      if (signal.aborted) return;
+      if (signal.aborted || ((op === 'view' || op === 'seek') && epoch !== generation)) return;
       queuedSeek = undefined;
-      report({ message: e.message, retry: !!pendingOp, dialog: open && $('modal').open });
+      report({
+        message: pendingOp ? connectionStatus('uncertain') : e.message,
+        retry: !!pendingOp,
+        dialog: open && $('modal').open,
+      });
     } finally {
       busy = false;
+      if (needsCheck && !pendingOp && !document.hidden && navigator.onLine) void reconcile();
       if (queuedSeek != null) {
         const at = queuedSeek;
         queuedSeek = undefined;
@@ -389,6 +434,71 @@ export function startSession(root, publish, showDialog, report, examples) {
     if (token) return request('view', { token });
     return request('start', practice ?? { pack: 'valley', mode: 'solo', scenario: 'trail' });
   }
+  // Reconcile public state without changing the map or draft when nothing changed.
+  async function reconcile(afterGrant = false) {
+    if (
+      !game ||
+      !needsCheck ||
+      checking ||
+      (busy && !afterGrant) ||
+      pendingOp ||
+      document.hidden ||
+      !navigator.onLine
+    )
+      return false;
+    const prior = game,
+      epoch = ++generation;
+    checking = true;
+    $('notice').textContent = connectionStatus('checking');
+    try {
+      const live = await read({ op: 'view', token: prior.token, revision: prior.revision });
+      if (signal.aborted || epoch !== generation || game !== prior) return false;
+      needsCheck = false;
+      const same =
+        live.revision === prior.revision &&
+        live.delegation === prior.delegation &&
+        live.turn === prior.turn &&
+        live.day === prior.day &&
+        live.invite === prior.invite;
+      $('notice').textContent = '';
+      if (same) {
+        report((previous) => (previous?.poll ? null : previous));
+        return true;
+      }
+      $('modal').close();
+      adopt(live, 'view');
+      order = undefined;
+      render();
+      report({ message: connectionStatus('conflict'), poll: true });
+      return false;
+    } catch (error) {
+      if (!signal.aborted && epoch === generation)
+        report({ message: navigator.onLine ? error.message : connectionStatus('offline'), poll: true });
+      return false;
+    } finally {
+      checking = false;
+      if (!signal.aborted && epoch !== generation && needsCheck) void reconcile();
+    }
+  }
+  createAppLifecycle({
+    signal,
+    suspend() {
+      generation++;
+      needsCheck = !!game;
+      reads.abort();
+      reads = new AbortController();
+      queuedSeek = undefined;
+    },
+    resume() {
+      // Initial restoration may have been interrupted before the first view arrived.
+      const token = sessionStorage.getItem('tell-seat');
+      if (!game && token && !busy && !pendingOp) void request('view', { token });
+      else void reconcile();
+    },
+    offline() {
+      if (!pendingOp) report({ message: connectionStatus('offline'), poll: true });
+    },
+  });
   // A background view must never take an order's retry slot or discard a click.
   let polling = false;
   const timer = setInterval(async () => {
@@ -396,6 +506,7 @@ export function startSession(root, publish, showDialog, report, examples) {
     const delegated = game?.delegation === 'granted' && view.hour >= 3 && view.hour <= 5;
     if (
       polling ||
+      needsCheck ||
       busy ||
       pendingOp ||
       !(partner || delegated) ||
@@ -475,9 +586,9 @@ export function startSession(root, publish, showDialog, report, examples) {
         case 'resume':
           return request('view', { token: saved()[id].token });
         case 'help':
-          return guide();
+          return guide(b);
         case 'explain':
-          return guide('actions/' + b.dataset.article.toLowerCase());
+          return guide(b, 'actions/' + b.dataset.article.toLowerCase());
         case 'incidents':
           return incidentList();
         case 'cell':
@@ -491,17 +602,16 @@ export function startSession(root, publish, showDialog, report, examples) {
         case 'locate':
           $('modal').close();
           pickCell(+id);
+          expand(true);
           $('panel').focus();
           return;
         case 'zoom-in':
-          zoom += 0.5;
-          break;
+          surface.zoom(surface.scale + 0.5);
+          return surface.centerOn($('cell-' + focusCell));
         case 'zoom-out':
-          zoom -= 0.5;
-          break;
+          return surface.zoom(surface.scale - 0.5);
         case 'zoom-reset':
-          zoom = 1;
-          break;
+          return surface.zoom(1);
         case 'tab':
           chooseTab(b.dataset.tab);
           break;
@@ -534,6 +644,7 @@ export function startSession(root, publish, showDialog, report, examples) {
         case 'next':
           return request('next');
         case 'result':
+          expand(true);
           return $('panel').focus();
         case 'live':
           return connect();
@@ -542,6 +653,7 @@ export function startSession(root, publish, showDialog, report, examples) {
           $('journal').scrollIntoView({ block: 'nearest' });
           return request('seek', { at: 0 });
         case 'history':
+          if (!historyOpen && $('sheet-toggle').getClientRects().length) expand(false);
           if (historyOpen && reviewing()) {
             historyOpen = false;
             return connect();
@@ -558,7 +670,7 @@ export function startSession(root, publish, showDialog, report, examples) {
         default:
           return;
       }
-      render(cmd.startsWith('zoom'));
+      render();
     },
     { signal },
   );
@@ -612,6 +724,7 @@ export function startSession(root, publish, showDialog, report, examples) {
       if (e.key === 'Home') at = view.post;
       else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        expand(true);
         $('site')?.focus();
         return;
       } else {

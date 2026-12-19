@@ -15,7 +15,7 @@ impl Audit {
         cmd: &Command,
     ) -> Result<(), &'static str> {
         old.verify_next(new, cmd)?;
-        if matches!(cmd, Command::Ballot { .. }) {
+        if matches!(cmd, Command::Ballot { .. } | Command::Testify { .. }) {
             let score = new.result().ok_or("missing outcome")?.score;
             let lost = old.s.crew.iter().filter(|role| !role.fit).count();
             if usize::from(score.casualties) != lost {
@@ -54,7 +54,10 @@ impl Audit {
         }
         // Hold the observation history fixed. Vary only hidden facts and a cell
         // outside current sight. Compare serialized outputs and public probes.
-        if matches!(cmd, Command::EndHour | Command::Ballot { .. }) {
+        if matches!(
+            cmd,
+            Command::EndHour | Command::Ballot { .. } | Command::Testify { .. }
+        ) {
             let a = old.view();
             let mut twin = old.clone();
             twin.s.opponent = if old.s.opponent.is_some() {
@@ -69,7 +72,7 @@ impl Audit {
                     Origin::Natural
                 };
             }
-            let hidden = (0..SIZE).find(|&id| a.current(id).is_none());
+            let hidden = (0..a.seen.len()).find(|&id| a.current(id).is_none());
             if let Some(id) = hidden {
                 twin.s.board[id] = if old.s.board[id] == Occupancy::Clear {
                     Occupancy::Fire(0, 1)

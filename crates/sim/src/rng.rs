@@ -22,6 +22,7 @@ pub(crate) enum Domain {
     Spark = 18,
     Dawn = 19,
     Watch = 20,
+    Council = 21,
 }
 pub(crate) use tell_core::Dice;
 impl From<Domain> for u8 {

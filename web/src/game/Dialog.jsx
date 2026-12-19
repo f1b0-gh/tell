@@ -1,7 +1,9 @@
-import { resolveArticle } from '@astrokjs/okf/browser';
+import { exampleLink, resolveArticle } from '@astrokjs/okf/browser';
 import { bindRuleSearch } from '../search.js';
 import { createSignal, onSettled } from 'solid-js';
-import { icon, modes, packs, scenarios } from './display.js';
+import { icon, modes, packs, scenarios, training } from './display.js';
+import { synopsis } from './scenario.js';
+import { Records } from './Records.jsx';
 
 const notes = {
   solo: 'One day, twelve hours. Revisit decisions and branch to compare strategies.',
@@ -11,16 +13,26 @@ const notes = {
 
 function Setup(props) {
   const base = import.meta.env.BASE_URL;
+  const [pack, setPack] = createSignal(props.data.pack || 'valley');
   const [mode, setMode] = createSignal(props.data.mode || 'solo');
   const [scenario, setScenario] = createSignal(props.data.scenario?.toLowerCase() || 'trail');
+  const chapter = () => synopsis(pack(), mode() === 'campaign' ? 'trail' : scenario());
   return (
     <>
+      <div class="training">
+        {training.map(({ id, title, detail }) => (
+          <a {...exampleLink(base + 'solo/', id)}>
+            <strong>{title} ↗</strong>
+            <small>{detail}</small>
+          </a>
+        ))}
+      </div>
       <form id="new">
         <label>
           Map
-          <select name="pack">
+          <select name="pack" onChange={(e) => setPack(e.currentTarget.value)}>
             {Object.entries(packs).map(([id, name]) => (
-              <option value={id} selected={id === (props.data.pack || 'valley')}>
+              <option value={id} selected={id === pack()}>
                 {name}
               </option>
             ))}
@@ -55,6 +67,10 @@ function Setup(props) {
             ))}
           </select>
         </label>
+        <div class="hint synopsis" aria-live="polite">
+          <strong>{chapter().title}</strong>
+          {chapter().story}
+        </div>
         <p class="meta" id="mode-note">
           {notes[mode()]}
         </p>
@@ -163,7 +179,7 @@ function Guide(props) {
   if (!article)
     return (
       <p>
-        Guidance is unavailable for this rules version. You can continue playing or reviewing the timeline.
+        Guidance is unavailable for this rules version. You can continue playing or reviewing the Journal.
       </p>
     );
   const climate = find('climate'),
@@ -171,6 +187,12 @@ function Guide(props) {
     watch = find('watch');
   return (
     <>
+      {general && (
+        <label class="row toggle">
+          <input type="checkbox" class="aids" checked={props.data.aids} />
+          Show tips, probability estimates and risk map
+        </label>
+      )}
       <div class="rule" innerHTML={article.html} />
       {general && climate && (
         <>
@@ -192,17 +214,12 @@ function Guide(props) {
         Open the full guide ↗
       </a>
       <RuleSearch find={find} />
-      {general && (
-        <label class="row toggle">
-          <input type="checkbox" class="aids" checked={props.data.aids} />
-          Show tips, probability estimates and risk map
-        </label>
-      )}
     </>
   );
 }
 
 export default function Dialog(props) {
+  if (props.data.kind === 'records') return <Records data={props.data} />;
   return (
     <>
       <div class="row spread">
@@ -215,7 +232,27 @@ export default function Dialog(props) {
       </div>
       {props.data.kind === 'setup' && <Setup data={props.data} />}
       {props.data.kind === 'guide' && <Guide data={props.data} articles={props.articles} />}
-      {props.data.kind === 'grant' && (
+      {props.data.kind === 'snapshot' && (
+        <>
+          <p>Save decision {props.data.revision} for a read-only adviser. The file contains your public map,
+            clues, available moves and decision history. After the ballot it includes the result.</p>
+          <p>Nothing is uploaded. Anyone with the file can keep a copy. Download again after you play
+            to share a newer position.</p>
+          <button class="primary" data-do="download">Download public snapshot</button>
+        </>
+      )}
+      {props.data.kind === 'grant' && props.data.observer && (
+        <>
+          <p>Anyone with this token can follow this game through the final result. They cannot spend orders or vote.</p>
+          <label>
+            Private observer token
+            <input readonly value={props.data.grant} />
+          </label>
+          <p>Set TELL_OBSERVER_TOKEN for the local MCP adapter. Keep the token out of prompts.
+            Use Stop sharing to block further reads.</p>
+        </>
+      )}
+      {props.data.kind === 'grant' && !props.data.observer && (
         <>
           <p>Give this token only to your local agent adapter. Anyone who has it can use the grant.</p>
           <label>

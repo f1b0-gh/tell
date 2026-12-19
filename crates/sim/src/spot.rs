@@ -106,12 +106,19 @@ impl Tuning {
 impl Pack {
     /// Public potential landings, ordered independently of the sign and seed.
     pub fn approaches(&self, source: Cell) -> Vec<Cell> {
-        if source >= SIZE {
+        if source >= self.geometry.size() {
             return Vec::new();
         }
-        let mut ring: Vec<_> = (0..SIZE).filter(|&id| distance(source, id) == 3).collect();
+        let mut ring: Vec<_> = (0..self.geometry.size())
+            .filter(|&id| self.geometry.distance(source, id) == 3)
+            .collect();
         // A follow-up incident is most likely on the populated approaches.
-        ring.sort_by_key(|&id| self.settlements.iter().map(|&s| distance(s, id)).min());
+        ring.sort_by_key(|&id| {
+            self.settlements
+                .iter()
+                .map(|&s| self.geometry.distance(s, id))
+                .min()
+        });
         ring.truncate(5);
         ring
     }

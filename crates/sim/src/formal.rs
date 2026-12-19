@@ -201,7 +201,7 @@ impl Game<'_> {
                 })
                 .collect(),
             visibility: s.visibility,
-            reduced: (0..SIZE).filter(|&i| s.damped[i]).collect(),
+            reduced: (0..s.damped.len()).filter(|&i| s.damped[i]).collect(),
             assets: Assets {
                 crew: s.crew,
                 units: s.units,
@@ -234,15 +234,15 @@ impl Game<'_> {
                 present: false,
                 calls: vec![None; v.cases.len() + 1],
             },
-            Deploy(3, CENTER),
+            Deploy(3, self.pack.geometry.center()),
             Observe(3),
-            Move(3, CENTER),
+            Move(3, self.pack.geometry.center()),
             Recall(3),
             Resupply(3),
             Patrol(ZONES),
             Investigate(v.cases.len()),
-            Ranged(SIZE),
-            Prevent(SIZE),
+            Ranged(self.pack.geometry.size()),
+            Prevent(self.pack.geometry.size()),
         ];
         for (id, t) in self.pack.tiles.iter().enumerate() {
             if let Some(Occupancy::Fire(..)) = v.current(id)
@@ -266,8 +266,8 @@ impl Game<'_> {
         let away = v.units.iter().any(|u| u.position != Position::Base)
             || v.crew.iter().any(|c| c.committed);
         if away
-            && let Some(id) = (0..SIZE).find(|&id| {
-                distance(v.post, id) == 1
+            && let Some(id) = (0..self.pack.geometry.size()).find(|&id| {
+                self.pack.geometry.distance(v.post, id) == 1
                     && v.current(id) == Some(Occupancy::Clear)
                     && self.pack.terrain(id).is_some_and(|g| g.traversable)
             })
@@ -380,7 +380,7 @@ impl Game<'_> {
                     source: a,
                     target: b,
                     sensitivity: p.data.terrain[p.tiles[b].terrain].sensitivity,
-                    direction: direction(a, b).unwrap_or(6),
+                    direction: p.geometry.direction(a, b).unwrap_or(6),
                     roll: self.dice.roll(Domain::Spread, s.hour, a, b, 100),
                 });
             }
@@ -437,7 +437,7 @@ fn export(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> {
                 .iter()
                 .enumerate()
                 .map(|(id, t)| {
-                    let (q, r) = coord(id).ok_or(ReplayError::Pack)?;
+                    let (q, r) = pack.geometry.coord(id).ok_or(ReplayError::Pack)?;
                     let terrain = &pack.data.terrain[t.terrain];
                     Ok(Ground {
                         q,

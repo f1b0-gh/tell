@@ -68,20 +68,20 @@ theorem tick_serviceable (a : Assets) (hurt : List Nat) (reached done : Bool)
     obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hc
     exact h.2 a.crew[j] (List.getElem_mem hj)
 
-structure Inv (s : Snapshot) : Prop where
+structure Inv (s : Snapshot) (count : Nat) : Prop where
   turn : 1 ≤ s.hour ∧ s.hour ≤ 12
   phase : s.phase ≤ 2
   budget : s.orders ≤ 5
   fit : s.fit ≤ 4
   shots : s.ranged ≤ 8
   kits : s.close ≤ 4
-  size : s.cells.length = 127
+  size : s.cells.length = count
   board : ∀ x ∈ s.cells, x ≤ 4
   zones : s.visibility.length = 5
   signal : ∀ v ∈ s.visibility, v ≤ 31
   serviceable : Serviceable s.assets
 
-theorem action_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (action s i) := by
+theorem action_inv {count : Nat} (s : Snapshot) (i : Input) (h : Inv s count) : Inv (action s i) count := by
   constructor
   · exact h.turn
   · exact h.phase
@@ -97,7 +97,7 @@ theorem action_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (action s i) := 
     exact Nat.min_le_left ..
   · exact act_serviceable _ _ h.serviceable
 
-theorem end_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (endHour s i) := by
+theorem end_inv {count : Nat} (s : Snapshot) (i : Input) (h : Inv s count) : Inv (endHour s i) count := by
   have fit : (endHour s i).fit ≤ s.fit := Nat.le_trans (Nat.sub_le ..) (Nat.sub_le ..)
   have f := h.fit
   have t := h.turn
@@ -120,7 +120,7 @@ theorem end_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (endHour s i) := by
       exact Nat.le_trans (Nat.sub_le ..) (h.signal _ hw)
   · exact tick_serviceable _ _ _ _ h.serviceable
 
-theorem step_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (step s i) := by
+theorem step_inv {count : Nat} (s : Snapshot) (i : Input) (h : Inv s count) : Inv (step s i) count := by
   unfold step
   split
   · exact h
@@ -131,7 +131,7 @@ theorem step_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (step s i) := by
   · exact end_inv _ _ h
   · exact action_inv _ _ h
 
-theorem dawn_inv (opening : Nat) (cause : Origin) (g : Geometry) : Inv (dawn opening cause g) := by
+theorem dawn_inv (opening : Nat) (cause : Origin) (g : Geometry) : Inv (dawn opening cause g) 127 := by
   constructor
   · simp [dawn]
   · simp [dawn]
@@ -153,7 +153,7 @@ inductive Reachable : Snapshot → Prop
   | init (opening : Nat) (cause : Origin) (g : Geometry) : Reachable (dawn opening cause g)
   | next {s : Snapshot} (prior : Reachable s) (i : Input) : Reachable (step s i)
 
-theorem reachable_inv {s : Snapshot} (h : Reachable s) : Inv s := by
+theorem reachable_inv {s : Snapshot} (h : Reachable s) : Inv s 127 := by
   induction h with
   | init opening cause g => exact dawn_inv opening cause g
   | next _ i ih => exact step_inv _ i ih
@@ -169,7 +169,7 @@ theorem resources_monotone (s : Snapshot) (i : Input) :
   · exact ⟨Nat.sub_le .., Nat.sub_le .., Nat.le_trans (Nat.sub_le ..) (Nat.sub_le ..)⟩
   · exact ⟨Nat.sub_le .., Nat.sub_le .., Nat.le_refl _⟩
 
-theorem clock_monotone (s : Snapshot) (i : Input) (h : Inv s) :
+theorem clock_monotone {count : Nat} (s : Snapshot) (i : Input) (h : Inv s count) :
     s.hour ≤ (step s i).hour ∧ (step s i).hour ≤ s.hour + 1 := by
   have t := h.turn
   unfold step
@@ -240,7 +240,7 @@ theorem lost_stays_lost (s : Snapshot) (i : Input) (j : Nat)
   · exact h
   split <;> exact update_preserves_loss _ _ _ _ h
 
-theorem end_progress (s : Snapshot) (i : Input) (h : Inv s) (p : s.phase = 0) :
+theorem end_progress {count : Nat} (s : Snapshot) (i : Input) (h : Inv s count) (p : s.phase = 0) :
     remaining (endHour s i) < remaining s := by
   have t := h.turn
   have f := h.fit
@@ -248,7 +248,7 @@ theorem end_progress (s : Snapshot) (i : Input) (h : Inv s) (p : s.phase = 0) :
   split <;> simp_all only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq,
     not_or, Nat.one_ne_zero, ↓reduceIte] <;> omega
 
-theorem progress (s : Snapshot) (i : Input) (h : Inv s) (a : admissible s i) :
+theorem progress {count : Nat} (s : Snapshot) (i : Input) (h : Inv s count) (a : admissible s i) :
     remaining (step s i) < remaining s := by
   unfold admissible at a
   unfold step
@@ -309,8 +309,8 @@ theorem replay_unique {s a b : Snapshot} {xs : List Input}
     (ra : Run s xs a) (rb : Run s xs b) : a = b :=
   ra.result.symm.trans rb.result
 
-theorem Run.length_le {s last : Snapshot} {xs : List Input}
-    (r : Run s xs last) (h : Inv s) : xs.length ≤ remaining s := by
+theorem Run.length_le {count : Nat} {s last : Snapshot} {xs : List Input}
+    (r : Run s xs last) (h : Inv s count) : xs.length ≤ remaining s := by
   induction r with
   | nil => exact Nat.zero_le _
   | cons allowed _ ih =>

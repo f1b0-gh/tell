@@ -1,0 +1,7 @@
+glen wait games=100 survived=1 casualties=398 loss=517 clues=0 commands=527 present=60 starts=[11, 13, 56] spread=969 unused=747 quiet=8 paired=527
+glen response games=100 survived=62 casualties=189 loss=87 clues=0 commands=3657 present=60 starts=[26, 42, 116] spread=353 unused=1036 quiet=913 paired=1186
+glen mixed games=100 survived=99 casualties=29 loss=40 clues=142 commands=5255 present=60 starts=[29, 32, 71] spread=37 unused=461 quiet=1118 paired=1295
+ridge wait games=100 survived=0 casualties=400 loss=546 clues=0 commands=512 present=60 starts=[23, 22, 54] spread=1483 unused=711 quiet=0 paired=512
+ridge response games=100 survived=40 casualties=273 loss=366 clues=0 commands=3349 present=60 starts=[53, 88, 113] spread=964 unused=898 quiet=659 paired=1141
+ridge mixed games=100 survived=100 casualties=19 loss=198 clues=209 commands=5345 present=60 starts=[63, 75, 99] spread=242 unused=401 quiet=944 paired=1300
+Verified 600 full replays and all transition checks.

@@ -15,7 +15,7 @@
     "record:lesson": "node verify-lesson.mjs --record",
     "verify:lesson": "node verify-lesson.mjs --check",
     "test:lesson": "node verify-lesson.mjs --test",
-    "test:e2e": "node tests/play.cjs",
+    "test:e2e": "node tests/play.cjs && node --test tests/second-arrow.mjs",
     "test:mobile": "node tests/mobile.mjs",
     "test:offline": "node tests/offline.mjs",
     "test:explore": "node tests/explore.mjs"

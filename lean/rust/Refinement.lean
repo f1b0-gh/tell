@@ -113,4 +113,27 @@ theorem percent_hit (roll : U32) (chance : U8) :
     response.percent_hit roll chance = ok (decide (roll.val < chance.val)) := by
   simp [response.percent_hit, lift]
 
+/-! The three verdicts are evaluated against the disclosed entry and cited
+sources alone. Passage does not establish identity. There is no hidden input. -/
+theorem charge_supported (finding : Option council.Finding) (w a r : Bool) :
+    council.warranted finding .Charge w a r = ok true ↔
+      finding = some .Identification ∧ w = true ∧ r = true := by
+  cases finding with
+  | none => simp [council.warranted]
+  | some f => cases f <;> cases w <;> cases r <;> simp [council.warranted]
+
+theorem clearance_supported (finding : Option council.Finding) (w a r : Bool) :
+    council.warranted finding .Clear w a r = ok true ↔
+      finding = some .Alibi ∧ a = true ∧ r = true := by
+  cases finding with
+  | none => simp [council.warranted]
+  | some f => cases f <;> cases a <;> cases r <;> simp [council.warranted]
+
+theorem hearing_supported (finding : Option council.Finding) (w a r : Bool) :
+    council.warranted finding .Inquire w a r = ok true ↔
+      finding = none ∨ finding = some .Passage := by
+  cases finding with
+  | none => simp [council.warranted]
+  | some f => cases f <;> simp [council.warranted]
+
 end Tell.Rust

@@ -9,44 +9,106 @@ pub const ZONES: usize = 5;
 pub const CENTER: Cell = 63;
 pub const DIRECTIONS: [(i8, i8); 6] = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];
 
-static AXIAL: LazyLock<Vec<(i8, i8)>> = LazyLock::new(|| {
-    (-6i8..=6)
-        .flat_map(|q| (-6i8..=6).filter_map(move |r| ((q + r).abs() <= 6).then_some((q, r))))
-        .collect()
+const fn full_radius() -> u8 {
+    6
+}
+fn is_full(radius: &u8) -> bool {
+    *radius == full_radius()
+}
+
+// IDs are dense in column order. Radius six retains the original draw addresses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Geometry {
+    radius: u8,
+    axial: &'static [(i8, i8)],
+}
+
+static BOARDS: LazyLock<[Vec<(i8, i8)>; 6]> = LazyLock::new(|| {
+    std::array::from_fn(|i| {
+        let n = (i + 1) as i8;
+        (-n..=n)
+            .flat_map(|q| (-n..=n).filter_map(move |r| ((q + r).abs() <= n).then_some((q, r))))
+            .collect()
+    })
 });
 
+impl Geometry {
+    pub fn new(radius: u8) -> Option<Self> {
+        let axial = BOARDS.get(usize::from(radius.checked_sub(1)?))?;
+        Some(Self { radius, axial })
+    }
+    pub fn radius(self) -> u8 {
+        self.radius
+    }
+    pub fn size(self) -> usize {
+        self.axial.len()
+    }
+    pub fn center(self) -> Cell {
+        self.size() / 2
+    }
+    pub fn coord(self, id: Cell) -> Option<(i8, i8)> {
+        self.axial.get(id).copied()
+    }
+    pub fn cell(self, name: &str) -> Option<Cell> {
+        let (&first, rest) = name.as_bytes().split_first()?;
+        let q = first.to_ascii_uppercase().checked_sub(b'A')?;
+        let r = std::str::from_utf8(rest).ok()?.parse::<u8>().ok()?;
+        if q > 2 * self.radius
+            || !(1..=2 * self.radius + 1).contains(&r)
+            || !matches!(rest.first(), Some(b'1'..=b'9'))
+        {
+            return None;
+        }
+        self.axial
+            .binary_search(&(q as i8 - self.radius as i8, r as i8 - self.radius as i8 - 1))
+            .ok()
+    }
+    pub fn label(self, id: Cell) -> String {
+        self.coord(id)
+            .map(|(q, r)| {
+                format!(
+                    "{}{}",
+                    char::from(b'A' + (q + self.radius as i8) as u8),
+                    r + self.radius as i8 + 1
+                )
+            })
+            .unwrap_or_default()
+    }
+    pub fn distance(self, a: Cell, b: Cell) -> u8 {
+        let (Some((q, r)), Some((x, y))) = (self.coord(a), self.coord(b)) else {
+            return u8::MAX;
+        };
+        q.abs_diff(x)
+            .max(r.abs_diff(y))
+            .max((q + r).abs_diff(x + y))
+    }
+    pub fn direction(self, from: Cell, to: Cell) -> Option<u8> {
+        let (q, r) = self.coord(from)?;
+        let (x, y) = self.coord(to)?;
+        DIRECTIONS
+            .iter()
+            .position(|&delta| delta == (x - q, y - r))
+            .map(|d| d as u8)
+    }
+}
+
+// Existing callers of the free functions use the original Valley layout.
 pub fn coord(id: Cell) -> Option<(i8, i8)> {
-    AXIAL.get(id).copied()
+    Geometry::new(full_radius())?.coord(id)
 }
 pub fn cell(name: &str) -> Option<Cell> {
-    let (&first, rest) = name.as_bytes().split_first()?;
-    let q = first.to_ascii_uppercase().checked_sub(b'A')?;
-    let r = std::str::from_utf8(rest).ok()?.parse::<u8>().ok()?;
-    if q > 12 || !(1..=13).contains(&r) || !matches!(rest.first(), Some(b'1'..=b'9')) {
-        return None;
-    }
-    AXIAL.binary_search(&(q as i8 - 6, r as i8 - 7)).ok()
+    Geometry::new(full_radius())?.cell(name)
 }
 pub fn label(id: Cell) -> String {
-    coord(id)
-        .map(|(q, r)| format!("{}{}", char::from(b'A' + (q + 6) as u8), r + 7))
+    Geometry::new(full_radius())
+        .map(|g| g.label(id))
         .unwrap_or_default()
 }
 pub fn distance(a: Cell, b: Cell) -> u8 {
-    let (Some((q, r)), Some((x, y))) = (coord(a), coord(b)) else {
-        return u8::MAX;
-    };
-    q.abs_diff(x)
-        .max(r.abs_diff(y))
-        .max((q + r).abs_diff(x + y))
+    Geometry::new(full_radius()).map_or(u8::MAX, |g| g.distance(a, b))
 }
-pub fn direction(from: Cell, to: Cell) -> Option<u8> {
-    let (q, r) = coord(from)?;
-    let (x, y) = coord(to)?;
-    DIRECTIONS
-        .iter()
-        .position(|&delta| delta == (x - q, y - r))
-        .map(|d| d as u8)
+pub fn direction(a: Cell, b: Cell) -> Option<u8> {
+    Geometry::new(full_radius())?.direction(a, b)
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -61,6 +123,8 @@ pub struct Terrain {
 #[serde(deny_unknown_fields)]
 pub struct RawPack {
     pub schema: u8,
+    #[serde(default = "full_radius", skip_serializing_if = "is_full")]
+    pub radius: u8,
     pub name: String,
     pub severity: u8,
     pub disruption: u8,
@@ -83,6 +147,7 @@ pub struct Tile {
 }
 #[derive(Debug)]
 pub struct Pack {
+    pub(crate) geometry: Geometry,
     pub(crate) data: RawPack,
     pub(crate) tiles: Vec<Tile>,
     pub(crate) settlements: [Cell; ZONES],
@@ -92,6 +157,9 @@ pub struct Pack {
     pub(crate) legacy: Option<String>,
 }
 impl Pack {
+    pub fn geometry(&self) -> Geometry {
+        self.geometry
+    }
     pub fn settlements(&self) -> &[Cell; ZONES] {
         &self.settlements
     }
@@ -164,7 +232,15 @@ pub fn validate(mut raw: RawPack) -> Result<Pack, PackError> {
     {
         return Err(Field("clues"));
     }
-    let parse = |s: &str| cell(s).ok_or_else(|| PackError::Coordinate(s.to_owned()));
+    let geometry = Geometry::new(raw.radius).ok_or(Field("radius"))?;
+    let size = geometry.size();
+    let radius = usize::from(raw.radius);
+    let diameter = 2 * radius + 1;
+    let parse = |s: &str| {
+        geometry
+            .cell(s)
+            .ok_or_else(|| PackError::Coordinate(s.to_owned()))
+    };
     let opening = parse(&raw.opening)?;
     let mut settlements = [0; ZONES];
     for (i, s) in raw.settlements.iter().enumerate() {
@@ -174,25 +250,27 @@ pub fn validate(mut raw: RawPack) -> Result<Pack, PackError> {
         }
         settlements[i] = id;
     }
-    if raw.map.len() != 13
+    if raw.map.len() != diameter
         || raw
             .map
             .iter()
             .enumerate()
-            .any(|(i, row)| row.len() != 13 - i.abs_diff(6))
+            .any(|(i, row)| row.len() != diameter - i.abs_diff(radius))
     {
         return Err(Field("map"));
     }
-    let mut tiles = Vec::with_capacity(SIZE);
+    let mut tiles = Vec::with_capacity(size);
     for (id, code) in raw.map.iter().flat_map(|s| s.bytes()).enumerate() {
         let terrain = usize::from(code.checked_sub(b'0').ok_or(Field("map"))?);
         if terrain >= raw.terrain.len() {
             return Err(Field("map.terrain"));
         }
         let zone = (0..ZONES)
-            .min_by_key(|&z| distance(id, settlements[z]))
+            .min_by_key(|&z| geometry.distance(id, settlements[z]))
             .ok_or(Field("settlements"))?;
-        let near = (0..SIZE).filter(|&b| distance(id, b) == 1).collect();
+        let near = (0..size)
+            .filter(|&b| geometry.distance(id, b) == 1)
+            .collect();
         tiles.push(Tile {
             terrain,
             zone,
@@ -202,7 +280,7 @@ pub fn validate(mut raw: RawPack) -> Result<Pack, PackError> {
     }
     if settlements
         .iter()
-        .chain([&CENTER])
+        .chain([&geometry.center()])
         .any(|&id| !raw.terrain[tiles[id].terrain].traversable)
     {
         return Err(Field("settlements/post"));
@@ -216,7 +294,7 @@ pub fn validate(mut raw: RawPack) -> Result<Pack, PackError> {
     }
     for [a, b] in &raw.links {
         let (a, b) = (parse(a)?, parse(b)?);
-        if distance(a, b) < 2 || tiles[a].links.contains(&b) {
+        if geometry.distance(a, b) < 2 || tiles[a].links.contains(&b) {
             return Err(Field("links"));
         }
         tiles[a].links.push(b);
@@ -242,6 +320,7 @@ pub fn validate(mut raw: RawPack) -> Result<Pack, PackError> {
     let digest = crate::codec::digest(&raw)?;
     let legacy = crate::codec::old_pack(&raw)?;
     Ok(Pack {
+        geometry,
         data: raw,
         tiles,
         settlements,

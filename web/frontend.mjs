@@ -18,9 +18,29 @@ function policy({ scripts, path }) {
   ].join('; ');
 }
 
-export async function createFrontend(apiPort, directory = dist) {
+// A local story preview can serve the same checked solo assets without a room API.
+export async function loadSite(directory = dist) {
   const { base, routes } = await loadDeployment(directory);
   if (!routes.has(base) || !routes.has(base + 'okf/manifest.json')) throw Error('Run npm run build first.');
+  return {
+    base,
+    get(path) {
+      const asset = routes.get(path);
+      if (!asset) return;
+      return {
+        body: asset.body,
+        headers: {
+          'Content-Type':
+            asset.file.mime + (/^(text\/|application\/json)/.test(asset.file.mime) ? '; charset=utf-8' : ''),
+          'Content-Security-Policy': policy(asset.file),
+        },
+      };
+    },
+  };
+}
+
+export async function createFrontend(apiPort, directory = dist) {
+  const site = await loadSite(directory);
   const api = 'http://127.0.0.1:' + apiPort + '/api';
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -38,14 +58,9 @@ export async function createFrontend(apiPort, directory = dist) {
     )
       return error(403, 'Local requests only');
     if (req.method === 'GET' || req.method === 'HEAD') {
-      const asset = routes.get(req.url.split('?')[0]);
+      const asset = site.get(req.url.split('?')[0]);
       if (!asset) return error(404, 'Unknown page');
-      res.writeHead(200, {
-        'Content-Type':
-          asset.file.mime + (/^(text\/|application\/json)/.test(asset.file.mime) ? '; charset=utf-8' : ''),
-        'Content-Security-Policy': policy(asset.file),
-        'Content-Length': asset.body.length,
-      });
+      res.writeHead(200, { ...asset.headers, 'Content-Length': asset.body.length });
       return res.end(asset.body);
     }
     if (req.method !== 'POST' || req.url !== '/api') return error(404, 'Unknown route');
@@ -77,5 +92,5 @@ export async function createFrontend(apiPort, directory = dist) {
       error(503, 'Session unavailable. Retry the same request.');
     }
   });
-  return Object.assign(server, { basePath: base });
+  return Object.assign(server, { basePath: site.base });
 }

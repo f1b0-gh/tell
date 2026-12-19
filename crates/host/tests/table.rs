@@ -19,6 +19,62 @@ fn new(mode: &str) -> Value {
     send(&json!({"op":"start","pack":"valley","mode":mode,"scenario":"trail","seed":10}))
 }
 #[test]
+fn story_links_only_disclosed_clues_and_rewinds_them() {
+    let dawn = send(&json!({"op":"start","pack":"glen","scenario":"trail","seed":1}));
+    let seen = |p: &Value, id: &str| {
+        p["public"]["story"]
+            .as_array()
+            .is_some_and(|nodes| nodes.iter().any(|n| n["id"] == id))
+    };
+    assert!(seen(&dawn, "accusation"));
+    assert!(!seen(&dawn, "trace-0"));
+    let contained = send(&json!({"op":"order","room":dawn["room"],"command":{"Close":[14,0,9]}}));
+    assert!(seen(&contained, "trace-0"));
+    assert!(!seen(&contained, "clue-0"));
+    let report = send(&json!({"op":"order","room":contained["room"],"command":{"Investigate":0}}));
+    assert_eq!(
+        report["public"]["forecast"]["without_investigation"][0],
+        contained["public"]["forecast"]["origins"][0]
+    );
+    assert_eq!(
+        report["public"]["forecast"]["origins"][0],
+        json!([7159, 2841, 0])
+    );
+    let story = report["public"]["story"].as_array().unwrap();
+    let node = |id: &str| story.iter().find(|n| n["id"] == id).unwrap();
+    assert_eq!(node("accusation")["kind"], "allegation");
+    assert_eq!(node("trace-0")["revision"], 1);
+    assert_eq!(node("trace-0")["cell"], 14);
+    assert_eq!(node("clue-0")["revision"], 2);
+    assert_eq!(node("cause-0")["kind"], "hypothesis");
+    assert!(
+        node("cause-0")["links"]
+            .as_array()
+            .unwrap()
+            .contains(&json!({"relation":"challenges","target":"accusation"}))
+    );
+    assert!(story.iter().all(|n| n["kind"] != "disclosure"));
+    for (i, n) in story.iter().enumerate() {
+        for link in n["links"].as_array().unwrap() {
+            assert!(
+                story[..i]
+                    .iter()
+                    .any(|earlier| earlier["id"] == link["target"])
+            );
+        }
+    }
+    for op in ["seek", "branch"] {
+        let earlier = send(&json!({"op":op,"room":report["room"],"at":1}));
+        assert_eq!(
+            earlier["public"]["forecast"]["without_investigation"],
+            json!([null])
+        );
+        assert_eq!(earlier["public"]["story"], contained["public"]["story"]);
+    }
+    let other = send(&json!({"op":"start","pack":"network","scenario":"trail","seed":1}));
+    assert!(!seen(&other, "accusation"));
+}
+#[test]
 fn public_results_and_time_travel() {
     let first = new("solo");
     assert_eq!(first["public"]["rulesVersion"], 4);
@@ -56,6 +112,13 @@ fn private_campaign_day() {
         assert_eq!(v["day"], day);
         assert_eq!(v["outcome"]["score"]["survived"], true);
         if day < 3 {
+            assert!(
+                v["story"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|n| n["kind"] != "disclosure")
+            );
             assert_eq!(v["outcome"]["sealed"], true);
             assert!(v["outcome"]["roots"].is_null());
             assert!(v["outcome"]["spots"].is_null());
@@ -64,6 +127,13 @@ fn private_campaign_day() {
             assert!(send(&json!({"op":"branch","room":p["room"],"at":0}))["error"].is_string());
             p = send(&json!({"op":"next","room":p["room"]}));
         } else {
+            assert!(
+                v["story"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|n| n["kind"] == "disclosure")
+            );
             assert_eq!(v["summary"].as_array().unwrap().len(), 3);
             assert!(v["outcome"]["roots"].is_array());
             assert!(v["outcome"]["spots"].is_array());

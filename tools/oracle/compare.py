@@ -181,15 +181,60 @@ def trail_vectors(cmd):
                           cwd=ROOT / "lean", capture_output=True, text=True, check=True)
     expected = json.loads(lean.stdout)
     actual = json.loads(rust.stdout)
-    lengths = {"pairs": 20, "gates": 9, "heat": 6144, "landings": 400, "windows": 288, "budgets": 10}
+    lengths = {"geometry": 6, "pairs": 20, "gates": 9, "heat": 6144, "landings": 400, "windows": 288, "budgets": 10}
     for result in (expected, actual):
         if {key: len(rows) for key, rows in result.items()} != lengths:
             raise RuntimeError("incomplete rule comparison")
     for key in lengths:
         if expected[key] != actual[key]:
             raise RuntimeError(f"Rust and Lean disagree on {key}")
+    sizes = [len(cells) for _, cells in actual["geometry"]]
+    if sizes != [7, 19, 37, 61, 91, 127]:
+        raise RuntimeError("incorrect board sizes")
+    print(f"Geometry agrees on {sum(sizes)} cells and {sum(n*n for n in sizes)} ordered pairs.")
     print("20 lead pairs, 9 campaign disclosure decisions and 6,144 climate states agree.")
     print("400 flare outcomes, 288 timing checks and 10 v3 budgets agree.")
+
+
+def small_boards(cmd):
+    """Cover both board sizes, all four scenarios and both active and passive play."""
+    seen = set()
+    sizes = {"glen": 19, "ridge": 37}
+    count = 0
+    with subprocess.Popen(cmd + ["--small"], cwd=ROOT, stdout=subprocess.PIPE,
+                          text=True) as proc:
+        for line in proc.stdout:
+            trace = json.loads(line)
+            name = trace["id"].split("/")[0]
+            if len(trace["initial"]["cells"]) != sizes[name] or trace["events"][-1]["after"]["phase"] != 2:
+                raise RuntimeError(f"incomplete small board trace {trace['id']}")
+            check(trace)
+            if not seen:
+                for field, message in [("size", "unsupported board size"), ("q", "invalid axial layout"),
+                                       ("near", "invalid neighbors"), ("post", "invalid dawn")]:
+                    bad = copy.deepcopy(trace)
+                    tiles = bad["geometry"]["tiles"]
+                    if field == "size":
+                        tiles.pop()
+                    elif field == "post":
+                        bad["initial"]["assets"]["post"] = 0
+                    elif field == "near":
+                        tiles[0]["near"].append(0)
+                    else:
+                        tiles[0]["q"] += 1
+                    reply = oracle(bad)
+                    if not reply.returncode or message not in reply.stderr:
+                        raise RuntimeError(f"small board mutation check failed for {field}")
+            seen.add(trace["id"])
+            count += len(trace["events"])
+        if proc.wait():
+            raise RuntimeError("small board export failed")
+    expected = {f"{pack}/{mode}/{policy}/{seed}" for pack in sizes
+                for mode in ("Quiet", "Rescue", "Mystery", "Trail")
+                for policy in ("Mixed", "Wait") for seed in (0, 1, 4, 10)}
+    if seen != expected:
+        raise RuntimeError("incomplete small board comparison")
+    print(f"{len(seen)} small-board days and {count} transitions agree.")
 
 
 def depth_controls(cmd):
@@ -265,6 +310,7 @@ def main():
     cmd = ["cargo", "run", "--quiet", "--locked", "--release", "-p", "tell-host",
            "--features", "formal", "--bin", "traces", "--", str(args.seeds)]
     trail_vectors(cmd[:-1])
+    small_boards(cmd[:-1])
     boundary_controls()
     depth_controls(cmd[:-1])
     coverage = collections.Counter()

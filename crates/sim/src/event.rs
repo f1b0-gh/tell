@@ -24,12 +24,12 @@ impl Event {
             .filter(|(a, b)| a.fit && !b.fit)
             .count() as u8;
         let mut text = match *cmd {
-            Deploy(u, id) => format!("Unit {u} deployed to {}", label(id)),
-            Move(u, id) => format!("Unit {u} moved to {}", label(id)),
+            Deploy(u, id) => format!("Unit {u} deployed to {}", old.pack.geometry.label(id)),
+            Move(u, id) => format!("Unit {u} moved to {}", old.pack.geometry.label(id)),
             Recall(u) => format!("Unit {u} returning"),
             Resupply(u) => format!("Unit {u} resupplied"),
             Observe(u) => format!("Unit {u} surveyed its surroundings"),
-            MovePost(id) => format!("Post moved to {}", label(id)),
+            MovePost(id) => format!("Post moved to {}", old.pack.geometry.label(id)),
             Ranged(id) | Close(id, ..) => {
                 let method = if matches!(cmd, Ranged(_)) {
                     "Ranged"
@@ -43,22 +43,27 @@ impl Event {
                 } else {
                     "reduced"
                 };
-                format!("{method} response at {} · {effect}", label(id))
+                format!(
+                    "{method} response at {} · {effect}",
+                    old.pack.geometry.label(id)
+                )
             }
-            Prevent(id) => format!("Barrier at {}", label(id)),
+            Prevent(id) => format!("Barrier at {}", old.pack.geometry.label(id)),
             Patrol(z) => format!("Zone {z} patrolled · visibility {}", new.visibility[z]),
             Investigate(h) => new.cases.get(h).and_then(|c| c.warning).map_or_else(
                 || format!("Case {h} investigated"),
                 |w| {
                     format!(
                         "Case {h} investigated · flare risk at {} in hour {}",
-                        label(w.cell),
+                        old.pack.geometry.label(w.cell),
                         w.due
                     )
                 },
             ),
             EndHour if new.phase == Phase::Ballot => "Day ended · attribution open".into(),
             EndHour => format!("Hour {} opened · {} orders", new.hour, new.orders),
+            CheckRegister(_) => "North Gate register checked".into(),
+            Testify { .. } => "Attribution and council testimony locked".into(),
             Ballot { .. } => "Attribution locked".into(),
         };
         if cases_found > 0 {

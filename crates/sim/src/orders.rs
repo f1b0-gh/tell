@@ -35,6 +35,7 @@ impl Game<'_> {
         let s = &mut self.s;
         tell_core::spend(&mut s.orders, 1).ok_or(Rejection::Budget)?;
         let specialist = match cmd {
+            CheckRegister => return self.check_register(),
             Deploy(u, id) | Move(u, id) => {
                 let u = u.index();
                 let id = id.index();
@@ -60,7 +61,7 @@ impl Game<'_> {
             Observe(u) => {
                 let u = u.index();
                 let at = s.units[u].active().ok_or(Rejection::Unit)?;
-                s.observe(at, if u == 2 { 2 } else { 1 });
+                s.observe(self.pack.geometry, at, if u == 2 { 2 } else { 1 });
                 s.units[u].endurance -= 1;
                 1
             }
@@ -166,7 +167,7 @@ impl Game<'_> {
                         c.fatigue = (c.fatigue + 15).min(100)
                     }
                 }
-                s.observe(id, 1);
+                s.observe(self.pack.geometry, id, 1);
                 return Ok(());
             }
         };

@@ -19,7 +19,7 @@ const inputs = [
   'crates/core/Cargo.toml',
   'crates/mechanics/Cargo.toml',
   ...['dice', 'journal', 'lib'].map((n) => 'crates/core/src/' + n + '.rs'),
-  ...['briefing', 'evidence', 'lib', 'opponent', 'propagation', 'response', 'spot'].map(
+  ...['briefing', 'council', 'evidence', 'lib', 'opponent', 'propagation', 'response', 'spot'].map(
     (n) => 'crates/mechanics/src/' + n + '.rs',
   ),
   'lean/lean-toolchain',

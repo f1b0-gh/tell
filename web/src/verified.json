@@ -2,8 +2,8 @@
   "command": "tools/verify_rust.sh",
   "exitCode": 0,
   "binding": {
-    "revision": "063811a0692d3b693bd67eb49bcf409a96a9414c",
-    "inputsSha256": "30e989c469e49cce8cf1b3511042e3cda3d96875a497a76571169b67334c4fe7",
+    "revision": "b67e2012861fe4e7a4b557c2ef473377574222e6",
+    "inputsSha256": "578e561dfaa20a5540c027124e213ae4e127a0c398839717b4c39938e752f006",
     "tool": "Lean",
     "toolVersion": "4.36.0",
     "rust": {
@@ -16,7 +16,7 @@
     "translation": {
       "path": "lean/rust/TellMechanics.lean",
       "symbol": "response.percent_hit",
-      "startLine": 126
+      "startLine": 190
     },
     "theorem": {
       "path": "lean/rust/Refinement.lean",

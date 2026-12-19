@@ -32,6 +32,7 @@ jobs:
           npm ci --prefix web --ignore-scripts
           rustup target add wasm32-wasip1
           npm --prefix web run build
+          TELL_ENGINE="$PWD/target/release/table" uv run --locked python -B tools/test_observer.py ObserverTest.test_explain_matches_guide_capabilities_and_rules
           npm --prefix web test
           npm --prefix web run test:lesson
           npm --prefix web run test:e2e
@@ -51,15 +52,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check all four journal versions on native hardware
+      - name: Check all five journal versions on native hardware
         run: |
           rustc --version --verbose
           cargo test --release --workspace --locked --features formal
-          cargo test --locked --offline --manifest-path vendor/libara/Cargo.toml
+          cargo test --locked --offline --all-features --manifest-path vendor/libara/Cargo.toml
           cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v1.json
           cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v2.json
           cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v3.json
           cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v4.json
+          cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v5.json --pack glen
   rust-refinement:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

@@ -58,6 +58,8 @@ async function implementation(root) {
     'Cargo.lock',
     'rust-toolchain.toml',
     'packs/valley/rules.json',
+    'packs/glen/rules.json',
+    'packs/glen/story.md',
     'web/astro.config.mjs',
     'web/package.json',
     'web/package-lock.json',
@@ -88,7 +90,11 @@ async function implementation(root) {
     const files = await readdir(join(root, dir), { recursive: true, withFileTypes: true });
     for (const file of files) {
       if (file.isSymbolicLink()) throw Error('Unexpected symlink in ' + dir);
-      if (file.isFile()) paths.push(relative(root, join(file.parentPath, file.name)).replaceAll('\\', '/'));
+      // Older Node test runners expose the containing directory as Dirent.path.
+      if (file.isFile()) {
+        const path = join(file.parentPath ?? file.path, file.name);
+        paths.push(relative(root, path).replaceAll('\\', '/'));
+      }
     }
   }
   const hash = createHash('sha256');

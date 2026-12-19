@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "name": "Kessel Glen",
+  "severity": 1,
+  "disruption": 0,
+  "terrain": [
+    {
+      "name": "Forest",
+      "sensitivity": 2,
+      "access": 1,
+      "value": 1,
+      "traversable": true
+    },
+    {
+      "name": "Pasture",
+      "sensitivity": 1,
+      "access": 1,
+      "value": 1,
+      "traversable": true
+    },
+    {
+      "name": "Fields",
+      "sensitivity": 2,
+      "access": 2,
+      "value": 2,
+      "traversable": true
+    },
+    {
+      "name": "Track",
+      "sensitivity": 1,
+      "access": 3,
+      "value": 1,
+      "traversable": true
+    },
+    {
+      "name": "Village",
+      "sensitivity": 1,
+      "access": 3,
+      "value": 3,
+      "traversable": true
+    },
+    {
+      "name": "Rock",
+      "sensitivity": 0,
+      "access": 1,
+      "value": 0,
+      "traversable": true
+    },
+    {
+      "name": "Glacier",
+      "sensitivity": 0,
+      "access": 0,
+      "value": 0,
+      "traversable": false
+    }
+  ],
+  "map": [
+    "041",
+    "1024",
+    "21401",
+    "1401",
+    "042"
+  ],
+  "settlements": [
+    "C3",
+    "A4",
+    "B5",
+    "D2",
+    "E2"
+  ],
+  "links": [],
+  "opening": "D3",
+  "wind": [
+    [
+      5,
+      2
+    ],
+    [
+      5,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      0
+    ],
+    [
+      3,
+      1
+    ],
+    [
+      4,
+      2
+    ],
+    [
+      5,
+      3
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      5,
+      1
+    ],
+    [
+      5,
+      2
+    ],
+    [
+      4,
+      1
+    ]
+  ],
+  "clues": [
+    [
+      60,
+      30,
+      10
+    ],
+    [
+      20,
+      60,
+      20
+    ],
+    [
+      10,
+      20,
+      70
+    ]
+  ],
+  "tuning": {
+    "version": 2,
+    "weak": [
+      [
+        46,
+        33,
+        21
+      ],
+      [
+        25,
+        50,
+        25
+      ],
+      [
+        20,
+        25,
+        55
+      ]
+    ],
+    "natural": 2,
+    "accident": 12,
+    "decay": 4,
+    "patrol": 8,
+    "fatigue": 5,
+    "spread": "Wind",
+    "readiness": [
+      4,
+      3,
+      4,
+      4
+    ],
+    "home": [
+      3,
+      5,
+      5,
+      3
+    ]
+  },
+  "radius": 2
+}

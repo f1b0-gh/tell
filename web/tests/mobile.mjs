@@ -67,6 +67,7 @@ const sizes = [
   [844, 390],
   [768, 1024],
   [1024, 768],
+  [560, 320],
 ];
 const viewport = ([width, height]) => ({ width, height });
 const action = (p, name) => p.locator('[data-do="' + name + '"]');
@@ -140,7 +141,7 @@ async function fits(page) {
     const failures = [];
     if (document.documentElement.scrollWidth > innerWidth) failures.push('page overflow');
     for (const el of document.querySelectorAll(
-      '#map-tools button,#layer,#head button,#sheet-toggle,#panel nav button,.line-item button',
+      '#map-tools button,#layer,#head button,#sheet-toggle,#panel nav button,.line-item button,.first-watch button',
     )) {
       if (!el.getClientRects().length) continue;
       const r = el.getBoundingClientRect();
@@ -156,6 +157,68 @@ async function fits(page) {
     return failures;
   });
   assert.deepEqual(problems, [], JSON.stringify({ size, problems }));
+}
+async function firstWatch(browser, url, options) {
+  const page = await browser.newPage(options);
+  try {
+    await page.goto(url + 'solo/#example=glen');
+    await page.locator('.watch-note').waitFor();
+    await fits(page);
+    await action(page, 'route').first().tap();
+    await fits(page);
+    for (const [index, command] of ['lesson-order', 'lesson-order', 'task', 'task'].entries()) {
+      await page.locator('[data-do="' + command + '"]:enabled').first().tap();
+      await step(page, index + 1);
+      if (index === 0) {
+        await page.locator('.human-trace .trace-label').tap();
+        await page.locator('#modal [data-case="0"]:focus').waitFor();
+        await page.locator('#modal [data-do=investigate]').tap();
+        await step(page, 1);
+        await page.locator('[data-do=lesson-order]:focus').waitFor();
+      }
+      const label = await page.locator('.human-trace .trace-label').boundingBox();
+      assert(label && label.width > 60 && label.x >= 0 && label.x + label.width <= options.viewport.width);
+      await fits(page);
+    }
+    await action(page, 'try-again').tap();
+    await step(page, 2);
+    assert.match(await page.locator('.watch-note').innerText(), /72% natural/);
+    await action(page, 'task').first().tap();
+    await step(page, 3);
+    await action(page, 'task').last().tap();
+    await step(page, 4);
+    await action(page, 'end').tap();
+    await step(page, 5);
+    assert.equal(await page.locator('#sheet-toggle').getAttribute('aria-expanded'), 'false');
+    await fits(page);
+    assert(await page.locator('#head [data-do=journal]').isVisible());
+    await page.locator('#world .human-trace').tap();
+    const journal = page.locator('#modal');
+    await journal.locator('[data-case="0"]:focus').waitFor();
+    assert.match(await journal.innerText(), /Boot prints.*Weather signs.*71.59%/s);
+    assert(await journal.locator('#scrub').isVisible());
+    await journal.getByRole('button', { name: /Follow evidence/ }).tap();
+    const views = journal.locator('.record-nav');
+    await views.getByRole('button', { name: 'Journal', pressed: true }).waitFor();
+    assert((await views.boundingBox()).y >= 0);
+    await views.getByRole('button', { name: 'Map', exact: true }).tap();
+    assert.equal(await page.locator('#sheet-toggle').getAttribute('aria-expanded'), 'false');
+    await step(page, 5);
+    assert.match(await page.locator('.map-brief').innerText(), /High Fold/);
+    await page.locator('#world .village-pin.suggested').tap();
+    await step(page, 5);
+    assert.match(await action(page, 'commit').innerText(), /Observe/);
+    await fits(page);
+    await action(page, 'commit').tap();
+    await step(page, 6);
+    assert.match(await page.locator('.map-brief').innerText(), /North Gate/);
+    await page.locator('.map-brief').tap();
+    await step(page, 6);
+    await action(page, 'full').tap();
+    assert.equal(await page.locator('.follow-up').count(), 0);
+  } finally {
+    await page.close();
+  }
 }
 async function gestures(page, engine) {
   const board = page.locator('#board');
@@ -225,6 +288,25 @@ async function run(engine, url) {
       hasTouch: true,
       reducedMotion: 'reduce',
     };
+    await firstWatch(browser, url, options);
+    const investigation = await browser.newPage(options);
+    try {
+      await investigation.goto(url + 'solo/#example=investigate');
+      await step(investigation, 3);
+      await fits(investigation);
+      for (const n of [4, 5]) {
+        await investigation.locator('.map-brief').tap();
+        await action(investigation, 'commit').tap();
+        await step(investigation, n);
+        await fits(investigation);
+      }
+      await investigation.locator('#world .human-trace').tap();
+      const entry = investigation.locator('#modal [data-case="1"]:focus');
+      await entry.waitFor();
+      assert.match(await entry.innerText(), /Watchtower.*Weather signs.*Boot prints.*80.96%/s);
+    } finally {
+      await investigation.close();
+    }
     await largeGuide(browser, url, options, false);
     await largeGuide(browser, url, options, true);
     const solo = await browser.newPage(options);
@@ -287,7 +369,7 @@ async function run(engine, url) {
     for (const size of sizes) {
       await page.setViewportSize(viewport(size));
       await fits(page);
-      if (size[0] === 640 || size[0] === 844) {
+      if (size[0] === 560 || size[0] === 640 || size[0] === 844) {
         const board = await page.locator('#board').boundingBox();
         const panel = await page.locator('#panel').boundingBox();
         assert(board.x + board.width <= panel.x);

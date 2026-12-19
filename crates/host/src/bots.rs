@@ -52,6 +52,25 @@ pub fn forecast_for(v: &PlayerView<'_>, policy: Policy) -> crate::Forecast {
 }
 
 pub fn decide(v: &PlayerView<'_>, policy: Policy) -> Command {
+    let choice = strategy(v, policy);
+    if let Some(case) = v.council
+        && let Ballot { present, calls } = choice
+    {
+        // Automated responders defer a disputed identity to a hearing.
+        return Testify {
+            present,
+            calls,
+            testimony: Testimony {
+                subject: case.subject,
+                verdict: Verdict::Inquire,
+                citations: vec![],
+            },
+        };
+    }
+    choice
+}
+
+fn strategy(v: &PlayerView<'_>, policy: Policy) -> Command {
     if matches!(
         policy,
         Policy::Mixed | Policy::Blind | Policy::Saved | Policy::Always | Policy::SkipDawn
@@ -82,7 +101,10 @@ pub fn decide(v: &PlayerView<'_>, policy: Policy) -> Command {
                     .unwrap_or(EndHour);
             }
             Policy::Prevent => {
-                if let Some(cmd) = (0..SIZE).map(Prevent).find(|c| v.check(c).is_ok()) {
+                if let Some(cmd) = (0..v.pack.cells().len())
+                    .map(Prevent)
+                    .find(|c| v.check(c).is_ok())
+                {
                     return cmd;
                 }
             }
@@ -105,9 +127,9 @@ pub fn decide(v: &PlayerView<'_>, policy: Policy) -> Command {
                     .into_iter()
                     .filter_map(|cmd| {
                         let MovePost(id) = cmd else { return None };
-                        let nearest = (0..SIZE)
+                        let nearest = (0..v.pack.cells().len())
                             .filter(|&i| matches!(v.current(i), Some(Occupancy::Fire(..))))
-                            .map(|i| distance(id, i))
+                            .map(|i| v.pack.geometry().distance(id, i))
                             .min()?;
                         (nearest > 1).then_some((nearest, cmd))
                     })
@@ -123,13 +145,15 @@ pub fn decide(v: &PlayerView<'_>, policy: Policy) -> Command {
 // Utility per 10,000 decision windows. A post hit consumes a crew member,
 // so protect its neighbourhood more heavily than terrain or settlements.
 pub(crate) fn damage(v: &PlayerView<'_>) -> [u64; SIZE] {
-    let settlements = v.pack.rules().settlements.each_ref().map(|name| cell(name));
+    let settlements = v.pack.settlements();
     std::array::from_fn(|i| {
-        let t = &v.pack.cells()[i];
+        let Some(t) = v.pack.cells().get(i) else {
+            return 0;
+        };
         let value = v.pack.rules().terrain[t.terrain].value;
         1 + u64::from(value)
-            + 10 * u64::from(settlements[t.zone] == Some(i))
-            + match distance(i, v.post) {
+            + 10 * u64::from(settlements[t.zone] == i)
+            + match v.pack.geometry().distance(i, v.post) {
                 0 | 1 => 80,
                 2 => 10,
                 _ => 0,
@@ -204,7 +228,7 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
                 sensitivity,
                 severity,
                 v.wind,
-                direction(id, to),
+                v.pack.geometry().direction(id, to),
             ));
             harm += 100 * chance * costs[to];
             incoming[to] += (10000 - incoming[to]) * chance / 100;
@@ -303,8 +327,8 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
             let tile: &Tile = &v.pack.cells()[i];
             let mut sum = interest[i] + tile.near.iter().map(|&j| interest[j]).sum::<u64>();
             if u == 2 {
-                sum += (0..SIZE)
-                    .filter(|&j| distance(i, j) == 2)
+                sum += (0..v.pack.cells().len())
+                    .filter(|&j| v.pack.geometry().distance(i, j) == 2)
                     .map(|j| interest[j])
                     .sum::<u64>();
             }
@@ -316,7 +340,7 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
             if scout.endurance < 8 {
                 offer(if u == 2 { 5000 } else { 500 }, Resupply(u));
             } else {
-                for i in 0..SIZE {
+                for i in 0..v.pack.cells().len() {
                     if v.check(&Deploy(u, i)).is_ok() {
                         let watch = if v.briefing.is_some() && u == 2 && v.hour + 1 < HOURS {
                             3000
@@ -380,10 +404,10 @@ fn legacy(view: &PlayerView<'_>, policy: Policy) -> Command {
     }
     let legal = |c: &Command| view.check(c).is_ok();
     let p = view.pack;
-    let mut fires = (0..SIZE)
+    let mut fires = (0..p.cells().len())
         .filter(|&i| matches!(view.current(i), Some(Occupancy::Fire(..))))
         .collect::<Vec<_>>();
-    fires.sort_by_key(|&i| distance(i, view.post));
+    fires.sort_by_key(|&i| p.geometry().distance(i, view.post));
     for id in fires {
         if legal(&Ranged(id)) {
             return Ranged(id);
@@ -424,7 +448,7 @@ fn legacy(view: &PlayerView<'_>, policy: Policy) -> Command {
                 return Observe(u);
             }
         } else if unit.position == Position::Base {
-            let best = (0..SIZE)
+            let best = (0..p.cells().len())
                 .filter(|&i| legal(&Deploy(u, i)))
                 .max_by_key(|&i| {
                     let tile = &p.cells()[i];
@@ -434,10 +458,10 @@ fn legacy(view: &PlayerView<'_>, policy: Policy) -> Command {
                         view.units
                             .iter()
                             .filter_map(Unit::active)
-                            .map(|id| distance(i, id))
+                            .map(|id| p.geometry().distance(i, id))
                             .min()
                             .unwrap_or(0),
-                        distance(i, view.post),
+                        p.geometry().distance(i, view.post),
                     )
                 });
             if let Some(i) = best {
@@ -446,7 +470,7 @@ fn legacy(view: &PlayerView<'_>, policy: Policy) -> Command {
         }
     }
     if investigate {
-        for i in 0..SIZE {
+        for i in 0..p.cells().len() {
             if view.reports[p.cells()[i].zone] && legal(&Prevent(i)) {
                 return Prevent(i);
             }

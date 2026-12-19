@@ -1,20 +1,20 @@
 {
   "profile": "lo-spec-native/1",
-  "spec": "1a51c95dde667e3b7a0b5b9a32d502b5107a80d31f1f66fc2583ccf697042601",
+  "spec": "4ef3f3ed920065f68cbb05ed5c8e8357221822c381c04061f0fd69ae307ff65a",
   "bindings": "bc529c66f42d841af7967d32460b9f7738fc74b5b7d3f5478c4820bd2c4deb7a",
   "cases": [
     {
       "id": "close.h3",
       "line": 33,
       "binding": "close.preview.web",
-      "artifact": "c6529a86921c7878ceeab7c5fdf887d7add7ea1c3d8632eb285c423084882b92",
+      "artifact": "4f31cd3e0a59d934811c086a812e063e03334bf5ba43aabf2bb32cb2c307f70f",
       "digest": "79affb08e6d5c46ca5e5ceb863e22e3e29e4ebb3e79c4dcdd1ff63ccd2b55bd4"
     },
     {
       "id": "close.i2",
       "line": 34,
       "binding": "close.preview.web",
-      "artifact": "c6529a86921c7878ceeab7c5fdf887d7add7ea1c3d8632eb285c423084882b92",
+      "artifact": "4f31cd3e0a59d934811c086a812e063e03334bf5ba43aabf2bb32cb2c307f70f",
       "digest": "4dae984543f6cd30fe62331e9e23ad8a30c3fe5cbd4c99cbd0c4d9121d2441e8"
     }
   ]

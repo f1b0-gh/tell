@@ -7,20 +7,21 @@ use tell_host::*;
 use tell_sim::{Command::*, *};
 
 const HELP: &str = "Tell  ·  defend a valley for twelve hours
-  tell play [--pack valley|test-basin|wildfire|network|frontier|climate] [--scenario trail|mystery|rescue|quiet] [--seed 19]
+  tell play [--pack valley|glen|ridge|test-basin|wildfire|network|frontier|climate] [--scenario trail|mystery|rescue|quiet] [--seed 19]
             [--policy wait|response|mixed|blind|saved|always|skip-dawn] [--save PATH]
   tell inspect --cell I3
-  tell replay FILE [--pack valley|test-basin|wildfire|network|frontier|climate]
+  tell replay FILE [--pack valley|glen|ridge|test-basin|wildfire|network|frontier|climate]
   tell resume FILE [--save NEW_PATH]
   tell debug FILE [--at REVISION] [--save BRANCH_PATH]
 A journal contains private truth. Keep it local until play is over.";
-const ORDERS: &str = "Use cell names like I3. Scouts 0,1 and lookout 2. Roles 0..3. Zones 0..4.
+const ORDERS: &str = "Use the map column letter and row number for CELL. Scouts 0, 1 and lookout 2. Roles 0..3. Zones 0..4.
   deploy UNIT CELL   move UNIT CELL    observe UNIT    recall UNIT    resupply UNIT
   ranged CELL        close CELL ROLE STAGING_CELL      prevent CELL   post CELL
   patrol ZONE        investigate CASE  end             auto           quit
   info CELL          preview ORDER     forecast     map             help
 Respond to a current ! fire. Investigate a handled case once. Use end to advance time.";
-fn order(words: &[&str]) -> Option<Command> {
+fn order(words: &[&str], geometry: Geometry) -> Option<Command> {
+    let cell = |name| geometry.cell(name);
     let n = |s: &str| s.parse::<usize>().ok();
     Some(match words {
         ["deploy", u, id] => Deploy(n(u)?, cell(id)?),
@@ -63,11 +64,17 @@ fn ballot(words: &[&str]) -> Option<Command> {
     })
 }
 fn map(v: &PlayerView<'_>) {
-    println!("      A   B   C   D   E   F   G   H   I   J   K   L   M");
-    for r in 1..=13 {
+    let geometry = v.pack.geometry();
+    let diameter = 2 * geometry.radius() + 1;
+    print!("    ");
+    for col in b'A'..b'A' + diameter {
+        print!("  {} ", char::from(col));
+    }
+    println!();
+    for r in 1..=diameter {
         print!("{r:>2}  ");
-        for col in b'A'..=b'M' {
-            let Some(id) = cell(&format!("{}{r}", char::from(col))) else {
+        for col in b'A'..b'A' + diameter {
+            let Some(id) = geometry.cell(&format!("{}{r}", char::from(col))) else {
                 print!("    ");
                 continue;
             };
@@ -155,12 +162,12 @@ fn status(v: &PlayerView<'_>) {
             );
         }
     }
-    print!("Post {}   ", label(v.post));
+    print!("Post {}   ", v.pack.geometry().label(v.post));
     for (i, u) in v.units.iter().enumerate() {
         let pos = match u.position {
             Position::Base => "base".into(),
-            Position::At(id) => label(id),
-            Position::Inbound(id) => format!("→{}", label(id)),
+            Position::At(id) => v.pack.geometry().label(id),
+            Position::Inbound(id) => format!("→{}", v.pack.geometry().label(id)),
             Position::Returning => "→base".into(),
         };
         print!("S{i} {pos} ({})  ", u.endurance);
@@ -183,17 +190,21 @@ fn status(v: &PlayerView<'_>) {
             println!("New disturbance reported near a settlement in zone {z}.")
         }
     }
-    for id in 0..SIZE {
+    for id in 0..v.pack.cells().len() {
         if let Some(Occupancy::Fire(h, n)) = v.current(id) {
             println!(
                 "!{n} {} zone {} case {h}",
-                label(id),
+                v.pack.geometry().label(id),
                 v.pack.cells()[id].zone
             );
         }
     }
     for (h, c) in v.cases.iter().enumerate() {
-        print!("Case {h}  {} at hour {}  ", label(c.first), c.spotted);
+        print!(
+            "Case {h}  {} at hour {}  ",
+            v.pack.geometry().label(c.first),
+            c.spotted
+        );
         if let Some(weak) = c.weak {
             print!("Initial sign {weak:?}  ");
         }
@@ -217,7 +228,7 @@ fn status(v: &PlayerView<'_>) {
                 println!(
                     "  Flare risk {}% at {} at the end of hour {} · {state}",
                     v.flare_chance(h),
-                    label(w.cell),
+                    v.pack.geometry().label(w.cell),
                     w.due
                 );
             }
@@ -271,12 +282,12 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
                 continue;
             }
             ["info", c] => {
-                if let Some(id) = cell(c) {
+                if let Some(id) = v.pack.geometry().cell(c) {
                     let t = &v.pack.cells()[id];
                     let land = &v.pack.rules().terrain[t.terrain];
                     println!(
                         "{}  {}  zone {}  value {}  sensitivity {}  access {}",
-                        label(id),
+                        v.pack.geometry().label(id),
                         land.name,
                         t.zone,
                         land.value,
@@ -309,7 +320,7 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
                 continue;
             }
             ["preview", rest @ ..] => {
-                if let Some(c) = order(rest) {
+                if let Some(c) = order(rest, v.pack.geometry()) {
                     match v.preview(&c) {
                         Err(err) => println!("Unavailable · {err}"),
                         Ok(p) => {
@@ -344,7 +355,7 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
             }
             ["auto"] => Some(decide(&v, Policy::Mixed)),
             _ if v.phase == Phase::Ballot => ballot(&w),
-            _ => order(&w),
+            _ => order(&w, v.pack.geometry()),
         };
         if let Some(c) = cmd {
             if let Err(err) = s.submit(c) {
@@ -357,7 +368,7 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn debrief(r: &Outcome) {
+fn debrief(r: &Outcome, geometry: Geometry) {
     let score = r.score;
     println!(
         "Debrief  |  {}  |  {} casualties, {} settlements lost, {} value lost",
@@ -388,20 +399,20 @@ fn debrief(r: &Outcome) {
         println!(
             "{}  {}  {:?}  {}",
             root.hour,
-            label(root.cell),
+            geometry.label(root.cell),
             root.origin,
             handle
                 .map(|i| format!("case {i}"))
                 .unwrap_or_else(|| "unseen".into())
         );
     }
-    for note in flare_report(r) {
+    for note in flare_report(r, geometry) {
         println!("{note}");
     }
     for d in &r.decisions {
         if d.action != Intent::Absent {
             let action = match d.action {
-                Intent::Strike(i) => format!("struck {}", label(i)),
+                Intent::Strike(i) => format!("struck {}", geometry.label(i)),
                 other => format!("{other:?}"),
             };
             println!("Hour {}: {action}", d.hour)
@@ -431,7 +442,7 @@ fn debug<'a>(source: &Session<'a>, mut at: usize) -> Result<Option<Session<'a>>,
         let v = snapshot.view();
         status(&v);
         if let Some(out) = snapshot.game().result() {
-            debrief(out)
+            debrief(out, v.pack.geometry())
         }
         print!("debug> ");
         io::stdout().flush()?;
@@ -469,11 +480,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let mut session = match op {
         "inspect" => {
-            let id = cell(val("--cell").unwrap_or("G7")).ok_or("invalid coordinate")?;
+            let geometry = pack.geometry();
+            let id = match val("--cell") {
+                Some(name) => geometry.cell(name).ok_or("invalid coordinate")?,
+                None => geometry.center(),
+            };
             println!(
                 "{} {} {} zone {}",
                 pack.rules().name,
-                label(id),
+                geometry.label(id),
                 pack.terrain(id).ok_or("invalid tile")?.name,
                 pack.cells()[id].zone
             );
@@ -523,7 +538,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         serde_json::to_writer_pretty(File::create_new(path)?, j)?
     }
     if let Some(outcome) = session.game().result() {
-        debrief(outcome);
+        debrief(outcome, pack.geometry());
         for effect in session.patrol_effects().unwrap_or_default() {
             println!(
                 "Hour {} · zone {} attack weight share {} without patrol, {} with patrol. Without patrol {:?}",

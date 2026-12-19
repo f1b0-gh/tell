@@ -84,7 +84,7 @@ class OrderRequest(Act):
 
 
 class SimpleRequest(SeatRequest):
-    op: Literal["view", "delegate", "revoke", "advance", "next"]
+    op: Literal["view", "delegate", "revoke", "share", "unshare", "advance", "next"]
 
 
 class ReplayRequest(SeatRequest):

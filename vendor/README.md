@@ -1,14 +1,18 @@
 # Shared libara forecast arithmetic
 
-Tell consumes the unpublished `libara` 0.1.0 package from the standalone `../libara` project. The upstream archive `runs/libara-0.1.0/libara-0.1.0.crate` has SHA-256 `77004dd59cfa857dcb5320c8b0bd7f563c645ac95d962ea202f3cce1fb1ae06d`. The [file list](libara.sha256) covers the contents extracted with one leading directory removed. The archive and sibling checkout are unnecessary at build time. The archived README predates the repository split. Its historical paths are preserved as part of the upstream package.
+Tell vendors the Cargo package built from [libara at d682d301](https://github.com/f1b0-gh/libara/tree/d682d301a30e37c852689ff0a6fc6a4682b1ef41). The [Cargo source record](libara/.cargo_vcs_info.json) identifies the commit. The original archive and this revision both declare `0.1.0`. Use the source revision and [file digests](libara.sha256) to distinguish them.
+
+For this revision, `cargo +1.99.1 package --locked --offline` on a clean checkout produced `libara-0.1.0.crate` with SHA-256 `059d1fecad4236752be2b13ad09d1c334adf39f4f583210d105ce4da573e9db0`. The file list covers the whole package after removing the leading directory. Building Tell works without a sibling checkout or access to the archive.
 
 The [workspace](../Cargo.toml) pins the path and exact version, and excludes the upstream package from workspace edits. Only the host depends on it. [Forecasts](../crates/host/src/forecast.rs) use stable largest-remainder rounding for evidence, unrounded weighted loss for the candidate zones, and probability differences for the intervention preview. Rules, observations and journal encoding stay in Tell.
+
+The package now also includes finite belief updates, small games, sequential decisions, effective resistance and optional paired simulation. Tell retains its existing forecasts and tactical policies. Its verification suite exercises the library’s optional simulation feature separately.
 
 Verify the copy and run its own tests from Tell's root.
 
 ```sh
 uv run --locked python tools/check_libara.py
-cargo test --locked --offline --manifest-path vendor/libara/Cargo.toml
+cargo test --locked --offline --all-features --manifest-path vendor/libara/Cargo.toml
 ```
 
 To compare source and tests with a local checkout, run `uv run --locked python tools/check_libara.py ../libara`. The comparison skips documentation and normalized manifest metadata. Tell has no dependency on the cyber application.

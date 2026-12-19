@@ -1,0 +1,326 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { chromium, webkit } from 'playwright-core';
+import { createFrontend } from '../frontend.mjs';
+
+let browser, server, origin;
+before(async () => {
+  server = await createFrontend(1);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  origin = 'http://127.0.0.1:' + server.address().port + '/solo/';
+  browser = process.env.TELL_BROWSER === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
+});
+after(async () => {
+  await browser?.close();
+  server?.closeAllConnections();
+  server?.close();
+});
+
+async function watch(t, width = 1280) {
+  const page = await browser.newPage({ viewport: { width, height: width < 400 ? 640 : 800 } });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
+  const el = (selector) => page.locator(selector);
+  const act = (cmd) => el('[data-do="' + cmd + '"]').first().click();
+  const at = (n) => el('#head[data-step="' + n + '"]').waitFor();
+  const start = async (id) => {
+    await page.goto(origin + '#example=' + id);
+    await el('#head[data-step]').waitFor();
+  };
+  const revision = async () => Number(await el('#head').getAttribute('data-step'));
+  const spend = async (cmd) => {
+    const n = await revision();
+    await act(cmd);
+    await at(n + 1);
+  };
+  const seek = async (n) => {
+    await el('#scrub').evaluate((slider, value) => {
+      slider.value = value;
+      slider.dispatchEvent(new Event('change', { bubbles: true }));
+    }, n);
+    await at(n);
+  };
+  const ballot = async () => {
+    for (let i = 0; i < 12 && !(await el('#ballot').count()); i++) await spend('end');
+    await el('#ballot').waitFor();
+  };
+  const submit = async (choice) => {
+    const n = await revision();
+    await el('[name=present][value=' + choice + ']').check();
+    if (await el('[name=verdict]').count() && !await el('[name=verdict]:checked').count())
+      await el('[name=verdict][value=Inquire]').check();
+    await el('#ballot .primary').click();
+    await at(n + 1);
+    return el('.panel-body').innerText();
+  };
+  const contain = async () => {
+    await start('glen');
+    await act('route');
+    await spend('lesson-order');
+    await spend('lesson-order');
+  };
+  const morning = async () => {
+    await contain();
+    for (const n of [3, 4]) {
+      await el('[data-do=task]:enabled').first().click();
+      await at(n);
+    }
+    await spend('end');
+  };
+  return { page, el, act, at, start, spend, seek, ballot, revision, submit, contain, morning };
+}
+
+test('the saved investigation is exactly the native replay of the outgoing watch', async (t) => {
+  const { start, page } = await watch(t);
+  await start('investigate');
+  const actual = await page.evaluate(async () => {
+    const read = (request) => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const db = await read(indexedDB.open('tell-solo:/'));
+    try {
+      const records = await read(db.transaction('games').objectStore('games').getAll());
+      return records.filter((s) => s.room).map((s) => s.room);
+    } finally { db.close(); }
+  });
+  const engine = process.env.TELL_ENGINE || resolve(process.env.CARGO_TARGET_DIR || '../target', 'release/table');
+  const native = (request) => JSON.parse(execFileSync(engine, { input: JSON.stringify(request) }));
+  let state = native({ op: 'start', pack: 'glen', mode: 'solo', scenario: 'trail', seed: 6 });
+  const { cells } = state.public;
+  const site = (name) => cells.findIndex((c) => c.label === name);
+  const close = { Close: [site('D3'), 0, site('C3')] };
+  const patrol = { Patrol: cells[site('E2')].zone };
+  for (const command of [close, patrol, 'EndHour'])
+    state = native({ op: 'order', room: state.room, command });
+  assert.equal(state.public.view.orders, 2);
+  assert.deepEqual(actual, [state.room]);
+  const branch = native({ op: 'branch', room: actual[0], at: 2 });
+  assert.equal(branch.public.view.cases.length, 1);
+  assert.deepEqual(native({ op: 'order', room: branch.room, command: 'EndHour' }), state);
+});
+
+test('Play draws a fresh day once, then reload keeps that day', async (t) => {
+  const { page, start, ballot, submit, el, at } = await watch(t);
+  // Only control the source of the seed. Compare the actual Rust debriefs.
+  await page.addInitScript(() => {
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (out) => {
+      if (!(out instanceof Uint32Array) || out.length !== 1) return random(out);
+      const n = Number(sessionStorage.draws || 0);
+      sessionStorage.draws = n + 1;
+      out[0] = [1, 4, 6][n];
+      return out;
+    };
+  });
+  for (const [i, report] of [/no opponent was present/i, /never struck/, /Struck C3/].entries()) {
+    await page.goto('about:blank');
+    await start('play');
+    assert.equal(await el('#world .site').count(), 19);
+    await page.reload();
+    await at(0);
+    assert.equal(await page.evaluate(() => Number(sessionStorage.draws)), i + 1);
+    await ballot();
+    assert.match(await submit(i ? 'yes' : 'no'), report);
+  }
+});
+
+for (const width of [1280, 320]) {
+  test('Investigate starts from a replayable signal and a separate fire at ' + width + 'px', async (t) => {
+    const { page, el, act, at, start, spend, seek, ballot, submit, revision } = await watch(t, width);
+    await start('investigate');
+    assert.equal(await revision(), 3);
+    await page.reload();
+    await at(3);
+    await act('journal');
+    assert.match(await el('.case-note').first().innerText(), /Watchtower.*58.28%/s);
+    assert.match(await el('.dispute').innerText(), /Watchtower/);
+    assert.match(await el('.watch-report').innerText(), /Hour 1 · Signal/);
+    assert.doesNotMatch(await el('.records').innerText(), /Infiltrated|confirmed cause|Struck C3/);
+    await seek(2);
+    assert.equal(await el('[data-case="1"]').count(), 0);
+    assert.doesNotMatch(await el('.dispute').innerText(), /Watchtower/);
+    await seek(3);
+    await act('dismiss');
+    const preview = async () => {
+      if (width < 400) await act('map-follow');
+      else await act('follow');
+      await spend('commit');
+    };
+    await preview();
+    assert.match(await el('.follow-up').innerText(), /Weather|weather/);
+    await preview();
+    if (width < 400 && await el('#sheet-toggle').getAttribute('aria-expanded') === 'true')
+      await el('#sheet-toggle').click();
+    assert.equal(await el('#world .human-trace[data-id="1"]').count(), 1);
+    await el('#world .human-trace[data-id="1"]').click();
+    assert.match(await el('[data-case="1"]').innerText(), /Weather signs.*Boot prints.*37.78%.*80.96%/s);
+    assert.equal(await el('.records').evaluate((x) => x.scrollWidth <= x.clientWidth), true);
+    await act('dismiss');
+    await ballot();
+    const result = await submit('yes');
+    assert.match(result, /Hour 1 · C3 · Hostile/);
+    assert.match(result, /presence call was correct/);
+    await act('journal');
+    assert.match(await el('.records').innerText(), /confirmed cause · Hostile/);
+    assert.doesNotMatch(await el('.records').innerText(), /Estimated next decision|Contain a front/);
+  });
+}
+
+test('Journal location and committed barrier agree, including the cost', async (t) => {
+  const { contain, act, el, spend } = await watch(t);
+  await contain();
+  await act('full');
+  await el('#site').selectOption({ value: '14' });
+  assert.match(await el('#site option:checked').innerText(), /Pine Wood/);
+  await act('journal');
+  await el('.flare-report [data-do=story-cell]').click();
+  assert.match(await el('#site option:checked').innerText(), /Millford/);
+  assert.match(await el('[data-do=commit]').innerText(), /A4/);
+  await spend('commit');
+  assert.match(await el('#cell-1').getAttribute('aria-label'), /A4.*Barrier/);
+  assert.doesNotMatch(await el('#cell-14').getAttribute('aria-label'), /Barrier/);
+  assert.equal(await el('.pips .left').count(), 1);
+});
+
+test('a branch into the first hour has the same guide before and after reload', async (t) => {
+  const { morning, act, seek, el, page, at } = await watch(t);
+  await morning();
+  assert.equal(await el('[data-do=advance]').count(), 0);
+  await act('journal');
+  await seek(2);
+  await act('branch');
+  await el('#modal').waitFor({ state: 'hidden' });
+  assert.equal(await el('[data-do=task]').count(), 3);
+  await page.reload();
+  await at(2);
+  assert.equal(await el('[data-do=task]').count(), 3);
+});
+
+test('a draft survives checking evidence but does not follow a branch', async (t) => {
+  const { morning, act, el, ballot, seek, revision, submit } = await watch(t);
+  await morning();
+  await ballot();
+  const n = await revision();
+  await el('[name=present][value=no]').check();
+  await el('[name=calls]').first().selectOption('Natural');
+  const choices = () => el('#ballot').evaluate((form) => [...new FormData(form)]);
+  const filled = await choices();
+  await act('journal');
+  await seek(n - 1);
+  await seek(n);
+  await act('dismiss');
+  assert.deepEqual(await choices(), filled);
+  await el('.site').first().click();
+  await act('help');
+  await el('dialog .aids').uncheck();
+  await act('dismiss');
+  assert.deepEqual(await choices(), filled);
+  await act('journal');
+  await seek(n - 1);
+  await act('branch');
+  await el('#modal').waitFor({ state: 'hidden' });
+  await ballot();
+  assert.deepEqual(await choices(), [['calls', ''], ['calls', ''], ['calls', '']]);
+  assert.match(await submit('no'), /no opponent was present/i);
+  await act('journal');
+  assert.doesNotMatch(await el('.records').innerText(), /Contain a front|Your last two orders in hour one/);
+});
+
+test('at dusk the watch is above older cases and stops forecasting after disclosure', async (t) => {
+  const { morning, act, el, ballot, submit } = await watch(t, 320);
+  await morning();
+  await ballot();
+  await act('journal');
+  assert.ok((await el('.watch-report').boundingBox()).y < 520);
+  await act('dismiss');
+  await submit('no');
+  await act('journal');
+  assert.match(await el('.watch-report').innerText(), /No opponent/);
+  assert.doesNotMatch(await el('.records').innerText(), /Estimated next decision|Contain a front/);
+});
+
+test('the collapsed phone sheet identifies the selected panel', async (t) => {
+  const { el, start } = await watch(t, 390);
+  await start('investigate');
+  await el('#sheet-toggle').click();
+  await el('[data-tab=agent]').click();
+  await el('#sheet-toggle').click();
+  assert.match(await el('#sheet-toggle').innerText(), /Agent/);
+  await el('#sheet-toggle').click();
+  assert.equal(await el('[data-tab=agent]').getAttribute('aria-pressed'), 'true');
+});
+
+test('reviewing a linked decision keeps the evidence log open and focused', async (t) => {
+  const { contain, act, at, el } = await watch(t, 390);
+  await contain();
+  await act('journal');
+  await el('[data-case="0"] .follow-evidence').click();
+  await el('.decision-log [data-do=seek][data-id="1"]').click();
+  await at(1);
+  assert.equal(await el('.decision-log[open] [data-node]:focus').count(), 1);
+  assert.equal(await el('[data-node="cause-0"]').count(), 0);
+});
+for (const width of [1280, 320]) {
+  test('Millford testimony costs one order, cites disclosed accounts and rewinds at ' + width + 'px', async (t) => {
+    const { el, act, at, start, spend, seek, ballot, submit, page, revision } = await watch(t, width);
+    await start('investigate');
+    const follow = async () => {
+      await act(width < 400 ? 'map-follow' : 'follow');
+      await spend('commit');
+    };
+    await follow();
+    await follow();
+    await spend('end');
+    await at(6);
+    await act('journal');
+    const notes = el('.dispute');
+    assert.match(await notes.innerText(), /Marta.*Konrad.*Elsi.*North Gate/s);
+    assert.equal(await notes.locator('input').count(), 2);
+    await notes.locator('[value=elsi]').check();
+    await act('dismiss');
+    await el('#world [aria-label*="register" i][data-id="13"]').click();
+    assert.match(await el('.preview').innerText(), /1 order|Last order/);
+    assert.equal(await revision(), 6);
+    await spend('commit');
+    await act('journal');
+    assert.match(await notes.innerText(), /signed tally/);
+    assert.equal(await notes.locator('[value=elsi]').isChecked(), true);
+    await notes.locator('[value=register]').check();
+    await seek(6);
+    assert.doesNotMatch(await notes.innerText(), /signed tally/);
+    await seek(7);
+    await act('dismiss');
+    await ballot();
+    const vote = el('#ballot');
+    assert.equal(await vote.locator('[value=register]').isChecked(), true);
+    assert.equal(await vote.locator('[value=elsi]').isChecked(), true);
+    await vote.locator('[value=Clear]').check();
+    await act('journal');
+    await act('dismiss');
+    assert.equal(await vote.locator('[value=Clear]').isChecked(), true);
+    const result = await submit('yes');
+    assert.match(result, /drops the charge.*Marta.*supported/s);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.reload();
+    await el('.council-result').waitFor();
+    await el('.council-result [data-do=replay]').click();
+    await at(6);
+    await act('branch');
+    await el('#modal').waitFor({ state: 'hidden' });
+    await spend('end');
+    await ballot();
+    assert.equal(await vote.locator('[value=register]').count(), 0);
+    assert.equal(await vote.locator('[value=elsi]').isChecked(), false);
+    await vote.locator('[value=Charge]').check();
+    assert.match(await submit('yes'), /tribunal.*unsupported/s);
+  });
+}

@@ -10,6 +10,7 @@ pub struct Game<'a> {
     pub(crate) s: State,
     pub(crate) dice: Dice,
     pub(crate) rules: Rules,
+    pub(crate) council_enabled: bool,
 }
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct State {
@@ -41,6 +42,8 @@ pub(crate) struct State {
     pub trail: Option<Memory>,
     pub decisions: Vec<Decision>,
     pub outcome: Option<Outcome>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub council: Option<CouncilCase>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub spots: Vec<Spot>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -61,7 +64,7 @@ impl<'a> Game<'a> {
             phase: Phase::Playing,
             hour: 1,
             orders: rules.order_limit(),
-            post: CENTER,
+            post: pack.geometry.center(),
             ranged: rules.ranged_stock(),
             close: 4,
             units: [Unit {
@@ -77,19 +80,20 @@ impl<'a> Game<'a> {
             visibility: [0; ZONES],
             watched: [false; ZONES],
             reports: [false; ZONES],
-            board: vec![Occupancy::Clear; SIZE],
-            barriers: vec![false; SIZE],
+            board: vec![Occupancy::Clear; pack.geometry.size()],
+            barriers: vec![false; pack.geometry.size()],
             barriers_built: 0,
-            damped: vec![false; SIZE],
+            damped: vec![false; pack.geometry.size()],
             roots: vec![],
             handles: vec![],
             cases: vec![],
-            seen: vec![None; SIZE],
+            seen: vec![None; pack.geometry.size()],
             opponent,
             cooldown: false,
             trail: (setup.scenario == Scenario::Trail).then(|| Memory::new(&dice)),
             decisions: vec![],
             outcome: None,
+            council: None,
             spots: Vec::new(),
             briefing: (rules == Rules::Strategic).then(|| Briefing::new(&dice)),
         };
@@ -109,6 +113,7 @@ impl<'a> Game<'a> {
             s,
             dice,
             rules,
+            council_enabled: false,
         }
     }
     pub fn result(&self) -> Option<&Outcome> {
@@ -121,13 +126,19 @@ impl<'a> Game<'a> {
                 view.check(cmd)?;
                 tell_core::transition(self, |next| {
                     next.end_hour();
+                    next.open_council_case();
                     Ok(())
                 })
             }
-            Command::Ballot { present, calls } => {
+            Command::Ballot { present, calls } | Command::Testify { present, calls, .. } => {
                 view.check(cmd)?;
                 tell_core::transition(self, |next| {
-                    next.finish(*present, calls);
+                    let council = if let Command::Testify { testimony, .. } = cmd {
+                        Some(next.judgment(testimony)?)
+                    } else {
+                        None
+                    };
+                    next.finish(*present, calls, council);
                     Ok(())
                 })
             }
@@ -177,17 +188,17 @@ impl State {
             state,
         });
     }
-    pub fn observe(&mut self, at: Cell, radius: u8) {
-        for id in 0..SIZE {
-            if distance(at, id) <= radius {
+    pub fn observe(&mut self, geometry: Geometry, at: Cell, radius: u8) {
+        for id in 0..self.board.len() {
+            if geometry.distance(at, id) <= radius {
                 self.see(id)
             }
         }
     }
     pub fn observe_base(&mut self, p: &Pack) {
-        self.observe(self.post, 1);
+        self.observe(p.geometry, self.post, 1);
         if let Some(id) = self.units[2].active() {
-            self.observe(id, 2);
+            self.observe(p.geometry, id, 2);
         }
         for &id in &p.settlements {
             if self.board[id] != Occupancy::Clear {
@@ -258,11 +269,13 @@ impl Game<'_> {
             }
         }
         match cmd {
-            Command::Ballot { .. } if b.phase != Phase::Revealed => Err("ballot not sealed"),
+            Command::Ballot { .. } | Command::Testify { .. } if b.phase != Phase::Revealed => {
+                Err("ballot not sealed")
+            }
             Command::EndHour if b.phase == Phase::Playing && b.hour != a.hour + 1 => {
                 Err("hour not advanced")
             }
-            Command::EndHour | Command::Ballot { .. } => Ok(()),
+            Command::EndHour | Command::Ballot { .. } | Command::Testify { .. } => Ok(()),
             _ if a.orders != b.orders + 1 || a.hour != b.hour => Err("order accounting"),
             _ => Ok(()),
         }

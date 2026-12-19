@@ -20,16 +20,32 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "Deterministic comparisons of finite adversarial risk forecasts"
+description = "Finite adversarial risk forecasts, decisions and games"
 readme = "README.md"
+repository = "https://github.com/f1b0-gh/libara"
+
+[features]
+simulation = []
 
 [lib]
 name = "libara"
 path = "src/lib.rs"
 
 [[test]]
+name = "decisions"
+path = "tests/decisions.rs"
+
+[[test]]
 name = "forecast"
 path = "tests/forecast.rs"
+
+[[test]]
+name = "resistance"
+path = "tests/resistance.rs"
+
+[[test]]
+name = "sequential"
+path = "tests/sequential.rs"
 
 [[test]]
 name = "weights"

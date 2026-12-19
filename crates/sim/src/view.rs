@@ -26,6 +26,8 @@ pub struct PlayerView<'p> {
     pub barriers: Vec<bool>,
     pub seen: Vec<Option<Sighting>>,
     pub cases: Vec<CaseView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub council: Option<CouncilCase>,
 }
 impl PartialEq for Pack {
     fn eq(&self, other: &Self) -> bool {
@@ -62,6 +64,7 @@ impl<'p> Game<'p> {
             barriers: s.barriers.clone(),
             seen: s.seen.clone(),
             cases: s.cases.clone(),
+            council: s.council,
         }
     }
 }
@@ -72,14 +75,28 @@ impl PlayerView<'_> {
     pub fn check(&self, cmd: &Command) -> Result<(), R> {
         match (self.phase, cmd) {
             (Phase::Ballot, Ballot { calls, .. }) => {
-                if calls.len() == self.cases.len() {
+                if self.council.is_none() && calls.len() == self.cases.len() {
+                    Ok(())
+                } else {
+                    Err(R::Ballot)
+                }
+            }
+            (
+                Phase::Ballot,
+                Testify {
+                    calls, testimony, ..
+                },
+            ) => {
+                if calls.len() == self.cases.len()
+                    && self.council.is_some_and(|c| c.accepts(testimony))
+                {
                     Ok(())
                 } else {
                     Err(R::Ballot)
                 }
             }
             (Phase::Playing, EndHour) => Ok(()),
-            (Phase::Playing, Ballot { .. }) => Err(R::Phase),
+            (Phase::Playing, Ballot { .. } | Testify { .. }) => Err(R::Phase),
             (Phase::Playing, _) => self.preview(cmd).map(|_| ()),
             _ => Err(R::Phase),
         }
@@ -114,7 +131,7 @@ impl PlayerView<'_> {
                 if scout.position != Position::Base
                     || scout.endurance == 0
                     || !traversable(id)
-                    || !(1..=3).contains(&distance(self.post, id))
+                    || !(1..=3).contains(&self.pack.geometry.distance(self.post, id))
                 {
                     return Err(R::Unit);
                 }
@@ -122,7 +139,7 @@ impl PlayerView<'_> {
                 id
             }
             Move(u, id) => {
-                if distance(active(u)?, id) != 1 || !traversable(id) {
+                if self.pack.geometry.distance(active(u)?, id) != 1 || !traversable(id) {
                     return Err(R::Unit);
                 }
                 out.signal = 3;
@@ -152,7 +169,10 @@ impl PlayerView<'_> {
                     return Err(R::Target);
                 };
                 if let Close(_, role, stage) = *cmd {
-                    let dir = direction(id, stage)
+                    let dir = self
+                        .pack
+                        .geometry
+                        .direction(id, stage)
                         .filter(|_| traversable(stage))
                         .ok_or(R::Target)?;
                     if self.close == 0
@@ -207,6 +227,15 @@ impl PlayerView<'_> {
                 out.zone = z;
                 return Ok((out, None));
             }
+            CheckRegister(id) => {
+                if !self
+                    .council
+                    .is_some_and(|c| c.gate == id && c.register_open(self.hour))
+                {
+                    return Err(R::Target);
+                }
+                id
+            }
             Investigate(handle) => {
                 if !self.crew[3].fit {
                     return Err(R::Resource);
@@ -221,7 +250,10 @@ impl PlayerView<'_> {
                 self.post
             }
             MovePost(id) => {
-                if !traversable(id) || !current_clear(id) || distance(id, self.post) != 1 {
+                if !traversable(id)
+                    || !current_clear(id)
+                    || self.pack.geometry.distance(id, self.post) != 1
+                {
                     return Err(R::Target);
                 }
                 if self.units.iter().any(|u| u.position != Position::Base)
@@ -250,8 +282,8 @@ impl PlayerView<'_> {
         for u in 0..3 {
             match self.units[u].position {
                 Position::Base => {
-                    for i in 0..SIZE {
-                        if distance(i, self.post) <= 3 {
+                    for i in 0..self.pack.geometry.size() {
+                        if self.pack.geometry.distance(i, self.post) <= 3 {
                             add(Deploy(u, i))
                         }
                     }
@@ -291,6 +323,9 @@ impl PlayerView<'_> {
         }
         for h in 0..self.cases.len() {
             add(Investigate(h))
+        }
+        if let Some(case) = self.council {
+            add(CheckRegister(case.gate));
         }
         add(EndHour);
         cmds

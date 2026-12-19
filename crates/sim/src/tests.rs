@@ -687,3 +687,188 @@ fn mechanics_can_vary_independently_of_pack_name_and_spread() {
         assert_eq!(done.s.crew[1].fit, fit);
     }
 }
+
+fn little_valley() -> RawPack {
+    serde_json::from_str(include_str!("../../../packs/glen/rules.json")).unwrap()
+}
+
+#[test]
+fn radii_and_addresses_are_checked_against_the_pack() {
+    for radius in [0, 7, u8::MAX] {
+        assert!(Geometry::new(radius).is_none());
+        assert!(
+            validate(RawPack {
+                radius,
+                ..little_valley()
+            })
+            .is_err()
+        );
+    }
+    for radius in 1..=6 {
+        let g = Geometry::new(radius).unwrap();
+        assert_eq!(g.size(), usize::from(1 + 3 * radius * (radius + 1)));
+        assert_eq!(g.coord(g.center()), Some((0, 0)));
+        assert_eq!(g.coord(g.size()), None);
+        for id in 0..g.size() {
+            assert_eq!(g.cell(&g.label(id)), Some(id));
+            assert!(g.distance(id, g.center()) <= radius);
+            for other in 0..g.size() {
+                assert_eq!(g.direction(id, other).is_some(), g.distance(id, other) == 1);
+            }
+        }
+    }
+    for label in ["A1", "C0", "C03", "C6", "E4", "G7"] {
+        assert!(
+            validate(RawPack {
+                opening: label.into(),
+                ..little_valley()
+            })
+            .is_err()
+        );
+    }
+    let mut broken = little_valley();
+    broken.map[0].push('0');
+    assert!(validate(broken).is_err());
+    let mut broken = little_valley();
+    broken.settlements[1] = "G7".into();
+    assert!(validate(broken).is_err());
+    assert!(
+        validate(RawPack {
+            links: vec![["C3".into(), "G7".into()]],
+            ..little_valley()
+        })
+        .is_err()
+    );
+    assert!(
+        serde_json::to_value(valley().rules())
+            .unwrap()
+            .get("radius")
+            .is_none()
+    );
+}
+
+#[test]
+fn small_valley_uses_the_real_board_for_actions_and_replay() {
+    let p = validate(little_valley()).unwrap();
+    let mut session = Session::new(
+        &p,
+        Setup {
+            seed: 4,
+            scenario: Scenario::Trail,
+        },
+    )
+    .unwrap();
+    let v = session.view();
+    assert_eq!(p.cells().len(), 19);
+    assert_eq!(v.post, 9);
+    assert_eq!(v.seen.len(), 19);
+    assert_eq!(v.barriers.len(), 19);
+    assert_eq!(p.cells()[9].near, [4, 5, 8, 10, 13, 14]);
+    assert_eq!(v.cases[0].first, 14);
+    for cmd in [
+        Deploy(0, 19),
+        Ranged(19),
+        Close(14, 0, 19),
+        Prevent(19),
+        MovePost(19),
+    ] {
+        assert!(session.submit(cmd).is_err());
+    }
+    assert!(session.journal().entries.is_empty());
+    assert!(v.preview(&Close(14, 0, 9)).is_ok());
+    session.submit(Close(14, 0, 9)).unwrap();
+    let event = session.journal().entries[0].event.as_ref().unwrap();
+    assert!(event.text.contains("D3"));
+    for _ in 0..12 {
+        if session.view().phase != Phase::Playing {
+            break;
+        }
+        session.submit(EndHour).unwrap();
+    }
+    assert_eq!(session.view().phase, Phase::Ballot);
+    assert_eq!(
+        replay(&p, session.journal()).unwrap().view(),
+        session.view()
+    );
+    assert!(replay(&valley(), session.journal()).is_err());
+}
+
+#[test]
+fn council_is_a_public_prefix_until_an_order_or_the_locked_vote_discloses_more() {
+    let glen =
+        validate(serde_json::from_str(include_str!("../../../packs/glen/rules.json")).unwrap())
+            .unwrap();
+    let mut findings = [false; 3];
+    for seed in 0..1024 {
+        let setup = Setup {
+            seed,
+            scenario: Scenario::Trail,
+        };
+        let mut day = Session::second_arrow(&glen, setup).unwrap();
+        let mut old = Session::new(&glen, setup).unwrap();
+        assert_eq!(day.view(), old.view());
+        for cmd in [EndHour, EndHour] {
+            old.submit(cmd.clone()).unwrap();
+            day.submit(cmd).unwrap();
+            let mut view = day.view();
+            view.council = None;
+            assert_eq!(view, old.view());
+            assert!(old.view().check(&CheckRegister(13)).is_err());
+        }
+        let Some(case) = day.view().council else {
+            assert!(day.view().check(&CheckRegister(13)).is_err());
+            continue;
+        };
+        let mut twin = day.game().clone();
+        twin.dice = crate::rng::Dice::new(seed + 1);
+        let root = twin.s.handles[case.case];
+        twin.s.roots[root].origin = Origin::Natural;
+        assert_eq!(day.view(), twin.view());
+        assert_eq!(day.view().legal_actions(), twin.view().legal_actions());
+        let cmd = CheckRegister(case.gate);
+        assert_eq!(day.view().preview(&cmd), twin.view().preview(&cmd));
+        let next = day.game().step(&cmd).unwrap();
+        Audit::default().check(day.game(), &next, &cmd).unwrap();
+        assert_eq!(next.view().orders + 1, day.view().orders);
+        let found = next.view().council.unwrap().finding.unwrap();
+        let (index, verdict, citations) = match found {
+            Finding::Alibi => (0, Verdict::Clear, vec![Citation::Elsi, Citation::Register]),
+            Finding::Identification => (
+                1,
+                Verdict::Charge,
+                vec![Citation::Konrad, Citation::Register],
+            ),
+            Finding::Passage => (2, Verdict::Inquire, vec![]),
+        };
+        let vote = Testimony {
+            subject: case.subject,
+            verdict,
+            citations,
+        };
+        let result = next.judgment(&vote).unwrap();
+        assert!(result.warranted);
+        assert_ne!(result.accurate, Some(false));
+        if result.responsible {
+            assert_eq!(next.s.roots[root].origin, Origin::Hostile);
+            assert_eq!(next.s.roots[root].cell, glen.geometry().center());
+        }
+        assert!(
+            !twin
+                .step(&cmd)
+                .unwrap()
+                .judgment(&vote)
+                .unwrap()
+                .responsible
+        );
+        assert!(!case.supports(&Testimony {
+            subject: case.subject,
+            verdict: Verdict::Charge,
+            citations: vec![Citation::Konrad],
+        }));
+        findings[index] = true;
+        if findings == [true; 3] {
+            break;
+        }
+    }
+    assert_eq!(findings, [true; 3]);
+}

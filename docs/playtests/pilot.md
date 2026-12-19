@@ -21,13 +21,13 @@ Start the local browser game from the repository root with `python3 tools/serve.
 
 ### Facilitator check before recruitment
 
-In a separate session, use **Close** at I3 with the head scout approaching from I4, then **Investigate** case 0. Spend no further orders. End each hour, lock a ballot and check the debrief. The following controls were checked with those exact commands on the valley Trail rules. Repeat this check if the pack, rules or random streams change.
+In a separate session, use **Close** at I3 with the head scout approaching from I4, then **Investigate** case 0. Spend no further orders. End each hour, lock a ballot and check the debrief. The following controls were checked with those exact commands on the valley Trail v3 rules. Repeat this check if the pack, rules or random streams change.
 
-| Seed | Opening and paid clue | Opponent in this control |
-| --- | --- | --- |
-| 0 | Natural, weather signs | Absent |
-| 2 | Accidental, weather signs | Targeted, hostile starts in hours 3 and 7 |
-| 4 | Accidental, physical trace | Infiltrated, no hostile starts |
+| Seed | Opening and paid clue | Hour 2 with no barrier | Opponent in this control |
+| --- | --- | --- | --- |
+| 0 | Natural, weather signs | H6 ignited | Absent |
+| 2 | Accidental, weather signs | No flare at G6 | Targeted, hostile starts in hours 3 and 7 |
+| 4 | Accidental, physical trace | No flare at J5 | Infiltrated, no hostile starts |
 
 A participant can change later events. Use their actual debrief to classify the run. The opening is always innocent. Its clue can inform the case vote but does not update the presence estimate. Probe a later case when possible. A day without an eligible later decision is a finding worth recording.
 
@@ -37,7 +37,7 @@ A participant can change later events. Use their actual debrief to classify the 
 
 1. Let the player find the current incident and compare responses. Note whether they notice supplies, injury risk, a possible second roll and the order cost. Record the first point of confusion and any request for help.
 2. Before a containment or investigation that can yield a clue, ask “Which order would you take next, where, and why?” Record the exact plan. Ask again once the clue is visible, before any new action. Ask “What, if anything, changed your mind?” Let the player decline to investigate.
-3. Record an actual follow-up order separately from the stated intention. Note time pressure, lack of orders, inability to see the target and any change in the board that could explain the choice.
+3. Record an actual follow-up order separately from the stated intention. If a warning appears, note whether the player finds the site, understands its deadline and chooses to spend another order on a barrier. Note time pressure, lack of orders, inability to see the target and any change in the board that could explain the choice.
 4. At dusk, leave time for the participant to vote and explore the result. Note spontaneous use of Timeline or branching before prompting. Ask “What do you think happened here?” and “Could the first incident have been an accident even if someone was acting against you later?”
 5. If stuck, ask what they are trying to do. After a second request or a clear impasse, offer one concrete hint and record it as a facilitator rescue. Record where a player chose to stop, even if they did not reach a ballot.
 

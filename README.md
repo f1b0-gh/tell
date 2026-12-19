@@ -10,12 +10,16 @@ Run the following command at the repository root with Python 3.10+ and Rust inst
 python3 tools/serve.py
 ```
 
-Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order and gives stronger evidence. Before patrolling, look at where the risk would move.
+Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
+
+The opening has a 35% chance to flare at the marked site at the end of hour 2 if the site stays clear and unprotected. The risk exists even when you skip the investigation. You start with four orders, four ranged shots and four close kits. You can build two barriers per hour.
 
 - **Solo** lets you review the timeline, replay an earlier decision and branch into an independent game.
 - **Campaign** follows the same hidden threat and crew fatigue for up to three days. Daily results withhold the answer until defeat or the final ballot.
 - **Co-op** gives two seats the same public board. Open a second tab on the same machine and join with the invitation. Seats take turns after each command.
 - **Agent** plays one command at a time. Compare Mixed with Save investigation orders. External clients can take an [unranked MCP seat](docs/agent.md).
+
+For a first practice day, choose **Quiet** to learn containment or **Rescue** to handle new incidents without an opponent.
 
 The server binds to loopback. Reloading the tab recovers the seat. The private SQLite store lives in `.tell/` and seat tokens are in tab session storage. Treat both as private. This pilot has no public matchmaking or ranking.
 
@@ -33,8 +37,12 @@ preview ranged I3
 preview close I3 0 I4
 close I3 0 I4
 investigate 0
+preview prevent G6
+prevent G6
 forecast
 ```
+
+G6 is the site for seed 10. On other days use the site in the warning. A survey gives current sight for this hour. You may need to observe again if you wait.
 
 The first fire is always natural or accidental. Even a suspicious clue about it leaves the chance of a hidden opponent unchanged. Later incidents can be hostile. The forecast is a heuristic based on public information.
 
@@ -62,6 +70,8 @@ End the hour even if you have orders left or no visible fires. Losing all four c
 | `mystery` (terminal default) | As in rescue, with a hidden opportunist on two thirds of days in expectation. |
 | `trail` (browser default) | A possible persistent adversary, free containment evidence, a stronger paid clue and two possible home zones. |
 
+The [new flare and supply rules](docs/balance.md) apply to Mystery and Trail in valley, test-basin, wildfire and planet. Network and frontier keep their own spread rules. Existing journals retain their original rules.
+
 Choose a [pack](docs/current.md#packs) with `--pack valley`, `test-basin`, `wildfire`, `network`, `frontier` or `planet`. The terminal defaults to valley and seed 19. To automate a full day, add `--policy mixed`, `saved`, `response`, `blind` or `wait`.
 
 ```sh
@@ -69,7 +79,8 @@ cargo run --locked --bin tell -- play --scenario quiet --seed 20 --save day.jour
 cargo run --locked --bin tell -- resume day.journal.json --save continued.journal.json
 cargo run --locked --bin tell -- replay fixtures/replay/v1.json
 cargo run --locked --bin tell -- replay fixtures/replay/v2.json
-cargo run --locked --bin tell -- debug fixtures/replay/v2.json --at 15 --save branch.journal.json
+cargo run --locked --bin tell -- replay fixtures/replay/v3.json
+cargo run --locked --bin tell -- debug fixtures/replay/v3.json --at 15 --save branch.journal.json
 ```
 
 Use `quit` to save a partial day. Saving happens on exit or completion and requires a new file. Resume and replay need the same pack. **Keep journals private** since the seed allows reconstruction of the hidden game. In the debugger use `back`, `next` or `goto 12` to step through a verified journal, then `branch` to play from that point.
@@ -81,7 +92,7 @@ cargo test --locked --workspace
 tools/verify.sh
 ```
 
-The full script also needs Bash, Python 3.10+ and Lean via elan with [the pinned version](lean/lean-toolchain). It checks formatting, production Clippy, the [vendored libara package](vendor/README.md), Rust and Python tests, Lean theorems, Rust and Lean trace agreement, the local server and agent, both journal versions and simulation checks.
+The full script also needs Bash, Python 3.10+ and Lean via elan with [the pinned version](lean/lean-toolchain). It checks formatting, production Clippy, the [vendored libara package](vendor/README.md), Rust and Python tests, Lean theorems, Rust and Lean trace agreement, the local server and agent, all three journal versions and simulation checks.
 
 For the browser suite, build the release engine and install the locked test dependency. Use Node 22 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
 
@@ -95,6 +106,6 @@ npm --prefix web run test:e2e
 ## Evidence and design
 
 - [Current implementation and limits](docs/current.md) and [formal coverage](docs/formal-v2.md)
-- [Paired balance experiment](docs/experiment.md) and [human playtest script](docs/playtests/pilot.md)
+- [Balance changes and paired results](docs/balance.md), [earlier experiment](docs/experiment.md) and [human playtest script](docs/playtests/pilot.md)
 - [Critical review](docs/tell-critical-review.md), [implementation plan](docs/superpowers/plans/2026-12-19-tell.md) and [proposed rules](docs/tell-rules-v0.md)
 - [Historical rules baseline and private source inventory](docs/baseline.md) and [original verification](docs/assurance.md)

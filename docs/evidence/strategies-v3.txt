@@ -1,0 +1,13 @@
+valley wait games=100 survived=0 casualties=397 loss=3111 clues=0 commands=797 present=60 starts=[110, 166, 78] spread=5409 unused=1769 quiet=0 paired=797
+valley retreat games=100 survived=12 casualties=218 loss=6658 clues=0 commands=2780 present=60 starts=[130, 204, 102] spread=7882 unused=1303 quiet=0 paired=1031
+valley patrol games=100 survived=0 casualties=396 loss=3234 clues=0 commands=2630 present=60 starts=[109, 171, 68] spread=5563 unused=0 quiet=0 paired=809
+valley prevent games=100 survived=86 casualties=91 loss=4848 clues=0 commands=4835 present=60 starts=[184, 233, 117] spread=5835 unused=20 quiet=263 paired=1258
+valley response games=100 survived=24 casualties=336 loss=2664 clues=0 commands=3358 present=60 starts=[178, 263, 110] spread=5215 unused=838 quiet=318 paired=1136
+valley mixed games=100 survived=94 casualties=40 loss=3139 clues=300 commands=5221 present=60 starts=[200, 271, 121] spread=4742 unused=227 quiet=327 paired=1291
+test-basin wait games=100 survived=10 casualties=371 loss=3284 clues=0 commands=930 present=60 starts=[140, 228, 90] spread=4366 unused=2269 quiet=1 paired=930
+test-basin retreat games=100 survived=32 casualties=201 loss=5663 clues=0 commands=2760 present=60 starts=[175, 266, 114] spread=6071 unused=1747 quiet=1 paired=1138
+test-basin patrol games=100 survived=11 casualties=369 loss=3536 clues=0 commands=3283 present=60 starts=[141, 232, 77] spread=4520 unused=0 quiet=1 paired=952
+test-basin prevent games=100 survived=90 casualties=92 loss=3530 clues=0 commands=4908 present=60 starts=[207, 281, 117] spread=3966 unused=36 quiet=254 paired=1262
+test-basin response games=100 survived=58 casualties=254 loss=2609 clues=0 commands=3717 present=60 starts=[207, 306, 119] spread=3916 unused=931 quiet=315 paired=1225
+test-basin mixed games=100 survived=98 casualties=35 loss=2509 clues=306 commands=5296 present=60 starts=[220, 310, 118] spread=3185 unused=265 quiet=343 paired=1296
+Verified 1200 full replays and all transition checks.

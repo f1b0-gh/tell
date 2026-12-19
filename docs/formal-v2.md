@@ -1,6 +1,6 @@
 # Formal checks for solo play
 
-The second revision of the oracle covers **Quiet, Rescue and Mystery with default tuning**. It accepts their journals through Rust replay. The model describes the original single-day rules even when Rust writes a version 2 journal. The exporter rejects Trail and nondefault tuning. The full-day comparison excludes season carry, Trail profiles and extra clues. Separate finite checks cover three functions used by the new modes.
+The second revision of the oracle covers **Quiet, Rescue and Mystery with default tuning**. It accepts their journals through Rust replay. The model describes the original single-day rules even when Rust writes a version 2 journal. The full-day exporter rejects v3 journals, Trail and nondefault tuning. The full-day comparison excludes season carry, Trail profiles and extra clues. Separate finite checks cover six functions used by newer modes.
 
 ## Run locally
 
@@ -30,15 +30,20 @@ The [validator](../lean/Tell/Public.lean) decodes all thirteen command construct
 
 The earlier bounds on resources, signal, board, clock and incident history remain checked. The 73-command day bound includes EndHour and the ballot. Rejected probes consume no budget and do not count toward that bound.
 
-## Additional checks for Trail, campaign and Planet
+## Additional checks for Trail, campaign, Planet and v3
 
-[Five additional theorems](../lean/Tell/Trail.lean) check small rules separately from the full-day model. The [Lean vector generator](../lean/TrailVectors.lean) and Rust exporter compare their results over the entire input ranges below.
+[Nine additional theorems](../lean/Tell/Trail.lean) check small rules separately from the full-day model. The [Lean vector generator](../lean/TrailVectors.lean) and Rust exporter compare their results over the entire input ranges below.
 
 | Rule | Proof and exhaustive comparison |
 |---|---|
 | Two-zone lead | `lead_valid` and `lead_ambiguous` show that the sorted pair contains the first zone and that either member could have been first. All 20 zone and partner draws agree. Whether the first zone is a true home or an innocent draw is decided in Rust. |
 | Disclosure | `disclosure_iff` shows that only a locked defeat or a locked result on day three or later permits release. All nine combinations of day 1–3 with no result, a defeat or a survival agree. This checks the gate, leaving the fields it protects to the integration tests. |
 | Climate severity | `severity_bounds` and `mitigation_monotone` show that severity stays in the allowed range and additional barriers cannot raise it. All 6,144 combinations of four starting values, twelve hours and 0–127 barriers agree. |
+| V3 flare outcome | `flare_iff` and `protected_never_flares` require a draw below 35, a clear site and no barrier. Rust and Lean compare all 400 combinations of 100 rolls and two flags, including the distinction between a cold roll, occupation and a blocked spark. |
+| V3 deadline | `one_flare_window` limits a root to a single eligible hour before dusk. All 288 combinations of opening flag, ignition hour and resolution hour agree. |
+| V3 order limit | `shift_budget` bounds the next budget by both fit crew and four. All ten combinations of 0–4 fit crew and post alert agree. |
+
+Site selection, scheduling each root in the board update, sampling, survey visibility and barrier placement limits are covered by Rust tests and replay. The full v3 transition remains outside the Lean model.
 
 ## How Rust and Lean are compared
 
@@ -48,7 +53,7 @@ The [Lean executable](../lean/Oracle.lean) starts at its own dawn and carries it
 
 The [trace generator](../crates/host/src/bin/traces.rs) runs seeds 0 through 7 on valley and test-basin. Each group uses Mystery with Wait and Legacy, Rescue with Response and a scripted Quiet day. Legacy preserves the earlier mixed-policy workload.
 
-The [recorded eight-seed run](evidence/oracle-v2.txt) completed 64 days with no mismatches. The 31 core theorem dependency checks passed without proof placeholders.
+The [recorded eight-seed run](evidence/oracle-v3.txt) completed 64 days with no mismatches. The 31 core theorem dependency checks passed without proof placeholders.
 
 | Compared result | Count |
 |---|---:|

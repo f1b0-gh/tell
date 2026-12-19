@@ -1,10 +1,10 @@
 # Solo rules v1 baseline
 
-The local Jujutsu parent `6b794c00` contains the design, artboards, review, pilot rules and implementation plan. The Drone Commander source archive referenced by the design was unavailable. This implementation starts a fresh seed and journal format. Compatibility with earlier software is unverified.
+The initial revision `f5398f5ea780` contains the review, pilot rules and implementation plan. The Drone Commander source archive referenced by the design was unavailable. This implementation starts a fresh seed and journal format. Compatibility with earlier software is unverified.
 
 ## Private source files
 
-The supplied copies are preserved under the ignored `local/` directory. They are unnecessary for building or playing. Earlier local revisions contain both files.
+The supplied copies are preserved under the ignored `local/` directory. They are unnecessary for building or playing. The repository history excludes both files.
 
 | Supplied source | SHA-256 |
 |---|---|

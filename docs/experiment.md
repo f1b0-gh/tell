@@ -1,4 +1,6 @@
-# Does paying for evidence improve defence?
+# Does paying for evidence improve defence? Version 2 baseline
+
+These results and reproduction commands refer to Jujutsu revision `c659e6f3`. See [the v3 evaluation](balance.md) for the current rules and fresh seeds.
 
 **Paying for clues improved forecasts, but saving the order won more tactical comparisons.** On fresh seeds the informed policy beat the matched blind policy by 0.25–1.20 percentage points in net wins. Every 95% interval included zero. The informed policy also incurred two to four more casualties per 2,000 days than blind. The policy that saved the order beat the informed policy by 2.45–8.10 points, with all four intervals above zero in that direction.
 

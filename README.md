@@ -4,10 +4,10 @@ Defend five settlements through a twelve-hour day. Spend limited orders on scout
 
 ## Play in the browser
 
-Run the following command at the repository root with Python 3.10+ and Rust installed through rustup. The [toolchain file](rust-toolchain.toml) pins the compiler. The first launch builds the Rust engine.
+Install [uv](https://docs.astral.sh/uv/) for Python and [rustup](https://rustup.rs/) for Rust. Run the following command at the repository root. The first launch installs the Python dependencies from [uv.lock](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml).
 
 ```sh
-python3 tools/serve.py
+uv run --locked python tools/serve.py
 ```
 
 Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
@@ -20,6 +20,8 @@ A **Patrol** listens for attacks this hour. An active **lookout** listens each h
 - **Campaign** follows the same hidden threat and crew fatigue for up to three days. Daily results withhold the answer until defeat or the final ballot.
 - **Co-op** gives two seats the same public board. Open a second tab on the same machine and join with the invitation. Seats take turns after each command.
 - **Agent** plays one command at a time. Compare Mixed with Save investigation orders. External clients can take an [unranked MCP seat](docs/agent.md).
+
+For optional delegation, launch with `uv run --locked python tools/serve.py --pdp`. In Solo, open **Agent → Grant investigator access**. A [local investigator](docs/agent.md#delegate-investigations) can read the board during hours 3–5 and spend up to two orders on investigations. You keep the ballot. Only this optional worker needs Git read access to the private `f1b0-gh/lo-commons` repository to fetch `lo-pdp` on first build.
 
 For a first practice day, choose **Quiet** to learn containment or **Rescue** to handle new incidents without an opponent.
 
@@ -95,7 +97,9 @@ cargo test --locked --workspace
 tools/verify.sh
 ```
 
-The full script also needs Bash, Python 3.10+ and Lean via elan with [the pinned version](lean/lean-toolchain). It checks formatting, production Clippy, the [vendored libara package](vendor/README.md), Rust and Python tests, Lean theorems, Rust and Lean trace agreement, the local server and agent, all four journal versions and simulation checks.
+The full script also needs Bash, uv and Lean via elan with [the pinned version](lean/lean-toolchain). It checks formatting, production Clippy, the [vendored libara package](vendor/README.md), Rust and Python tests, Lean theorems, Rust and Lean trace agreement, the local server and agent, all four journal versions and simulation checks.
+
+Run `tools/verify_pdp.sh` to check the optional local policy worker, delegated orders, retries and revocation.
 
 For direct checks of Rust gameplay functions, [install the pinned Charon toolchain](docs/formal-v2.md#direct-rust-proofs) and run `tools/verify_rust.sh`. This regenerates the Aeneas translation and checks the proofs against Tell’s Lean model.
 

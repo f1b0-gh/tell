@@ -3,17 +3,19 @@
 import concurrent.futures
 import json
 import os
-from pathlib import Path
 import tempfile
 import threading
 import unittest
 import urllib.request
+from pathlib import Path
 from urllib.error import HTTPError
 
 import serve
 
 
-class RoomTest(unittest.TestCase):
+class RoomServer(unittest.TestCase):
+    pdp = None
+
     def setUp(self):
         work = tempfile.TemporaryDirectory(prefix="tell-rooms-")
         print("Temporary rooms", work.name)
@@ -23,7 +25,7 @@ class RoomTest(unittest.TestCase):
         self.start()
 
     def start(self):
-        self.server = serve.local(self.db, self.engine, 0)
+        self.server = serve.local(self.db, self.engine, 0, pdp=self.pdp)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
         self.worker = threading.Thread(target=self.server.serve_forever)
         self.worker.start()
@@ -41,8 +43,33 @@ class RoomTest(unittest.TestCase):
         req = urllib.request.Request(
             self.url + "/api", data, {"Content-Type": "application/json"}
         )
-        with urllib.request.urlopen(req, timeout=15) as result:
-            return json.load(result)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as result:
+                return json.load(result)
+        except HTTPError as error:
+            error.close()
+            raise
+
+
+class RoomTest(RoomServer):
+    def test_strict_envelope(self):
+        for fields in [
+            {"seed": True},
+            {"seed": "1"},
+            {"seed": None},
+            {"mode": 1},
+            {"seed": 2**64},
+            {"room": {}},
+            {"requestId": False},
+        ]:
+            with self.assertRaises(HTTPError) as err:
+                self.post("start", **fields)
+            self.assertEqual(err.exception.code, 400)
+        token = self.post("start", seed=1)["token"]
+        for op in ("delegate", "revoke"):
+            with self.assertRaises(HTTPError) as err:
+                self.post(op, token=token, revision=0)
+            self.assertEqual(err.exception.code, 403)
 
     def test_lost_start_receipt(self):
         key = "cbd67c34-a305-4d70-87f6-766160231dae"
@@ -58,9 +85,12 @@ class RoomTest(unittest.TestCase):
         )
         self.assertNotIn("room", first)
         token = first["token"]
-        action = dict(
-            token=token, requestId="retry", revision=0, command={"Close": [84, 0, 85]}
-        )
+        action = {
+            "token": token,
+            "requestId": "retry",
+            "revision": 0,
+            "command": {"Close": [84, 0, 85]},
+        }
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             a, b = list(pool.map(lambda _: self.post("order", **action), range(2)))
         self.assertEqual(a, b)
@@ -70,9 +100,9 @@ class RoomTest(unittest.TestCase):
         self.start()
         self.assertEqual(self.post("order", **action), a)
         for change in [
-            dict(command="EndHour"),
-            dict(requestId="late"),
-            dict(token="garbage"),
+            {"command": "EndHour"},
+            {"requestId": "late"},
+            {"token": "garbage"},
         ]:
             with self.assertRaises(HTTPError):
                 self.post("order", **(action | change))
@@ -114,8 +144,9 @@ class RoomTest(unittest.TestCase):
         with self.assertRaises(HTTPError):
             self.post("view", token=a["token"], room={})
         for path in ["/local/", "/../Cargo.toml", "/.tell/rooms.sqlite"]:
-            with self.assertRaises(HTTPError):
+            with self.assertRaises(HTTPError) as err:
                 urllib.request.urlopen(self.url + path, timeout=5)
+            err.exception.close()
 
     def test_advance_and_origin(self):
         a = self.post("start", scenario="quiet", seed=3)
@@ -132,8 +163,9 @@ class RoomTest(unittest.TestCase):
             b"{}",
             {"Origin": "https://unrelated.invalid", "Content-Type": "application/json"},
         )
-        with self.assertRaises(HTTPError):
+        with self.assertRaises(HTTPError) as err:
             urllib.request.urlopen(req, timeout=5)
+        err.exception.close()
 
 
 if __name__ == "__main__":

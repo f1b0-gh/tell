@@ -1,6 +1,41 @@
 # Tell local practice agent
 
-Run the loopback server with `python3 tools/serve.py`. Start `python3 tools/agent.py` as a stdio MCP server in the same checkout. Both accept `--port`. Each adapter process holds a single seat in memory. Give an agent only the protocol connection. A local operator with file access can read the private database.
+Run the loopback server with `uv run --locked python tools/serve.py`. Start `uv run --locked python tools/agent.py` as a stdio MCP server in the same checkout. Both accept `--port`. Each adapter process holds a single seat in memory. Give an agent only the protocol connection. A local operator with file access can read the private database.
+
+## Delegate investigations
+
+The optional worker uses [`lo-pdp` with its Dogwood feature](https://github.com/f1b0-gh/lo-commons/tree/98f96ff9eacae0f6696897551bcb55a95236d739/crates/lo-pdp). Fetching the [pinned revision](../tools/pdp/Cargo.toml) requires Git read access to the private `f1b0-gh/lo-commons` repository. Set `CARGO_NET_GIT_FETCH_WITH_CLI=true` to use your configured Git credentials if needed. Ordinary play and the main verification workflow work independently of this repository.
+
+1. Start `uv run --locked python tools/serve.py --pdp` and open [Tell](http://127.0.0.1:8859/). Choose **Solo**. The first run builds a separate Rust policy decision point (PDP).
+2. Before the end of hour 5, select **Agent → Grant investigator access**. Give the private token to the adapter through its `TELL_INVESTIGATOR_TOKEN` environment variable. Keep the token out of prompts and command history. For a local Bash session, use the commands below.
+3. During hours 3, 4 and 5, the adapter exposes `read_manual`, `observe` and `act`. Copy an available `{"Investigate":0}` command from the current action list. Use the current revision and reuse the same request ID on a retry. The two successful investigations share the player's order pool. After the second, the agent can still observe until the end of hour 5.
+4. Choose **Revoke for the rest of this game** to stop access immediately. A room has one grant. Showing its token again preserves the budget. A branch starts a separate solo room. Co-op and campaigns have no investigator grants.
+
+```bash
+read -rs -p 'Investigator token ' grant
+TELL_INVESTIGATOR_TOKEN="$grant" uv run --locked python tools/agent.py
+unset grant
+```
+
+In this mode, the agent cannot take a new seat, automate play, end the hour, branch, report beliefs, or vote. The remaining sections describe the full practice adapter.
+
+### Local enforcement and limits
+
+The [server](../tools/serve.py) resolves the token to its room in a SQLite write transaction. The browser and MCP adapter use the same HTTP service. [Pydantic contracts](../tools/protocol.py) validate requests and generate MCP input schemas. Rust still checks whether the selected case is eligible.
+
+The [worker](../tools/pdp/src/main.rs) uses `lo_pdp::dogwood::Policy` to validate and evaluate a [Cedar permit and Dogwood temporal forbid](../tools/pdp/investigator.dw) locally. The server supplies the complete history of successful investigations for the authenticated grant, retained separately from ordinary retry receipts. The worker validates the revisions and the [event schema](../tools/pdp/events.dwschema) and replays at most two observations per decision. Logical ticks 1 and 2 precede the request at tick 3, keeping both records inside the temporal window. Only the game hour controls expiration. There is no wall clock, seed, private board or bearer credential in the decision input.
+
+The server commits the order, spent revision and retry receipt together. It checks read access before returning an old receipt. A missing, failed or malformed worker response blocks delegated access. Starting without `--pdp` disables grants for that run. Existing grants persist across restarts, so use **Revoke** for permanent withdrawal.
+
+Keep the database and adapter environment private. The worker trusts the host to supply complete history. Direct Lean proofs of policy evaluation, storage and revocation remain open.
+
+Run the [policy tests](../tools/test_pdp.py) and the [browser checks](../web/tests/play.cjs) with delegation enabled from the repository root.
+
+```bash
+tools/verify_pdp.sh
+npm ci --prefix web --ignore-scripts
+TELL_PDP="${CARGO_TARGET_DIR:-$PWD/target}/debug/tell-pdp" npm --prefix web run test:e2e
+```
 
 ## Tools
 

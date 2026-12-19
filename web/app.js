@@ -507,6 +507,17 @@ function crewPanel() {
     ${join(zones(),z => `<div class="row spread"><strong>${zoneTitle(z)}</strong>
       ${view.visibility[z]} / 31 visible ${view.watched[z] ? '· Patrolled' : ''} ${view.reports[z] ? '· Alert' : ''}</div>`)}`;
 }
+function delegationPanel() {
+  if (!game.delegation || reviewing()) return '';
+  if (game.delegation === 'revoked') return '<p>Investigator access revoked.</p>';
+  if (view.hour > 5) return '<p>The investigator window ended after hour 5.</p>';
+  const active = game.delegation === 'granted';
+  return `<h2>Local investigator</h2>
+    <p>During hours 3–5 an external agent can see your board and spend up to two
+      of your orders investigating cases. You keep control of all other orders and the ballot.</p>
+    <button data-do="delegate">${active ? 'Show investigator token' : 'Grant investigator access'}</button>
+    ${active ? '<button data-do="revoke">Revoke for the rest of this game</button>' : ''}`;
+}
 function agentPanel() {
   return `<h2>Agent</h2>
     <p>Let an agent take a single step on your seat. It can spend an order or end the hour.</p>
@@ -514,6 +525,7 @@ function agentPanel() {
     <button class="primary" data-do="auto" ${readOnly() ? 'disabled' : ''}>Run one step ${icon('arrow')}</button>
     <p>Mixed weighs the opening risk against other orders. Compare it with Survey at dawn or Skip first survey. Save investigation orders uses only free evidence. Clue-blind ignores case signs, leads and warnings.</p>
     <p>Use Timeline to inspect each decision and try a different approach.</p>
+    ${delegationPanel()}
     <h2>Field aids</h2>${aidsToggle()}`;
 }
 function aidsToggle() {
@@ -755,7 +767,7 @@ function adopt(data, op) {
     selectCell(to);
     chooseTab('crew');
     selectOrder('Observe');
-  } else if ((tab === 'agent' && op === 'auto') || (tab === 'crew' && !newHour)) chooseTab(tab);
+  } else if ((tab === 'agent' && !newHour) || (tab === 'crew' && !newHour)) chooseTab(tab);
   else selectCell(focusCell);
   render(fresh || newHour || op === 'seek');
   $('notice').textContent = 'Hour ' + view.hour + '. ' + (last?.text || description(focusCell));
@@ -795,7 +807,16 @@ async function request(op, fields = {}) {
     errors.replaceChildren();
     $('error').replaceChildren();
     if (open) $('modal').close();
+    const grant = data.delegateToken;
+    delete data.delegateToken;
     adopt(data, op);
+    if (grant) {
+      dialog('Investigator access', `
+        <p>Give this token only to your local agent adapter. Anyone who has it can use the grant.</p>
+        <label>Private investigator token<input readonly value="${esc(grant)}"></label>
+        <p>Set TELL_INVESTIGATOR_TOKEN for the adapter. Revoke access from the Agent tab.</p>`);
+      $('modal').addEventListener('close', () => $('modal').replaceChildren(), {once:true});
+    }
   } catch (e) {
     errors.innerHTML = esc(e.message) + (pending ? ' <button data-do="retry">Retry</button>' : '') + (open ? '' :
       ' <button data-do="live">Reconnect</button> <button data-do="setup">New game</button>');
@@ -816,15 +837,18 @@ function connect() {
 // A background view must never take an order's retry slot or discard a click.
 let polling = false;
 setInterval(async () => {
-  if (polling || busy || pending || game?.mode !== 'coop' || reviewing() ||
-      view.phase === 'Revealed' || (myTurn() && !game.invite) || document.hidden || $('modal').open) return;
+  const partner = game?.mode === 'coop' && (!myTurn() || game.invite);
+  const delegated = game?.delegation === 'granted' && view.hour >= 3 && view.hour <= 5;
+  if (polling || busy || pending || !(partner || delegated) || reviewing() ||
+      view.phase === 'Revealed' || document.hidden || $('modal').open) return;
   const prior = game;
   polling = true;
   try {
     const data = await post({op:'view',token:prior.token,revision:prior.revision});
     if (busy || pending || game !== prior || $('modal').open) return;
     if ($('error').querySelector('[data-poll]')) $('error').replaceChildren();
-    if (data.revision !== prior.revision || data.turn !== prior.turn) {
+    if (data.revision !== prior.revision || data.turn !== prior.turn ||
+        data.delegation !== prior.delegation) {
       adopt(data,'view');
     } else if (prior.invite && !data.invite) {
       // The other seat joined. Keep the current tab, focus and order preview.
@@ -888,6 +912,8 @@ document.addEventListener('click',e => {
     case 'commit': return request('order',{command:order.command});
     case 'end': return request('order',{command:'EndHour'});
     case 'auto': return request('auto',{policy});
+    case 'delegate': return request('delegate');
+    case 'revoke': return request('revoke');
     case 'advance': return request('advance');
     case 'next': return request('next');
     case 'result': return $('panel').focus();

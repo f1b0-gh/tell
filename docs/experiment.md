@@ -57,10 +57,10 @@ The original mixed and blind policies remain available as `legacy` and `legacybl
 
 ## Reproduce
 
-Run from the repository root with the pinned Rust toolchain, Bash and Python 3.10 or later.
+Run from the repository root with the pinned Rust toolchain, Bash and uv.
 
 ```sh
-python3 -B tools/experiment/test_analyze.py
+uv run --locked python -B tools/experiment/test_analyze.py
 tools/experiment/run.sh 0..1000
 tools/experiment/run.sh 10000..12000
 cargo run --quiet --locked --release --bin dst -- --scenario mystery --packs valley --policies legacy,legacyblind --seeds 0..1000
@@ -74,7 +74,7 @@ For a small local example, use the following pipeline. The [analyzer](../tools/e
 ```sh
 set -o pipefail
 cargo run --quiet --release --locked --bin experiment -- valley trail 0..10 |
-    python3 -B tools/experiment/analyze.py 0..10
+    uv run --locked python -B tools/experiment/analyze.py 0..10
 ```
 
 The [stress run](evidence/paired-stress.txt) verified 750 replays with 25 seeds on six packs. It sampled legal orders deterministically from the public clock and visibility, deliberately favoured risky close contact, moved the post away from seen fronts, patrolled exclusively or prioritised prevention. These inputs exercise boundary cases. On failure the harness reports the pack, mode, policy and seed. It retries from dawn, deleting redundant commands while preserving the trigger and the same rejection or invariant. For a reproducible failure it stops when no single command before the trigger can be removed. For an externally corrupted replay it retains the prefix through divergence.

@@ -328,7 +328,7 @@ dialog input { font:inherit }
   .subtitle { max-width:106px; overflow:hidden; text-overflow:ellipsis }
   .responses strong { gap:4px }
   .line-item .primary { padding-inline:10px }
-  .responses button { font-size:12px }
+  .responses button { font-size:12px; padding-inline:6px }
   .line-item small { font-size:12px }
 }
 @media (prefers-reduced-motion:reduce) {

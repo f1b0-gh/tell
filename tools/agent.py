@@ -3,75 +3,34 @@
 import argparse
 import http.client
 import json
+import os
 import secrets
 import sys
 from pathlib import Path
 
+from protocol import Act, Beliefs, DelegatedAct, Empty, Join, NewGame, unique
+from pydantic import TypeAdapter, ValidationError
+
 MANUAL = Path(__file__).resolve().parents[1] / "docs" / "agent.md"
-NUMBER = {"type": "integer", "minimum": 0}
-TEXT = {"type": "string"}
-VECTOR = {"type": "array", "items": NUMBER, "minItems": 2, "maxItems": 5}
-
-
-def tool(name, description, properties, required=()):
-    return {
-        "name": name,
-        "description": description,
-        "inputSchema": {
-            "type": "object",
-            "properties": properties,
-            "required": list(required),
-            "additionalProperties": False,
-        },
-    }
-
-
-TOOLS = [
-    tool(
-        "new_game",
-        "Open a local practice day. Training seed is optional.",
-        {"pack": TEXT, "scenario": TEXT, "seed": NUMBER},
+TOOLS = {
+    "new_game": (NewGame, "Open a local practice day. Training seed is optional."),
+    "join": (Join, "Take the second cooperative seat with a single-use invitation."),
+    "observe": (Empty, "Read current public observations and legal commands."),
+    "act": (Act, "Submit exactly one command at the observed revision."),
+    "read_manual": (Empty, "Read the bundled public rules and tool reference."),
+    "report_beliefs": (
+        Beliefs,
+        "Lock basis points for presence, case causes and optionally the profile.",
     ),
-    tool(
-        "join",
-        "Take the second cooperative seat with a single-use invitation.",
-        {"invite": TEXT},
-        ["invite"],
+}
+INVESTIGATOR_TOOLS = {
+    "observe": TOOLS["observe"],
+    "act": (
+        DelegatedAct,
+        "Investigate a listed case during hours 3–5. Two orders per grant.",
     ),
-    tool("observe", "Read current public observations and legal commands.", {}),
-    tool(
-        "act",
-        "Submit exactly one command at the observed revision.",
-        {
-            "revision": NUMBER,
-            "command": {"oneOf": [TEXT, {"type": "object"}]},
-            "requestId": TEXT,
-        },
-        ["revision", "command"],
-    ),
-    tool("read_manual", "Read the bundled public rules and tool reference.", {}),
-    tool(
-        "report_beliefs",
-        "Lock basis points for absent/present, ordered case causes, and optionally the profile.",
-        {
-            "revision": NUMBER,
-            "presence": VECTOR,
-            "origins": {"type": "array", "items": VECTOR},
-            "profile": VECTOR,
-        },
-        ["revision", "presence", "origins"],
-    ),
-]
-
-
-def check_vector(v, n):
-    if (
-        not isinstance(v, list)
-        or len(v) != n
-        or any(type(x) is not int or x < 0 for x in v)
-        or sum(v) != 10000
-    ):
-        raise ValueError(f"Expected {n} nonnegative integer weights totaling 10000")
+    "read_manual": TOOLS["read_manual"],
+}
 
 
 def brier(weights, correct):
@@ -79,9 +38,19 @@ def brier(weights, correct):
 
 
 class Seat:
-    def __init__(self, port):
+    def __init__(self, port, delegate=None):
         self.port = port
-        self.token = None
+        self.token = delegate
+        tools = TOOLS if delegate is None else INVESTIGATOR_TOOLS
+        self.inputs = {name: TypeAdapter(model) for name, (model, _) in tools.items()}
+        self.tools = [
+            {
+                "name": name,
+                "description": description,
+                "inputSchema": self.inputs[name].json_schema(),
+            }
+            for name, (_, description) in tools.items()
+        ]
         self.reports = {}
 
     def public(self, op, **data):
@@ -105,7 +74,7 @@ class Seat:
                 raise ValueError(body.get("error", "Request failed"))
         finally:
             conn.close()
-        self.token = body.pop("token")
+        self.token = body.pop("token", self.token)
         for field in ("invite", "forecast", "insights"):
             body.pop(field, None)
         for action in body["actions"]:
@@ -145,35 +114,25 @@ class Seat:
         return scores
 
     def call(self, name, args):
-        spec = next((x["inputSchema"] for x in TOOLS if x["name"] == name), None)
-        if (
-            spec is None
-            or not isinstance(args, dict)
-            or args.keys() - spec["properties"].keys()
-            or set(spec["required"]) - args.keys()
-        ):
-            raise ValueError("Unknown tool or invalid arguments")
+        if not isinstance(name, str) or name not in self.inputs:
+            raise ValueError("Unknown tool")
+        try:
+            args = self.inputs[name].validate_python(args)
+        except ValidationError as error:
+            raise ValueError("Invalid tool arguments") from error
         if name == "read_manual":
             return MANUAL.read_text(encoding="utf-8")
         if name == "report_beliefs":
             view = self.public("view")
             rev = args["revision"]
             if (
-                type(rev) is not int
-                or rev != view["revision"]
+                rev != view["revision"]
                 or rev in self.reports
                 or view["outcome"] is not None
             ):
                 raise ValueError("Report closed, stale or already locked")
-            check_vector(args["presence"], 2)
-            if not isinstance(args["origins"], list) or len(args["origins"]) != len(
-                view["view"]["cases"]
-            ):
+            if len(args["origins"]) != len(view["view"]["cases"]):
                 raise ValueError("Expected one forecast for every observed case")
-            for weights in args["origins"]:
-                check_vector(weights, 3)
-            if "profile" in args:
-                check_vector(args["profile"], 5)
             self.reports[rev] = args
             return {"locked": rev}
         return self.public(
@@ -213,7 +172,7 @@ def respond(seat, msg):
     elif method == "ping":
         reply["result"] = {}
     elif method == "tools/list":
-        reply["result"] = {"tools": TOOLS}
+        reply["result"] = {"tools": seat.tools}
     elif method == "tools/call":
         try:
             result = seat.call(params.get("name"), params.get("arguments", {}))
@@ -238,7 +197,11 @@ def respond(seat, msg):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8859)
-    seat = Seat(parser.parse_args().port)
+    args = parser.parse_args()
+    token = os.environ.pop("TELL_INVESTIGATOR_TOKEN", None)
+    if token is not None and not token.startswith("investigator."):
+        parser.error("Expected an investigator grant")
+    seat = Seat(args.port, delegate=token)
     stream = sys.stdin.buffer
     while line := stream.readline(65537):
         try:
@@ -246,7 +209,7 @@ def main():
                 while line and not line.endswith(b"\n"):
                     line = stream.readline(65537)
                 raise ValueError("Message too large")
-            reply = respond(seat, json.loads(line))
+            reply = respond(seat, json.loads(line, object_pairs_hook=unique))
         except (ValueError, RecursionError, UnicodeError):
             reply = {
                 "jsonrpc": "2.0",

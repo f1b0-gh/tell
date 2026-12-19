@@ -30,7 +30,7 @@ else
 fi
 # Read-only reuse of already compiled packages is optional. Verify the pinned
 # revisions in either case. Only the manifest's dependency paths are imported.
-paths=$(python3 - "$packages" <<'PY'
+paths=$(uv run --locked python - "$packages" <<'PY'
 from pathlib import Path
 import json
 import subprocess

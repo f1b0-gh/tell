@@ -6,7 +6,7 @@ The Rust engine runs the game. A separate Lean function calculates the next stat
 
 ## Reproduce the checks
 
-From the repository root with rustup, elan, Python 3.10+ and Bash available, run the following commands. The workspace pins Rust 1.99.1 and Lean 4.36.0.
+From the repository root with rustup, elan, uv and Bash available, run the following commands. The workspace pins Rust 1.99.1 and Lean 4.36.0.
 
 ```sh
 tools/verify.sh
@@ -38,7 +38,7 @@ The modeled admissibility predicate enforces phase, order budget and ballot timi
 [The comparison runner](../tools/oracle/compare.py) builds the [Lean oracle](../lean/Oracle.lean). It checks dawn, then feeds each computed Lean state into the next step. It fails on unknown actions, an empty or unfinished generated trace, insufficient coverage, lack of progress or the first different command and field.
 
 ```sh
-python3 tools/oracle/compare.py --seeds 8
+uv run --locked python tools/oracle/compare.py --seeds 8
 (cd lean && lake env lean Check.lean)
 ```
 

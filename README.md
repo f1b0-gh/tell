@@ -15,7 +15,9 @@ npm --prefix web start
 
 On subsequent runs use `npm --prefix web start`. This starts the frontend and launches the local API through uv. The first launch installs [Python dependencies](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml). Use `npm --prefix web start -- --port 8860` for another port.
 
-Tell ships with seven [pinned Astrok 0.1.0-beta.2 packages](web/vendor/README.md). The same Rust engine runs on the room server and in the offline solo game. The interface and guide use Astro and Solid 2. See [how the layers fit together](docs/layers.md#browser-and-field-guide).
+The [web project](web/package.json) installs seven Astrok packages at `0.1.0-beta.2` directly from npm. The [lockfile](web/package-lock.json) pins their registry URLs and integrity checksums. Install development dependencies too. The guide checks practice evidence at build time with `@astrokjs/testing`.
+
+The same Rust engine runs on the room server and in the offline solo game. The interface and guide use Astro and Solid 2. See [how the layers fit together](docs/layers.md#browser-and-field-guide).
 
 For a path prefix, build with `npm --prefix web run build -- --base /training/` and open the address printed at startup. The room API stays at `/api`. Run the usual build again to restore the default paths below.
 

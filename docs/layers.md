@@ -26,6 +26,11 @@ pages, in-game explanations, original Markdown downloads and a local search inde
 [publication policy](../web/src/publication.mjs) checks the selected articles and their rules
 versions. Keep private room data out of every article, including frontmatter.
 
+Tell installs Astro, OKF, Runtime, Worker, PWA, Syntax and Testing from the
+[`@astrokjs` npm scope](https://www.npmjs.com/org/astrokjs). Keep their exact versions aligned in
+[package.json](../web/package.json) and commit the [npm lockfile](../web/package-lock.json).
+Tell supplies its own styles. An ordinary install needs no sibling Astrok repository.
+
 | Surface | Execution | Saved state |
 |---|---|---|
 | Live game | The Solid interface sends commands to the room API. The Rust host checks the game rules. | The server stores rooms, receipts and grants. |

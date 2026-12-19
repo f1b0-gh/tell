@@ -84,13 +84,11 @@ async function implementation(root) {
     'web/src/game',
     'web/src/layouts',
     'web/src/styles',
-    'web/vendor',
   ]) {
     const files = await readdir(join(root, dir), { recursive: true, withFileTypes: true });
     for (const file of files) {
       if (file.isSymbolicLink()) throw Error('Unexpected symlink in ' + dir);
-      if (file.isFile() && (dir !== 'web/vendor' || file.name.endsWith('.tgz')))
-        paths.push(relative(root, join(file.parentPath, file.name)).replaceAll('\\', '/'));
+      if (file.isFile()) paths.push(relative(root, join(file.parentPath, file.name)).replaceAll('\\', '/'));
     }
   }
   const hash = createHash('sha256');

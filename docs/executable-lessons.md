@@ -66,8 +66,9 @@ the CLI, its assets, a sibling checkout or access to private reports.
 
 Astrok checks the complete case list, declared bindings, source lines, observations
 and file digests. The adapter declares an implementation fingerprint covering the Rust
-sources and manifests, Valley rules, frontend code, dependency locks and vendored Astrok
-archives. A mismatch on the next build hides the checked answer and shows a review
+sources and manifests, Valley rules, frontend code and dependency locks. The npm lockfile
+includes the registry URL and integrity hash of each Astrok package. An update to any of
+these inputs hides the checked answer on the next build and shows a review
 notice. CI rejects an outdated result. The receipt is an unsigned record of reviewed
 inputs. Its digests cannot authenticate the person or machine that ran the checks.
 

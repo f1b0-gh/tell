@@ -3,7 +3,8 @@ use crate::*;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-const VERSION: u16 = 2;
+const CLASSIC: u16 = 2;
+const VERSION: u16 = 3;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Journal {
@@ -68,7 +69,15 @@ fn fingerprint(
 }
 impl<'a> Session<'a> {
     pub fn new(pack: &'a Pack, setup: Setup) -> Result<Self, ReplayError> {
-        Self::start(pack, setup, VERSION, None)
+        let version = if Game::spotting(pack, setup) {
+            VERSION
+        } else {
+            CLASSIC
+        };
+        Self::start(pack, setup, version, None)
+    }
+    pub fn classic(pack: &'a Pack, setup: Setup) -> Result<Self, ReplayError> {
+        Self::start(pack, setup, CLASSIC, None)
     }
     fn start(
         pack: &'a Pack,
@@ -80,10 +89,11 @@ impl<'a> Session<'a> {
             1 if setup.scenario != Scenario::Trail && carry.is_none() => {
                 pack.legacy.clone().ok_or(ReplayError::Pack)?
             }
-            VERSION => pack.digest().to_owned(),
+            CLASSIC => pack.digest().to_owned(),
+            VERSION if Game::spotting(pack, setup) => pack.digest().to_owned(),
             _ => return Err(ReplayError::Version),
         };
-        let mut game = Game::new(pack, setup);
+        let mut game = Game::with_rules(pack, setup, version == VERSION);
         if let Some(c) = &carry {
             if setup.scenario != Scenario::Trail
                 || !(2..=3).contains(&c.day)
@@ -139,7 +149,7 @@ impl<'a> Session<'a> {
             seed: s.setup.seed.wrapping_add(0x9e3779b97f4a7c15),
             scenario: Scenario::Trail,
         };
-        Session::start(pack, setup, VERSION, Some(carry))
+        Session::start(pack, setup, self.journal.version, Some(carry))
     }
     /// Compare a stored day with the dawn derived from its verified predecessor.
     /// Replay still checks the commands, events and resulting head separately.
@@ -181,7 +191,7 @@ impl<'a> Session<'a> {
     pub fn submit(&mut self, command: Command) -> Result<(), ReplayError> {
         let next = self.game.step(&command)?;
         let after = fingerprint(&next, &self.journal, Some(&command))?;
-        let event = (self.journal.version == VERSION)
+        let event = (self.journal.version >= CLASSIC)
             .then(|| Event::describe(&self.game.view(), &command, &next.view()));
         self.journal.entries.push(Entry {
             command,
@@ -194,7 +204,7 @@ impl<'a> Session<'a> {
     }
 }
 pub fn replay<'a>(pack: &'a Pack, j: &Journal) -> Result<Session<'a>, ReplayError> {
-    if j.version == VERSION && pack.legacy.as_ref() == Some(&j.pack) {
+    if j.version >= CLASSIC && pack.legacy.as_ref() == Some(&j.pack) {
         return Err(ReplayError::Version);
     }
     let mut session = Session::start(pack, j.setup, j.version, j.carry.clone())?;

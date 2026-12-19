@@ -148,6 +148,9 @@ def summary(days):
             "unresolved",
         )
     }
+    if days[0]["version"] == 3:
+        for field in ("warnings", "blocked", "flared"):
+            sums[field] = sum(d[field] for d in days)
     sums.update(
         {
             field: sum(s[field] for s in scores)

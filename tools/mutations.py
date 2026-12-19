@@ -10,6 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 # A compile failure, zero matches or unrelated failure never kills a mutant.
 MUTATIONS = [
     (
+        "spot",
+        "else if barrier {",
+        "else if !barrier {",
+        "inquiry_locates_a_preexisting_hazard_and_a_barrier_stops_it",
+    ),
+    (
         "incidents",
         "hits[target].get_or_insert(root);",
         "hits[target] = Some(root);",

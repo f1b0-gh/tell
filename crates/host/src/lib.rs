@@ -1,5 +1,5 @@
 use std::{io::Read, path::Path};
-use tell_sim::{Pack, PackError, validate};
+use tell_sim::{Outcome, Pack, PackError, SpotResult, label, validate};
 use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum LoadError {
@@ -57,4 +57,26 @@ pub use forecast::{Forecast, PatrolPreview, estimate, forecast, patrol_preview};
 /// `survived` is absent until the player has locked the ballot.
 pub fn campaign_sealed(day: usize, survived: Option<bool>) -> bool {
     survived.is_none_or(|held| day < 3 && held)
+}
+
+/// Only call after the day or campaign has been unsealed.
+pub fn flare_report(out: &Outcome) -> impl Iterator<Item = String> + '_ {
+    out.spots.iter().map(|spot| {
+        let case = out
+            .observed
+            .iter()
+            .position(|&id| id == spot.root)
+            .map_or_else(|| "Unseen incident".into(), |n| format!("Case {n}"));
+        let effect = match spot.result {
+            SpotResult::Cold => "no flare",
+            SpotResult::Occupied => "flare found the site occupied",
+            SpotResult::Blocked => "barrier stopped a flare",
+            SpotResult::Flared => "a new front ignited",
+        };
+        format!(
+            "{case} · hour {} at {} · {effect}.",
+            spot.warning.due,
+            label(spot.warning.cell)
+        )
+    })
 }

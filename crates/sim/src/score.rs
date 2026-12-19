@@ -33,6 +33,8 @@ pub struct Outcome {
     pub decisions: Vec<Decision>,
     pub observed: Vec<usize>,
     pub unresolved: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spots: Vec<Spot>,
 }
 #[derive(Clone, Copy, Debug, Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct Score {
@@ -104,6 +106,7 @@ impl Game<'_> {
             roots: s.roots.clone(),
             decisions: s.decisions.clone(),
             observed: s.handles.clone(),
+            spots: s.spots.clone(),
             unresolved: s
                 .board
                 .iter()

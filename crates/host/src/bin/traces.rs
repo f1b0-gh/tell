@@ -25,7 +25,14 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             }
         }
-        serde_json::to_writer(&mut out, &(pairs, (gates, heat)))?;
+        let (landings, windows, budgets) = formal::spot_vectors();
+        serde_json::to_writer(
+            &mut out,
+            &serde_json::json!({
+                "pairs": pairs, "gates": gates, "heat": heat,
+                "landings": landings, "windows": windows, "budgets": budgets,
+            }),
+        )?;
         out.flush()?;
         return Ok(());
     }
@@ -72,7 +79,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                     }
                     s
                 } else {
-                    play(&p, setup, policy)?
+                    let mut day = Session::classic(&p, setup)?;
+                    while day.game().result().is_none() {
+                        day.submit(decide(&day.view(), policy))?;
+                    }
+                    day
                 };
                 let trace = trace(
                     format!("{name}/{scenario:?}/{policy:?}/{seed}"),

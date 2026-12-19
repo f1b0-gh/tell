@@ -8,6 +8,9 @@ pub struct PlayerView<'p> {
     pub scenario: Scenario,
     pub phase: Phase,
     pub hour: u8,
+    pub spot_chance: u8,
+    pub order_limit: u8,
+    pub barriers_left: Option<u8>,
     pub orders: u8,
     pub post: Cell,
     pub wind: [u8; 2],
@@ -37,6 +40,11 @@ impl<'p> Game<'p> {
             scenario: s.setup.scenario,
             phase: s.phase,
             hour: s.hour,
+            order_limit: if self.spotting { ORDER_LIMIT } else { 5 },
+            barriers_left: self
+                .spotting
+                .then_some(BARRIER_LIMIT.saturating_sub(s.barriers_built)),
+            spot_chance: if self.spotting { SPOT_CHANCE } else { 0 },
             orders: s.orders,
             post: s.post,
             wind: self.pack.data.wind[s.hour as usize - 1],
@@ -166,6 +174,9 @@ impl PlayerView<'_> {
                 id
             }
             Prevent(id) => {
+                if self.barriers_left == Some(0) {
+                    return Err(R::Resource);
+                }
                 if !current_clear(id) || self.barriers.get(id) != Some(&false) {
                     return Err(R::Target);
                 }

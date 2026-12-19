@@ -21,7 +21,7 @@ fn trail_opener_has_two_independent_observations() {
     let pair = c.lead.unwrap();
     assert!(pair[0] < pair[1] && pair[1] < 5);
     assert!(s.submit(Investigate(0)).is_err());
-    assert_eq!(s.journal().version, 2);
+    assert_eq!(s.journal().version, 3);
     assert_eq!(s.view(), replay(&p, s.journal()).unwrap().view());
 }
 #[test]
@@ -180,4 +180,121 @@ fn only_climate_responds_to_elapsed_hours_and_mitigation() {
     barriers[..8].fill(true);
     assert_eq!(p.rules().effective_severity(9, &barriers), 1);
     assert_eq!(p.rules().effective_severity(4, &barriers), 1);
+}
+
+#[test]
+fn survey_is_a_timed_choice_not_a_free_barrier() {
+    let p = builtin("valley").unwrap();
+    let setup = Setup {
+        seed: 10,
+        scenario: Scenario::Trail,
+    };
+    let mut s = Session::new(&p, setup).unwrap();
+    assert_eq!(s.journal().version, 3);
+    assert_eq!(
+        (s.view().orders, s.view().ranged, s.view().barriers_left),
+        (4, 4, Some(2))
+    );
+    s.submit(Close(cell("I3").unwrap(), 0, cell("I4").unwrap()))
+        .unwrap();
+    assert_eq!(decide(&s.view(), Policy::Mixed), Investigate(0));
+    assert_eq!(decide(&s.view(), Policy::Blind), Investigate(0));
+    assert!(!matches!(decide(&s.view(), Policy::Saved), Investigate(_)));
+    s.submit(Investigate(0)).unwrap();
+    let mut view = s.view();
+    let w = view.cases[0].warning.unwrap();
+    assert_eq!(view.orders, 2);
+    assert_eq!(view.spot_chance, 35);
+    assert_eq!(decide(&view, Policy::Mixed), Prevent(w.cell));
+    let blind = decide(&view, Policy::Blind);
+    view.cases[0].warning = None;
+    assert_eq!(blind, decide(&view, Policy::Blind));
+    assert!(
+        s.journal().entries[1]
+            .event
+            .as_ref()
+            .unwrap()
+            .text
+            .contains(&label(w.cell))
+    );
+    assert!(!s.view().barriers[w.cell]);
+    s.submit(Prevent(w.cell)).unwrap();
+    assert_eq!(s.view().barriers_left, Some(1));
+    let b = s.fork(1).unwrap();
+    assert_eq!(b.view().cases[0].warning, None);
+    assert_eq!(s.view(), replay(&p, s.journal()).unwrap().view());
+
+    let classic = Session::classic(&p, setup).unwrap();
+    assert_eq!(classic.journal().version, 2);
+    assert_eq!(classic.view().spot_chance, 0);
+    assert_eq!(classic.view().ranged, 8);
+    let mut forged = s.journal().clone();
+    forged.version = 2;
+    assert!(replay(&p, &forged).is_err());
+}
+
+#[test]
+fn barrier_capacity_resets_without_removing_protection() {
+    let p = builtin("test-basin").unwrap();
+    let setup = Setup {
+        seed: 12,
+        scenario: Scenario::Mystery,
+    };
+    let mut s = Session::new(&p, setup).unwrap();
+    let targets: Vec<_> = s
+        .view()
+        .legal_actions()
+        .into_iter()
+        .filter_map(|c| if let Prevent(id) = c { Some(id) } else { None })
+        .collect();
+    for &id in &targets[..2] {
+        s.submit(Prevent(id)).unwrap();
+    }
+    assert_eq!(s.view().orders, 2);
+    assert_eq!(s.view().barriers_left, Some(0));
+    assert!(
+        !s.view()
+            .legal_actions()
+            .iter()
+            .any(|c| matches!(c, Prevent(_)))
+    );
+    let before = s.journal().head.clone();
+    assert!(matches!(
+        s.submit(Prevent(targets[2])),
+        Err(ReplayError::Rejected(Rejection::Resource))
+    ));
+    assert_eq!(s.journal().head, before);
+    s.submit(EndHour).unwrap();
+    assert_eq!(s.view().barriers_left, Some(2));
+    assert!(targets[..2].iter().all(|&id| s.view().barriers[id]));
+    for name in ["network", "frontier"] {
+        let map = builtin(name).unwrap();
+        let other = Session::new(&map, setup).unwrap();
+        assert_eq!(other.journal().version, 2);
+        assert_eq!(other.view().spot_chance, 0);
+        assert_eq!(other.view().barriers_left, None);
+    }
+}
+
+#[test]
+fn archived_balanced_day_matches_live_play_and_every_fork() {
+    let source: Journal =
+        serde_json::from_slice(include_bytes!("../../../fixtures/replay/v3.json")).unwrap();
+    let pack = builtin("valley").unwrap();
+    let session = replay(&pack, &source).unwrap();
+    assert_eq!(source.version, 3);
+    assert_eq!(session.view().phase, Phase::Revealed);
+    assert!(!session.game().result().unwrap().spots.is_empty());
+    assert_eq!(
+        play(&pack, source.setup, Policy::Mixed)
+            .unwrap()
+            .journal()
+            .head,
+        source.head
+    );
+    for (i, entry) in source.entries.iter().enumerate() {
+        let mut branch = session.fork(i).unwrap();
+        branch.submit(entry.command.clone()).unwrap();
+        assert_eq!(branch.journal().head, entry.after);
+    }
 }

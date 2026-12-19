@@ -41,7 +41,7 @@ def game(policy, score=None):
             score=score,
             replayed=True,
             commands=2,
-            cases=[{}],
+            cases=[{"clue": "Trace"}],
             origin_brier=[5],
             present=True,
         ),
@@ -56,6 +56,7 @@ class Analyze(unittest.TestCase):
         for rows in [
             self.rows[:-3],
             self.rows + game("mixed"),
+            self.rows[:-1] + [dict(self.rows[-1], version=3)],
             self.rows[2:],
             self.rows[:-1],
             self.rows[:-1] + [dict(self.rows[-1], digest="moved")],
@@ -65,6 +66,18 @@ class Analyze(unittest.TestCase):
                 analyze.matched(rows, range(1, 2))
         with self.assertRaises(ValueError):
             analyze.matched(self.rows, range(1, 3))
+
+    def test_flare_counts_are_separate_from_warnings_and_v2(self):
+        day = analyze.matched(self.rows, range(1, 2))["mixed"][0]
+        day.update(
+            exposed=0, spread=3, unused=0, later_orders=1, unresolved=0,
+            first_clue=2, later_windows=2, presence_brier=0, active=True, hypothesis=True,
+        )
+        self.assertNotIn("warnings", analyze.summary([day]))
+        first = dict(day, version=3, warnings=2, blocked=0, flared=1)
+        second = dict(day, version=3, warnings=0, blocked=1, flared=2)
+        totals = analyze.summary([first, second])
+        self.assertEqual((totals["warnings"], totals["blocked"], totals["flared"]), (2, 1, 3))
 
     def test_one_reversal_one_zone_change(self):
         days = analyze.matched(self.rows, range(1, 2))

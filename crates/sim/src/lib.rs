@@ -13,6 +13,8 @@ mod state;
 pub use state::Game;
 mod view;
 pub use view::*;
+mod spot;
+pub use spot::*;
 mod incidents;
 mod orders;
 pub use incidents::spread_chance;

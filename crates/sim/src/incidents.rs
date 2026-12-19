@@ -22,6 +22,7 @@ impl Game<'_> {
             return;
         }
         let strength = self.pack.data.wind[hour as usize - 1][1];
+        let (natural, accident) = self.pack.data.tuning.incident_rates(self.spotting);
         for origin in [Origin::Natural, Origin::Accidental] {
             for (id, t) in self.pack.tiles.iter().enumerate() {
                 if self.s.board[id] != Occupancy::Clear {
@@ -31,13 +32,11 @@ impl Game<'_> {
                 let (domain, rate) = match origin {
                     Origin::Natural => (
                         Domain::Natural,
-                        u32::from(self.pack.data.tuning.natural)
-                            * u32::from(ground.sensitivity + strength),
+                        u32::from(natural) * u32::from(ground.sensitivity + strength),
                     ),
                     Origin::Accidental if ground.access != 0 && (3..=9).contains(&hour) => (
                         Domain::Accident,
-                        u32::from(self.pack.data.tuning.accident)
-                            / if self.s.barriers[id] { 2 } else { 1 },
+                        u32::from(accident) / if self.s.barriers[id] { 2 } else { 1 },
                     ),
                     _ => continue,
                 };
@@ -51,7 +50,7 @@ impl Game<'_> {
         }
     }
 
-    fn spread(&mut self, old: &[Occupancy]) {
+    pub(crate) fn spread(&mut self, old: &[Occupancy]) {
         let s = &mut self.s;
         let p = self.pack;
         let wind = p.data.wind[s.hour as usize - 1];
@@ -128,6 +127,7 @@ impl Game<'_> {
     pub(crate) fn end_hour(&mut self) {
         let old = self.s.board.clone();
         self.starts();
+        self.resolve_spots();
         self.spread(&old);
         self.safety();
         let lost = self.lost_zones();
@@ -157,8 +157,13 @@ impl Game<'_> {
             return;
         }
         s.hour += 1;
-        s.orders = 1 + fit - u8::from(nearest <= 2);
+        s.orders = if self.spotting {
+            shift_budget(fit, nearest <= 2)
+        } else {
+            1 + fit - u8::from(nearest <= 2)
+        };
         s.watched.fill(false);
+        s.barriers_built = 0;
         for n in &mut s.visibility {
             *n = n.saturating_sub(self.pack.data.tuning.decay);
         }

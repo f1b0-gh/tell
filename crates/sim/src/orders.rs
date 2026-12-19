@@ -19,8 +19,23 @@ fn clue(row: [u8; 3], n: u32) -> Clue {
     }
 }
 impl Game<'_> {
+    pub(crate) fn paid_clue(&self, index: usize) -> Clue {
+        let root = self.s.roots[index];
+        let recurrence =
+            usize::from(index != 0 && root.hour == 1 && root.cell == self.pack.opening);
+        let n = self
+            .dice
+            .roll(Domain::Clue, root.hour, root.cell, recurrence, 100);
+        clue(self.pack.data.clues[root.origin as usize], n)
+    }
     /// Every index here has passed PlayerView::preview on this same revision.
     pub(crate) fn apply(&mut self, cmd: Order, p: Preview) -> Result<(), Rejection> {
+        let report = if let Investigate(h) = cmd {
+            let index = self.s.handles[h.index()];
+            Some((self.paid_clue(index), self.survey(index)))
+        } else {
+            None
+        };
         let s = &mut self.s;
         let specialist = match cmd {
             Deploy(u, id) | Move(u, id) => {
@@ -106,6 +121,7 @@ impl Game<'_> {
             Prevent(id) => {
                 let id = id.index();
                 s.barriers[id] = true;
+                s.barriers_built += u8::from(self.spotting);
                 2
             }
             Patrol(z) => {
@@ -116,16 +132,14 @@ impl Game<'_> {
             Investigate(h) => {
                 let h = h.index();
                 let root = &s.roots[s.handles[h]];
-                let row = self.pack.data.clues[root.origin as usize];
+
                 // Dawn and an end-of-hour-one recurrence may share cell and hour.
                 // Keep the address independent of unrelated roots elsewhere.
                 let recurrence = usize::from(
                     s.handles[h] != 0 && root.hour == 1 && root.cell == self.pack.opening,
                 );
-                let n = self
-                    .dice
-                    .roll(Domain::Clue, root.hour, root.cell, recurrence, 100);
-                s.cases[h].clue = Some(clue(row, n));
+                let (sign, survey) = report.ok_or(Rejection::Target)?;
+                s.cases[h].clue = Some(sign);
                 if s.setup.scenario == Scenario::Trail {
                     // Sorting conceals which member of a pair is privileged.
                     let first = if root.origin == Origin::Hostile {
@@ -143,6 +157,12 @@ impl Game<'_> {
                         (ZONES - 1) as u32,
                     ) as usize;
                     s.cases[h].lead = Some(lead(first, j));
+                }
+                if let Some((sites, warning)) = survey {
+                    s.cases[h].warning = Some(warning);
+                    for id in sites {
+                        s.see(id);
+                    }
                 }
                 3
             }

@@ -35,7 +35,7 @@ async function openPage(browser, url) {
         assert(!d.outcome || !('roots' in d.outcome || 'home' in d.outcome));
         assert(d.history.length === 0);
         assert(d.summary.every(s => !('presence_correct' in s || 'correct' in s)));
-        assert(!JSON.stringify(d).match(/"(profile|seed|roots|decisions|draw|weights)":/));
+        assert(!JSON.stringify(d).match(/"(profile|seed|roots|decisions|draw|weights|spots)":/));
       }
     } catch (e) { failures.push(e.message); }
   });
@@ -44,9 +44,11 @@ async function openPage(browser, url) {
   return p;
 }
 async function send(p,op,fn) {
-  const response = p.waitForResponse(r => r.url().endsWith('/api') && r.request().postDataJSON().op === op);
-  await fn();
-  const data = await (await response).json();
+  const [response] = await Promise.all([
+    p.waitForResponse(r => r.url().endsWith('/api') && r.request().postDataJSON().op === op),
+    fn()
+  ]);
+  const data = await response.json();
   assert(!data.error,data.error);
   await p.locator('#head[data-step="' + data.at + '"]').waitFor();
   return data;
@@ -171,6 +173,31 @@ async function quiet(p) {
   const refilled = await command(p,'commit');
   assert.equal(refilled.view.units[0].endurance,8);
 }
+async function flare(p) {
+  const opening = await start(p,'solo','trail',10);
+  assert.equal(opening.view.orders,4);
+  assert.equal(opening.view.barriers_left,2);
+  assert.equal(opening.view.spot_chance,35);
+  await pick(p,'Close');
+  const handled = await command(p,'commit');
+  assert(!handled.view.cases[0].warning);
+  await pick(p,'Investigate');
+  const report = await command(p,'commit');
+  const {cell,due} = report.view.cases[0].warning;
+  assert.equal(due,2);
+  assert.equal(report.view.orders,2);
+  assert(!report.canAdvance);
+  assert.match(await p.locator('#panel').innerText(),/35% if clear and unprotected/);
+  assert(!report.view.barriers[cell]);
+  await press(p,'protect');
+  assert.equal(await p.inputValue('#site'),String(cell));
+  const result = await command(p,'commit');
+  assert(result.view.barriers[cell]);
+  assert.equal(result.view.orders,1);
+  assert.equal(result.view.barriers_left,1);
+  await tab(p,'cases');
+  assert.match(await p.locator('#panel').innerText(),/protected by a barrier/);
+}
 async function loss(p) {
   let data = await start(p,'solo','trail',0);
   while (data.view.phase === 'Playing') {
@@ -189,13 +216,16 @@ async function loss(p) {
 async function coop(p,q) {
   await start(p,'coop','trail',1);
   const invite = await p.locator('.coop input').inputValue();
+  await tab(p,'agent');
   await press(q,'setup');
   await q.fill('[name=invite]',invite);
   const second = await send(q,'join',() => q.click('#join button'));
   assert.equal(second.seat,1);
   await q.waitForSelector('dialog',{state:'hidden'});
   assert(await button(q,'commit').isDisabled());
-  await tab(p,'agent');
+  // Joining removes the invite without changing the order or the selected tab.
+  await p.waitForSelector('.coop input',{state:'detached'});
+  assert(await button(p,'auto').isVisible());
   const move = await send(p,'auto',() => press(p,'auto'));
   assert.equal(move.turn,1);
   await q.waitForSelector('#head[data-step="1"]');
@@ -204,9 +234,9 @@ async function coop(p,q) {
   await p.waitForSelector('#head[data-step="2"]');
   assert(await button(p,'end').isEnabled());
 }
-async function campaign(p) {
-  let d = await start(p,'campaign','trail',0);
-  for (let day=1;day<=3;day++) {
+async function campaign(p, seed, days) {
+  let d = await start(p,'campaign','trail',seed);
+  for (let day=1;day<=days;day++) {
     // Accelerate uneventful orders through the same public endpoint as Agent.
     while (d.view.phase === 'Playing') {
       d = await p.evaluate(async ({token,revision}) => (await fetch('/api',{
@@ -216,15 +246,25 @@ async function campaign(p) {
     }
     await send(p,'view',() => p.reload());
     d = await vote(p);
-    if (day<3) {
+    if (day<days) {
       assert(d.outcome.sealed);
       await p.getByText(/stays sealed/).waitFor();
       d = await send(p,'next',() => press(p,'next'));
       assert.equal(d.day,day+1);
     }
   }
-  assert.equal(d.summary.length,3);
+  assert.equal(d.summary.length,days);
+  assert(!d.outcome.sealed);
+  assert(d.outcome.spots.length > 0);
+  assert.equal(d.history.length,days-1);
+  if (days<3) {
+    assert(!d.outcome.score.survived);
+    assert.equal(d.outcome.score.settlements,3);
+    assert.equal(await button(p,'next').count(),0);
+  } else assert(d.outcome.score.survived);
   await p.getByText('What happened').waitFor();
+  await p.locator('#panel details summary').first().click();
+  assert.match(await p.locator('#panel details').first().innerText(),/No flare|Site occupied|Barrier stopped a flare|New front ignited/);
 }
 
 async function run(url,browser) {
@@ -232,13 +272,15 @@ async function run(url,browser) {
   await layout(p);
   console.log('Keyboard, accessibility and responsive layout passed');
   await quiet(p);
+  await flare(p);
   await loss(p);
-  console.log('Retry, debrief, replay and early loss passed');
+  console.log('Retry, debrief, replay, flare protection and early loss passed');
   for (const pack of ['network','frontier','planet','wildfire','test-basin']) {
     await start(p,'solo','trail',0,pack);
     assert.equal(await p.locator('body').getAttribute('data-pack'),pack);
   }
-  await campaign(p);
+  await campaign(p,0,2);
+  await campaign(p,10,3);
   console.log('Pack selection and campaign passed');
   const q = await openPage(browser,url);
   await coop(p,q);

@@ -47,4 +47,42 @@ theorem mitigation_monotone (base hour : Nat) {a b : Nat} (more : a ≤ b) :
   unfold severity
   omega
 
+-- v3. A spark checks an unreserved landing cell after independent starts.
+inductive Landing where
+  | cold | occupied | blocked | flared
+  deriving DecidableEq, Repr
+
+def land (roll : Nat) (clear barrier : Bool) : Landing :=
+  if roll ≥ 35 then .cold
+  else if !clear then .occupied
+  else if barrier then .blocked
+  else .flared
+
+theorem flare_iff (roll : Nat) (clear barrier : Bool) :
+    land roll clear barrier = .flared ↔ roll < 35 ∧ clear = true ∧ barrier = false := by
+  cases clear <;> cases barrier <;> by_cases h : roll ≥ 35 <;> simp [land, h] <;> omega
+
+theorem protected_never_flares (roll : Nat) (clear : Bool) :
+    land roll clear true ≠ .flared := by
+  simp [flare_iff]
+
+def due (dawn : Bool) (start : Nat) : Nat := if dawn then 2 else start + 2
+
+def scheduled (dawn : Bool) (start hour : Nat) : Bool :=
+  decide (hour = due dawn start ∧ hour < 12)
+
+theorem one_flare_window (dawn : Bool) (start a b : Nat)
+    (ha : scheduled dawn start a) (hb : scheduled dawn start b) :
+    a = b ∧ a < 12 := by
+  simp [scheduled] at ha hb
+  omega
+
+def budget (fit : Nat) (alert : Bool) : Nat :=
+  min 4 fit - (if alert then 1 else 0)
+
+theorem shift_budget (fit : Nat) (alert : Bool) :
+    budget fit alert ≤ fit ∧ budget fit alert ≤ 4 := by
+  unfold budget
+  split <;> omega
+
 end Tell.Trail

@@ -131,6 +131,12 @@ fn status(v: &PlayerView<'_>) {
         wind(v.wind),
         wind(v.forecast)
     );
+    if let Some(left) = v.barriers_left {
+        println!(
+            "Barriers left this hour {left}  |  Early investigation marks a {}% flare risk. Protect a clear site in sight with prevent CELL.",
+            v.spot_chance
+        );
+    }
     print!("Post {}   ", label(v.post));
     for (i, u) in v.units.iter().enumerate() {
         let pos = match u.position {
@@ -178,6 +184,24 @@ fn status(v: &PlayerView<'_>) {
         }
         if let Some(clue) = c.clue {
             println!("Clue {clue:?}");
+            if let Some(w) = c.warning {
+                let state = if v.hour > w.due || v.phase != Phase::Playing {
+                    "window closed"
+                } else if v.barriers[w.cell] {
+                    "protected"
+                } else if v.current(w.cell).is_none() {
+                    "observe again to build"
+                } else if v.current(w.cell) != Some(Occupancy::Clear) {
+                    "site occupied"
+                } else {
+                    "unprotected"
+                };
+                println!(
+                    "  Flare risk at {} at the end of hour {} · {state}",
+                    label(w.cell),
+                    w.due
+                );
+            }
         } else if c.handled {
             println!("ready to investigate")
         } else {
@@ -351,6 +375,9 @@ fn debrief(r: &Outcome) {
                 .map(|i| format!("case {i}"))
                 .unwrap_or_else(|| "unseen".into())
         );
+    }
+    for note in flare_report(r) {
+        println!("{note}");
     }
     for d in &r.decisions {
         if d.action != Intent::Absent {

@@ -47,7 +47,16 @@ impl Event {
             }
             Prevent(id) => format!("Barrier at {}", label(id)),
             Patrol(z) => format!("Zone {z} patrolled · visibility {}", new.visibility[z]),
-            Investigate(h) => format!("Case {h} investigated"),
+            Investigate(h) => new.cases.get(h).and_then(|c| c.warning).map_or_else(
+                || format!("Case {h} investigated"),
+                |w| {
+                    format!(
+                        "Case {h} investigated · flare risk at {} in hour {}",
+                        label(w.cell),
+                        w.due
+                    )
+                },
+            ),
             EndHour if new.phase == Phase::Ballot => "Day ended · attribution open".into(),
             EndHour => format!("Hour {} opened · {} orders", new.hour, new.orders),
             Ballot { .. } => "Attribution locked".into(),

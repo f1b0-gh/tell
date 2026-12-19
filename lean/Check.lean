@@ -43,3 +43,7 @@ open Tell
 #print axioms Tell.Trail.disclosure_iff
 #print axioms Tell.Trail.severity_bounds
 #print axioms Tell.Trail.mitigation_monotone
+#print axioms Tell.Trail.flare_iff
+#print axioms Tell.Trail.protected_never_flares
+#print axioms Tell.Trail.one_flare_window
+#print axioms Tell.Trail.shift_budget

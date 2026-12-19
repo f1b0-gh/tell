@@ -97,6 +97,8 @@ pub struct CaseView {
     pub weak: Option<Clue>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lead: Option<[usize; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warning: Option<crate::Warning>,
 }
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 pub struct Crew {

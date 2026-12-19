@@ -26,14 +26,15 @@ def main():
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     vectors = []
-    for d in range(1, 17):
+    for d in range(1, 19):
         for i, b in enumerate([0, 1, 3, 100, 10000, 2**31 + 1, 2**31 + 7, 2**32-1]):
             address = [(0, 19, 2**64 - 1, 10)[i % 4], d, (i*3) % 13, d*7, 126-i, b]
             vectors.append(address + list(reference(*address)))
-    if args.write:
-        FIXTURE.write_text("[\n" + ",\n".join(map(json.dumps, vectors)) + "\n]\n")
-    if json.loads(FIXTURE.read_bytes()) != vectors:
-        raise SystemExit("Draw vector mismatch")
+    for path, rows in [(FIXTURE, vectors[:128]), (FIXTURE.with_name("draws-v3.json"), vectors[128:])]:
+        if args.write:
+            path.write_text("[\n" + ",\n".join(map(json.dumps, rows)) + "\n]\n")
+        if json.loads(path.read_bytes()) != rows:
+            raise SystemExit(f"Draw vector mismatch in {path}")
     print(f"{len(vectors)} independent draw vectors, {sum(row[6] > 0 for row in vectors)} required retries")
 
 

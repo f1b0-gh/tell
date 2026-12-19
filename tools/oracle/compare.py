@@ -181,13 +181,15 @@ def trail_vectors(cmd):
                           cwd=ROOT / "lean", capture_output=True, text=True, check=True)
     expected = json.loads(lean.stdout)
     actual = json.loads(rust.stdout)
+    lengths = {"pairs": 20, "gates": 9, "heat": 6144, "landings": 400, "windows": 288, "budgets": 10}
     for result in (expected, actual):
-        pairs, (gates, heat) = result
-        if [len(pairs), len(gates), len(heat)] != [20, 9, 6144]:
-            raise RuntimeError("incomplete Trail comparison")
-    if expected != actual:
-        raise RuntimeError("Rust and Lean disagree on a lead, release gate or severity")
+        if {key: len(rows) for key, rows in result.items()} != lengths:
+            raise RuntimeError("incomplete rule comparison")
+    for key in lengths:
+        if expected[key] != actual[key]:
+            raise RuntimeError(f"Rust and Lean disagree on {key}")
     print("20 lead pairs, 9 campaign disclosure decisions and 6,144 climate states agree.")
+    print("400 flare outcomes, 288 timing checks and 10 v3 budgets agree.")
 
 
 def main():

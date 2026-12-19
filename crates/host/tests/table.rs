@@ -22,7 +22,9 @@ fn new(mode: &str) -> Value {
 fn public_results_and_time_travel() {
     let first = new("solo");
     let public = first["public"].to_string();
-    for word in ["seed", "head", "weights", "opponent", "roots", "entries"] {
+    for word in [
+        "seed", "head", "weights", "opponent", "roots", "entries", "spots",
+    ] {
         assert!(!public.contains(word), "{word}");
     }
     assert_eq!(first["public"]["cells"].as_array().unwrap().len(), 127);
@@ -55,12 +57,16 @@ fn private_campaign_day() {
         if day < 3 {
             assert_eq!(v["outcome"]["sealed"], true);
             assert!(v["outcome"]["roots"].is_null());
+            assert!(v["outcome"]["spots"].is_null());
+            assert_eq!(v["insights"], json!([]));
             assert!(v["summary"][0]["presence_correct"].is_null());
             assert!(send(&json!({"op":"branch","room":p["room"],"at":0}))["error"].is_string());
             p = send(&json!({"op":"next","room":p["room"]}));
         } else {
             assert_eq!(v["summary"].as_array().unwrap().len(), 3);
             assert!(v["outcome"]["roots"].is_array());
+            assert!(v["outcome"]["spots"].is_array());
+            assert!(v["history"][0]["spots"].is_array());
         }
     }
 }
@@ -73,6 +79,8 @@ fn reject_substituted_campaign_history_and_scores() {
             .unwrap();
     let second = send(&json!({"op":"next", "room":current["room"]}));
     assert_eq!(second["public"]["day"], 2);
+    assert_eq!(second["room"]["journal"]["version"], 2);
+    assert_eq!(second["public"]["view"]["spot_chance"], 0);
     let mut altered = second["room"].clone();
     altered["scores"][0]["loss"] = json!(999);
     assert!(send(&json!({"op":"view","room":altered}))["error"].is_string());

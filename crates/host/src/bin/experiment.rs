@@ -60,6 +60,9 @@ struct Day<'a> {
     spread: u64,
     unused: u64,
     unresolved: usize,
+    blocked: usize,
+    flared: usize,
+    warnings: usize,
 }
 
 fn emit(out: &mut impl Write, row: impl Serialize) -> Result<()> {
@@ -96,7 +99,7 @@ fn record(out: &mut impl Write, name: &str, pack: &Pack, setup: Setup, bot: &str
         let paid = v.cases.iter().skip(1).filter(|c| c.clue.is_some()).count();
         let weak = v.cases.iter().skip(1).filter(|c| c.weak.is_some()).count();
         let mut alternative = None;
-        if v.orders > 0 && paid + weak > 0 {
+        if v.orders > 0 && (paid + weak > 0 || v.cases.iter().any(|c| c.warning.is_some())) {
             first_clue.get_or_insert(v.hour);
             windows[usize::from(v.hour - 1)] = true;
             later_orders += usize::from(*cmd != EndHour);
@@ -171,6 +174,17 @@ fn record(out: &mut impl Write, name: &str, pack: &Pack, setup: Setup, bot: &str
                     spread: audit.spread,
                     unused: audit.unused,
                     unresolved: outcome.unresolved,
+                    blocked: outcome
+                        .spots
+                        .iter()
+                        .filter(|s| s.result == SpotResult::Blocked)
+                        .count(),
+                    flared: outcome
+                        .spots
+                        .iter()
+                        .filter(|s| s.result == SpotResult::Flared)
+                        .count(),
+                    warnings: v.cases.iter().filter(|c| c.warning.is_some()).count(),
                 },
             )?;
         }

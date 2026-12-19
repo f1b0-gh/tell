@@ -206,14 +206,28 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
             best = (score, Prevent(i));
         }
     }
+    if policy == Policy::Mixed {
+        for c in &v.cases {
+            if let Some(w) = c.warning
+                && w.due >= v.hour
+                && v.check(&Prevent(w.cell)).is_ok()
+            {
+                let score = costs[w.cell] * u64::from(v.spot_chance) * 100;
+                if score > best.0 {
+                    best = (score, Prevent(w.cell));
+                }
+            }
+        }
+    }
     if best.0 > 0 || v.hour == HOURS || v.scenario == Scenario::Quiet {
         return best.1;
     }
     if policy != Policy::Saved
         && v.orders > 1
         && matches!(v.scenario, Scenario::Mystery | Scenario::Trail)
-        && let Some(cmd) = (1..v.cases.len())
+        && let Some(cmd) = (usize::from(v.spot_chance == 0)..v.cases.len())
             .rev()
+            .filter(|&i| v.spot_chance == 0 || v.hour <= v.cases[i].spotted + 1)
             .map(Investigate)
             .find(|c| v.check(c).is_ok())
     {
@@ -231,6 +245,7 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
     {
         offer(gain, Patrol(z));
     }
+    let (_, accident_rate) = v.pack.rules().tuning.incident_rates(v.spot_chance > 0);
     let mut interest = [0; SIZE];
     for (id, tile) in v.pack.cells().iter().enumerate() {
         let z = tile.zone;
@@ -238,9 +253,7 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
         // subsequent shifts and halve accident rates through hour 9.
         let reported = v.reports[z];
         let accident = u64::from(v.hour <= 9 && v.pack.rules().terrain[tile.terrain].access > 0);
-        let prevention = u64::from(v.pack.rules().tuning.accident / 2)
-            * accident
-            * u64::from(10 - v.hour.min(10))
+        let prevention = u64::from(accident_rate / 2) * accident * u64::from(10 - v.hour.min(10))
             + 300 * u64::from(reported)
             + 20 * u64::from(HOURS - v.hour);
         offer(costs[id] * prevention, Prevent(id));

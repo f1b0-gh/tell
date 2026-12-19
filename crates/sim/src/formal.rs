@@ -3,6 +3,29 @@
 use crate::{Command::*, rng::Domain, *};
 use serde::Serialize;
 
+/// Enumerate the finite inputs of the rules shared with the Lean v3 checks.
+pub fn spot_vectors() -> (Vec<SpotResult>, Vec<bool>, Vec<u8>) {
+    let flags = [false, true];
+    let landings = (0..100)
+        .flat_map(|roll| {
+            flags
+                .into_iter()
+                .flat_map(move |clear| flags.map(|barrier| landing(roll, clear, barrier)))
+        })
+        .collect();
+    let windows = flags
+        .into_iter()
+        .flat_map(|dawn| {
+            (1..=HOURS)
+                .flat_map(move |start| (1..=HOURS).map(move |hour| scheduled(dawn, start, hour)))
+        })
+        .collect();
+    let budgets = (0..=4)
+        .flat_map(|fit| flags.map(|alert| shift_budget(fit, alert)))
+        .collect();
+    (landings, windows, budgets)
+}
+
 /// Enumerate every primary zone and partner draw, in stable order.
 pub fn lead_vectors() -> Vec<[usize; 2]> {
     (0..ZONES)
@@ -359,11 +382,14 @@ pub enum TraceError {
 }
 
 pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> {
-    if j.setup.scenario == Scenario::Trail || pack.rules().tuning != Tuning::default() {
+    if j.version > 2
+        || j.setup.scenario == Scenario::Trail
+        || pack.rules().tuning != Tuning::default()
+    {
         return Err(TraceError::UnsupportedRules);
     }
     replay(pack, j)?;
-    let mut game = Game::new(pack, j.setup);
+    let mut game = Game::with_rules(pack, j.setup, false);
     let mut trace = Trace {
         opening: pack.opening,
         opening_origin: game.s.roots[0].origin,
@@ -467,6 +493,17 @@ mod tests {
             trace("trail".into(), &p, day.journal()),
             Err(TraceError::UnsupportedRules)
         ));
+        let mystery = Setup {
+            scenario: Scenario::Mystery,
+            ..setup
+        };
+        let balanced = Session::new(&p, mystery)?;
+        assert!(matches!(
+            trace("v3".into(), &p, balanced.journal()),
+            Err(TraceError::UnsupportedRules)
+        ));
+        let classic = Session::classic(&p, mystery)?;
+        trace("v2".into(), &p, classic.journal())?;
         let mut raw = p.rules().clone();
         raw.tuning.spread = Spread::None;
         let alt = validate(raw)?;

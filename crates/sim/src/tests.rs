@@ -355,10 +355,17 @@ fn independent_draw_vectors() {
     use rng::Domain::*;
     let domains = [
         Presence, Home, Opening, Response, Clue, Natural, Accident, Ready, Attack, Spread, Contact,
-        Shift, Profile, Weak, Lead, Partner,
+        Shift, Profile, Weak, Lead, Partner, Landing, Spark,
     ];
-    let vectors: Vec<(u64, u8, u8, usize, usize, u32, u32, u32)> =
+    type Vector = (u64, u8, u8, usize, usize, u32, u32, u32);
+    let mut vectors: Vec<Vector> =
         serde_json::from_slice(include_bytes!("../../../fixtures/replay/draws-v2.json")).unwrap();
+    vectors.extend(
+        serde_json::from_slice::<Vec<Vector>>(include_bytes!(
+            "../../../fixtures/replay/draws-v3.json"
+        ))
+        .unwrap(),
+    );
     assert_eq!(vectors.len(), domains.len() * 8);
     assert!(vectors.iter().any(|r| r.6 > 1));
     for (seed, domain, hour, a, b, bound, _, expected) in vectors {
@@ -366,4 +373,142 @@ fn independent_draw_vectors() {
         assert_eq!(d as u8, domain);
         assert_eq!(rng::Dice::new(seed).roll(d, hour, a, b, bound), expected);
     }
+}
+
+#[test]
+fn inquiry_locates_a_preexisting_hazard_and_a_barrier_stops_it() {
+    let p = valley();
+    let mut caught = 0;
+    for seed in 0..40 {
+        let game = Game::new(
+            &p,
+            Setup {
+                seed,
+                scenario: Scenario::Trail,
+            },
+        );
+        let cleared = game
+            .step(&Close(p.opening, 0, cell("I4").unwrap()))
+            .unwrap();
+        assert!(cleared.view().cases[0].warning.is_none());
+        let report = cleared.step(&Investigate(0)).unwrap();
+        let warning = report.view().cases[0].warning.unwrap();
+        assert_eq!(warning.due, 2);
+        assert_eq!(distance(p.opening, warning.cell), 3);
+        assert_eq!(report.view().current(warning.cell), Some(Occupancy::Clear));
+        let defended = report.step(&Prevent(warning.cell)).unwrap();
+        // Hold normal spread and independent starts fixed. Investigation is a read.
+        let resolve = |mut g: Game<'_>, hour| {
+            g.s.hour = hour;
+            g.resolve_spots();
+            g.s.board
+        };
+        let open = resolve(cleared.clone(), 2);
+        assert_eq!(open, resolve(report.clone(), 2));
+        assert_eq!(resolve(report.clone(), 1), cleared.s.board);
+        assert_eq!(resolve(report.clone(), 3), cleared.s.board);
+        assert_eq!(resolve(defended, 2), cleared.s.board);
+        if open[warning.cell] == Occupancy::Fire(0, 1) {
+            caught += 1;
+        }
+    }
+    assert!(caught > 0 && caught < 40);
+}
+
+#[test]
+fn flare_never_chains_or_overwrites_a_reserved_front() {
+    let p = valley();
+    let mut fired = false;
+    for seed in 0..100 {
+        let mut game = Game::new(
+            &p,
+            Setup {
+                seed,
+                scenario: Scenario::Mystery,
+            },
+        );
+        let (sites, warning) = game.survey(0).unwrap();
+        assert_ne!(sites[0], sites[1]);
+        assert_ne!(sites[1], sites[2]);
+        assert_ne!(sites[0], sites[2]);
+        game.s.board.fill(Occupancy::Clear);
+        game.s.hour = warning.due;
+        let mut occupied = game.clone();
+        let before = game.s.board.clone();
+        game.resolve_spots();
+        if game.s.board == before {
+            continue;
+        }
+        game.spread(&before);
+        assert_eq!(
+            game.s
+                .board
+                .iter()
+                .filter(|&&c| c != Occupancy::Clear)
+                .count(),
+            1
+        );
+        assert_eq!(game.s.board[warning.cell], Occupancy::Fire(0, 1));
+        occupied.s.ignite(warning.cell, Origin::Natural);
+        occupied.resolve_spots();
+        assert_eq!(occupied.s.board[warning.cell], Occupancy::Fire(1, 1));
+        assert_eq!(occupied.s.spots[0].result, SpotResult::Occupied);
+        fired = true;
+        break;
+    }
+    assert!(fired);
+}
+
+#[test]
+fn late_inquiry_only_releases_historical_evidence() {
+    let p = valley();
+    let mut g = Game::new(
+        &p,
+        Setup {
+            seed: 10,
+            scenario: Scenario::Trail,
+        },
+    )
+    .step(&Close(p.opening, 0, cell("I4").unwrap()))
+    .unwrap();
+    g.s.hour = 3;
+    let before = g.view().seen;
+    let late = g.step(&Investigate(0)).unwrap();
+    assert_eq!(before, late.view().seen);
+    assert!(late.view().cases[0].clue.is_some());
+    assert!(late.view().cases[0].warning.is_none());
+    g.s.hour = 10;
+    g.s.ignite(CENTER, Origin::Accidental);
+    assert!(g.survey(1).is_none());
+}
+
+#[test]
+fn audit_rejects_impossible_barrier_counts_budgets_and_rewritten_flare_history() {
+    let p = valley();
+    let game = Game::new(
+        &p,
+        Setup {
+            seed: 10,
+            scenario: Scenario::Trail,
+        },
+    );
+    let next = game.step(&EndHour).unwrap();
+    let mut broken = next.clone();
+    broken.s.barriers_built = 1;
+    assert_eq!(
+        game.verify_next(&broken, &EndHour),
+        Err("barrier or flare history")
+    );
+    broken.s.barriers_built = 0;
+    broken.s.orders = 5;
+    assert_eq!(game.verify_next(&broken, &EndHour), Err("clock or budget"));
+    let after_due = next.step(&EndHour).unwrap();
+    assert_eq!(after_due.s.spots.len(), 1);
+    let mut later = after_due.step(&EndHour).unwrap();
+    after_due.verify_next(&later, &EndHour).unwrap();
+    later.s.spots.remove(0);
+    assert_eq!(
+        after_due.verify_next(&later, &EndHour),
+        Err("barrier or flare history")
+    );
 }

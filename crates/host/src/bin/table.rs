@@ -91,6 +91,10 @@ fn begin(req: &Request) -> Result<Room, Failure> {
 
 fn quiet(v: &PlayerView<'_>) -> bool {
     v.phase == Phase::Playing
+        && !v.cases.iter().any(|c| {
+            c.warning
+                .is_some_and(|w| w.due >= v.hour && !v.barriers[w.cell])
+        })
         && !v.reports.iter().any(|b| *b)
         && !(0..SIZE).any(|id| matches!(v.current(id), Some(Occupancy::Fire(..))))
         && !(0..v.cases.len()).any(|i| v.check(&Command::Investigate(i)).is_ok())
@@ -105,7 +109,7 @@ fn advance(s: &mut Session<'_>) -> Result<(), Failure> {
         let next = s.view();
         if !quiet(&next)
             || next.crew.iter().zip(v.crew).any(|(a, b)| a.fit != b.fit)
-            || next.orders < 1 + next.crew.iter().filter(|c| c.fit).count() as u8
+            || next.orders < next.order_limit - next.crew.iter().filter(|c| !c.fit).count() as u8
             || next.cases != v.cases
             || next
                 .units
@@ -123,7 +127,7 @@ fn advance(s: &mut Session<'_>) -> Result<(), Failure> {
 }
 
 fn debrief(out: &Outcome, v: &PlayerView<'_>, s: &Session<'_>) -> Vec<String> {
-    let mut notes = Vec::new();
+    let mut notes: Vec<_> = flare_report(out).collect();
     for (i, c) in v.cases.iter().enumerate() {
         if let Some([a, b]) = c.lead {
             let cause = out.roots[out.observed[i]].origin;
@@ -181,7 +185,12 @@ fn verify_history(room: &Room) -> Result<Vec<Outcome>, Failure> {
         return Err(Failure::Invalid);
     }
     let mut current = map(&room.pack, 1)?;
-    Session::new(&current, first.setup)?.check_dawn(first)?;
+    let dawn = if first.version == 2 {
+        Session::classic(&current, first.setup)?
+    } else {
+        Session::new(&current, first.setup)?
+    };
+    dawn.check_dawn(first)?;
     let mut history = Vec::new();
     for (i, j) in room.previous.iter().enumerate() {
         let previous = replay(&current, j)?;

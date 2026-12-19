@@ -9,6 +9,7 @@ pub struct Game<'a> {
     pub(crate) pack: &'a Pack,
     pub(crate) s: State,
     pub(crate) dice: Dice,
+    pub(crate) spotting: bool,
 }
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct State {
@@ -27,6 +28,8 @@ pub(crate) struct State {
     pub reports: [bool; ZONES],
     pub board: Vec<Occupancy>,
     pub barriers: Vec<bool>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub barriers_built: u8,
     pub damped: Vec<bool>,
     pub roots: Vec<Root>,
     pub handles: Vec<usize>,
@@ -38,10 +41,15 @@ pub(crate) struct State {
     pub trail: Option<Memory>,
     pub decisions: Vec<Decision>,
     pub outcome: Option<Outcome>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spots: Vec<Spot>,
 }
 
 impl<'a> Game<'a> {
     pub fn new(pack: &'a Pack, setup: Setup) -> Self {
+        Self::with_rules(pack, setup, Self::spotting(pack, setup))
+    }
+    pub(crate) fn with_rules(pack: &'a Pack, setup: Setup, spotting: bool) -> Self {
         let dice = Dice::new(setup.seed);
         let opponent = (matches!(setup.scenario, Scenario::Mystery | Scenario::Trail)
             && dice.roll(Domain::Presence, 0, 0, 0, 3) != 0)
@@ -50,9 +58,9 @@ impl<'a> Game<'a> {
             setup,
             phase: Phase::Playing,
             hour: 1,
-            orders: 5,
+            orders: if spotting { ORDER_LIMIT } else { 5 },
             post: CENTER,
-            ranged: 8,
+            ranged: if spotting { RANGED_STOCK } else { 8 },
             close: 4,
             units: [Unit {
                 position: Position::Base,
@@ -69,6 +77,7 @@ impl<'a> Game<'a> {
             reports: [false; ZONES],
             board: vec![Occupancy::Clear; SIZE],
             barriers: vec![false; SIZE],
+            barriers_built: 0,
             damped: vec![false; SIZE],
             roots: vec![],
             handles: vec![],
@@ -79,6 +88,7 @@ impl<'a> Game<'a> {
             trail: (setup.scenario == Scenario::Trail).then(|| Memory::new(&dice)),
             decisions: vec![],
             outcome: None,
+            spots: Vec::new(),
         };
         let origin = if dice.roll(Domain::Opening, 0, 0, 0, 2) == 0 {
             Origin::Natural
@@ -88,7 +98,12 @@ impl<'a> Game<'a> {
         s.ignite(pack.opening, origin);
         s.see(pack.opening);
         s.observe_base(pack);
-        Self { pack, s, dice }
+        Self {
+            pack,
+            s,
+            dice,
+            spotting,
+        }
     }
     pub fn result(&self) -> Option<&Outcome> {
         self.s.outcome.as_ref()
@@ -134,6 +149,7 @@ impl State {
                             clue: None,
                             weak: None,
                             lead: None,
+                            warning: None,
                         });
                         self.cases.len() - 1
                     });
@@ -180,10 +196,18 @@ impl Game<'_> {
         if !(1..=12).contains(&b.hour)
             || b.hour < a.hour
             || b.hour > a.hour + 1
-            || b.orders > 5
+            || b.orders > if self.spotting { ORDER_LIMIT } else { 5 }
             || b.visibility.iter().any(|&v| v > 31)
         {
             return Err("clock or budget");
+        }
+        let built = match cmd {
+            Command::EndHour if b.phase == Phase::Playing => 0,
+            Command::Prevent(_) if self.spotting => a.barriers_built + 1,
+            _ => a.barriers_built,
+        };
+        if b.barriers_built != built || built > BARRIER_LIMIT || !b.spots.starts_with(&a.spots) {
+            return Err("barrier or flare history");
         }
         if b.ranged > a.ranged
             || b.close > a.close
@@ -211,4 +235,8 @@ impl Game<'_> {
             _ => Ok(()),
         }
     }
+}
+
+fn is_zero(x: &u8) -> bool {
+    *x == 0
 }

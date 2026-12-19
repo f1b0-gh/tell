@@ -153,6 +153,12 @@ fn paired_rows_are_deterministic_complete_and_replayed() -> Result<(), Box<dyn E
             assert!(decisions >= 2);
             assert_eq!(row["commands"], decisions);
             assert_eq!(row["replayed"], true);
+            assert_eq!(row["version"], 3);
+            assert!(row["blocked"].is_u64() && row["flared"].is_u64());
+            assert_eq!(
+                row["warnings"].as_u64().is_some_and(|n| n > 0),
+                row["policy"] != "saved"
+            );
             assert!(row["presence_brier"].is_number());
             assert!(row["cases"].as_array().is_some_and(|a| !a.is_empty()));
             policies.push(row["policy"].as_str().ok_or("missing policy")?.to_owned());

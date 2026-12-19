@@ -42,10 +42,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check both journal versions on native hardware
+      - name: Check all three journal versions on native hardware
         run: |
           rustc --version --verbose
           cargo test --release --workspace --locked --features formal
           cargo test --locked --offline --manifest-path vendor/libara/Cargo.toml
           cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v1.json
           cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v2.json
+          cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v3.json

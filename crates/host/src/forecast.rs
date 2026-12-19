@@ -35,14 +35,15 @@ fn rates(v: &PlayerView<'_>, handle: usize, observed: u8) -> [u64; 3] {
     }
     let hour = observed.saturating_sub(1).clamp(1, HOURS);
     let strength = v.pack.rules().wind[usize::from(hour - 1)][1];
+    let (natural, accident) = v.pack.rules().tuning.incident_rates(v.spot_chance > 0);
     let mut n = 0;
     let mut a = 0;
     for t in v.pack.cells() {
         let terrain = &v.pack.rules().terrain[t.terrain];
-        n += u64::from(v.pack.rules().tuning.natural) * u64::from(terrain.sensitivity + strength);
+        n += u64::from(natural) * u64::from(terrain.sensitivity + strength);
         if (3..=9).contains(&hour) && terrain.access > 0 {
             // Present barriers cannot retroactively change the historical estimate.
-            a += u64::from(v.pack.rules().tuning.accident)
+            a += u64::from(accident)
         }
     }
     [

@@ -10,11 +10,12 @@ test('the client ships search workers without test drivers or exploration code',
   const { routes } = await loadDeployment('dist');
   let workers = 0;
   for (const { file, body } of routes.values()) {
+    assert.doesNotMatch(file.path, /tree-sitter|wasm-rust|outline\.worker/);
     if (file.mime !== 'text/javascript') continue;
     if (file.path.includes('search.worker')) workers++;
     assert.doesNotMatch(
       body.toString(),
-      /Violated property |@astrokjs\/testing|fast-check|axe-core|playwright-core|bombadil/,
+      /Violated property |@astrokjs\/testing|fast-check|axe-core|playwright-core|bombadil|web-tree-sitter|locateRustFunction/,
     );
   }
   assert.equal(workers, 1);

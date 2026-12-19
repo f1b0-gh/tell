@@ -24,6 +24,10 @@ test('Node and Rust expose the same prefixed deployment, bytes and script permis
     await cp(name, join(dir, name), { recursive: true });
   await symlink(resolve('node_modules'), join(dir, 'node_modules'), 'dir');
   const close = join(dir, 'knowledge/actions/close.md');
+  const record = join(dir, 'src/verified.json');
+  const evidence = JSON.parse(await readFile(record, 'utf8'));
+  evidence.binding.inputsSha256 = '0'.repeat(64);
+  await writeFile(record, JSON.stringify(evidence));
   const sentence = 'Compare the approach at the stream.';
   await writeFile(
     close,
@@ -38,6 +42,10 @@ test('Node and Rust expose the same prefixed deployment, bytes and script permis
     { cwd: dir, env: { ...process.env, TELL_ROOT: resolve('..') } },
   );
   const dist = join(dir, 'dist');
+  const historical = await readFile(join(dist, 'evidence/index.html'), 'utf8');
+  assert.match(historical, /Verification needs review/);
+  assert.doesNotMatch(historical, /Checked by Lean|Direct proof|Rust implementation/);
+  assert.match(historical, /lean\/rust\/Refinement\.lean/);
   const manifest = JSON.parse(await readFile(join(dist, 'astrok-deployment.json'), 'utf8'));
   assert.equal(manifest.base, '/training/');
   await writeFile(join(dist, 'unlisted.html'), 'private');

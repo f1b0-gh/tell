@@ -65,6 +65,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # The guide cites an older immutable source revision.
+          fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Install Lean and the Rust frontend for Charon
@@ -73,5 +75,10 @@ jobs:
           sudo apt-get install -y elan
           elan toolchain install "$(cat lean/lean-toolchain)"
           rustup toolchain install nightly-2026-11-25 --profile minimal --component rustc-dev --component rust-src --component llvm-tools-preview
-      - name: Regenerate the Rust translation and check its Lean proofs
-        run: tools/verify_rust.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: "web/.nvmrc"
+      - name: Regenerate the Rust translation, check Lean and compare the guide record
+        run: |
+          npm ci --prefix web --ignore-scripts
+          npm --prefix web run verify:proof

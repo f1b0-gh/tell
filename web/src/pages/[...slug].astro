@@ -2,6 +2,8 @@
 import Page from '../layouts/Page.astro';
 import { manual } from '../manual.mjs';
 import { currentRules } from '../publication.mjs';
+import { publishedProof } from '../proof.mjs';
+import ProofTrail from '../layouts/ProofTrail.astro';
 import { evidenceFor, exampleLink } from '@astrokjs/okf/browser';
 export async function getStaticPaths() {
   const guide = await manual(import.meta.env.BASE_URL);
@@ -25,6 +27,7 @@ export async function getStaticPaths() {
 const { article, entries } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const evidence = article.id === 'evidence' ? evidenceFor(article.metadata.evidence, currentRules) : [];
+const proof = article.id === 'evidence' ? await publishedProof(article.metadata) : undefined;
 const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: 'Empirical study' };
 ---
 
@@ -48,7 +51,7 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
       {evidence.map((record) => (
         <section>
           <h2>
-            {kinds[record.kind]} · v{record.version}
+            {record.kind === 'proof' && !proof?.checked ? 'Proof reference' : kinds[record.kind]} · v{record.version}
           </h2>
           {record.stale && (
             <p>
@@ -58,14 +61,19 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
           <p>
             <strong>{record.claim}</strong> {record.scope}
           </p>
-          <p>
-            {record.tool} {record.toolVersion} ·{' '}
-            <a
-              href={`https://github.com/f1b0-gh/tell/blob/${article.metadata.source_revision}/${record.sourceId}`}
-            >
-              {record.sourceId}
-            </a>
-          </p>
+          {record.kind === 'proof' && proof?.checked ? (
+            <ProofTrail binding={proof.binding} axioms={proof.axioms} />
+          ) : (
+            <p>
+              {record.kind === 'proof' && <strong>Verification needs review. The evidence no longer matches this build. </strong>}
+              {record.tool} {record.toolVersion} ·{' '}
+              <a
+                href={`https://github.com/f1b0-gh/tell/blob/${article.metadata.source_revision}/${record.sourceId}`}
+              >
+                {record.sourceId}
+              </a>
+            </p>
+          )}
         </section>
       ))}
       <footer>

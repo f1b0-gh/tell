@@ -8,6 +8,7 @@ source_revision: 063811a0692d3b693bd67eb49bcf409a96a9414c
 evidence:
   - claim: A response succeeds exactly when its roll is below the chance.
     kind: proof
+    trace: percent_hit
     version: 4
     sourceId: lean/rust/Refinement.lean
     tool: Lean

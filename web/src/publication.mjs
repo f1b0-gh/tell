@@ -48,6 +48,14 @@ export function review({ documents, assets, warnings }) {
     if (id === 'evidence') {
       try {
         const records = evidenceFor(m.evidence, currentRules);
+        const proofs = m.evidence.filter((entry) => entry.kind === 'proof');
+        if (
+          proofs.length !== 1 ||
+          proofs[0].trace !== 'percent_hit' ||
+          proofs[0].sourceId !== 'lean/rust/Refinement.lean' ||
+          m.evidence.some((entry) => entry.kind !== 'proof' && 'trace' in entry)
+        )
+          throw Error('Expected the reviewed percent_hit proof binding');
         if (typeof m.source_revision !== 'string' || !/^[0-9a-f]{40}$/.test(m.source_revision))
           throw Error('Expected an immutable source revision');
         if (

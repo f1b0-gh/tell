@@ -112,3 +112,31 @@ Independent hand-built inputs test stale sightings, an attempted second hop, a s
 ## Remaining assumptions
 
 Rust supplies the opening cell and cause, terrain and neighbours, weather rolls, spread candidates and directions, attack eligibility and bounded sample, exposure details, wind and opponent presence for scoring. Classic scenarios also supply readiness. For timed games the bounded draws and candidate lists remain trusted inputs. Lean does not derive these from a seed or prove pack parsing, contact creation, forecast calibration, policy behavior, journal encodings or the browser interface. Campaign carry and alternate tunings are excluded from the full-day comparison. The sampled comparison is evidence of agreement on these runs.
+
+## Updating a source reference
+
+The [evidence article](../web/knowledge/evidence.md) binds one reviewed claim to
+`tell_mechanics::response::percent_hit`. The [build check](../web/src/proof.mjs)
+uses Astrok's Tree-sitter Rust resolver to locate the free function. It compares its
+range with Aeneas's source annotation, locates the translated definition, the Lean
+theorem and the axiom check, then compares the claim and selected input files with the
+[recorded result](../web/src/verified.json). The parser runs at build time. An ordinary
+site build only reads that record. It shows a historical reference if the files, claim,
+rules version or record no longer match. The web tests fail on a stale record.
+
+1. Complete the Rust and proof changes. Regenerate translations with `tools/translate.sh --write`
+   if needed. Commit the reviewed inputs and put the full commit ID in `source_revision`.
+   Confirm all three citations in the article are still valid at that commit.
+2. Review the input list and symbol mapping whenever modules, proof dependencies or the
+   translation format change. Install the web dependencies and the direct proof toolchain.
+3. Run `npm --prefix web run record:proof`. The script checks the inputs against the selected
+   Git revision, runs `tools/verify_rust.sh`, checks the exact axiom report, and writes the record
+   only on success. Review the claim, scope, source ranges and resulting changes together.
+4. Run `npm --prefix web run build` and `npm --prefix web test`. CI repeats the translation and
+   Lean checks with `npm --prefix web run verify:proof` and compares the record without rewriting it.
+   Both proof commands need the cited commit in the local Git history. Site builds work from
+   a source archive without Git history.
+
+The record is a reproducible check of reviewed inputs. It has no signature. Reviewers still
+decide whether the prose describes the theorem accurately. Neither the parser nor this proof
+establishes how gameplay computes a chance or chooses a roll.

@@ -110,8 +110,9 @@ npm --prefix web run test:e2e
 
 ## Evidence and design
 
+- [Roadmap after v4](docs/roadmap.md) and [next implementation plan for response safety](docs/superpowers/plans/2026-12-19-response-safety.md)
 - [Current implementation and limits](docs/current.md) and [formal coverage](docs/formal-v2.md)
 - [Strategic depth and 52,000 games](docs/strategy.md)
 - [Balance changes and paired results](docs/balance.md), [earlier experiment](docs/experiment.md) and [human playtest script](docs/playtests/pilot.md)
-- [Critical review](docs/tell-critical-review.md), [implementation plan](docs/superpowers/plans/2026-12-19-tell.md) and [proposed rules](docs/tell-rules-v0.md)
+- [Critical review](docs/tell-critical-review.md), [original implementation plan](docs/superpowers/plans/2026-12-19-tell.md) and [proposed rules](docs/tell-rules-v0.md)
 - [Historical rules baseline and private source inventory](docs/baseline.md) and [original verification](docs/assurance.md)

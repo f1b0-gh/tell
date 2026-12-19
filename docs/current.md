@@ -1,6 +1,6 @@
 # Tell gameplay pilot
 
-The [original plan](superpowers/plans/2026-12-19-tell.md) separates proving rules, delivering a playable investigation and qualifying a public release. The current build is a local practice game. [Play it](../README.md#play-in-the-browser) or [inspect the evidence](strategy.md).
+The current build is a local practice game. [Play it](../README.md#play-in-the-browser) or [inspect the evidence](strategy.md). The [roadmap after v4](roadmap.md) prioritizes proving the response odds, testing the opening choice and observing first-time players before qualifying the solo campaign.
 
 ## What the simulation tells us
 

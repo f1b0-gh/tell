@@ -1,0 +1,50 @@
+---
+import Page from '../layouts/Page.astro';
+import { manual } from '../manual.mjs';
+export async function getStaticPaths() {
+  const articles = await manual();
+  return Object.entries(articles).map(([id, article]) => ({
+    params: { slug: id },
+    props: { article, entries: Object.values(articles) },
+  }));
+}
+const { article, entries } = Astro.props;
+---
+<Page title={article.title}>
+  <header class="folio-head row spread">
+    <a class="title" href="/">Tell</a>
+    <a href="/">Return to the watch →</a>
+  </header>
+  <main class="folio">
+    <article>
+      <div set:html={article.html} />
+      {article.url === '/practice/' && (
+        <p><a href="/#practice" target="_blank" rel="noopener">Try this opening in a new tab ↗</a></p>
+      )}
+      <footer>
+        <a href={article.sourceUrl}>Original Markdown</a>
+        <a href="/okf/manifest.json">Agent manifest</a>
+      </footer>
+    </article>
+    <nav aria-label="Field guide">
+      <label>Find a rule<input type="search" id="search" placeholder="Search the guide" /></label>
+      {entries.map(entry => (
+        <a href={entry.url} aria-current={entry.url === article.url ? 'page' : undefined}
+           data-search={entry.html.replace(/<[^>]+>/g, ' ').toLowerCase()}>
+          {entry.title}
+        </a>
+      ))}
+      <p role="status" hidden>No matching rules.</p>
+    </nav>
+  </main>
+  <script>
+    const search = document.querySelector<HTMLInputElement>('#search')!;
+    const links = document.querySelectorAll<HTMLAnchorElement>('[data-search]');
+    search.addEventListener('input', () => {
+      const term = search.value.trim().toLowerCase();
+      for (const link of links) link.hidden = !link.dataset.search!.includes(term);
+      document.querySelector<HTMLElement>('nav [role=status]')!.hidden =
+        Array.from(links).some(link => !link.hidden);
+    });
+  </script>
+</Page>

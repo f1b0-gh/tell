@@ -1,0 +1,15 @@
+---
+import '../styles/tell.css';
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3eddf" />
+    <title>{title} · Tell</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body><slot /></body>
+</html>

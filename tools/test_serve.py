@@ -52,6 +52,14 @@ class RoomServer(unittest.TestCase):
 
 
 class RoomTest(RoomServer):
+    def test_api_has_no_browser_assets(self):
+        for path in ("/", "/index.html", "/app.js", "/style.css", "/guide/"):
+            with self.assertRaises(HTTPError) as err:
+                urllib.request.urlopen(self.url + path, timeout=5)
+            with err.exception as response:
+                self.assertEqual(response.code, 405)
+                self.assertEqual(response.headers.get_content_type(), "application/json")
+
     def test_strict_envelope(self):
         for fields in [
             {"seed": True},

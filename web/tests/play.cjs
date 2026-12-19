@@ -20,7 +20,7 @@ const pick = (p,name) => p.locator('[data-kind="' + name + '"]').click();
 async function openPage(browser, url) {
   const p = await browser.newPage({viewport:{width:1440,height:900},hasTouch:true});
   p.setDefaultTimeout(15000);
-  p.on('pageerror',e => failures.push(e.message));
+  p.on('pageerror',e => { console.error(e); failures.push(e.message); });
   p.on('request',req => {
     if (!req.url().startsWith(url) && !req.url().startsWith('data:')) failures.push('External resource');
   });
@@ -40,7 +40,10 @@ async function openPage(browser, url) {
     } catch (e) { failures.push(e.message); }
   });
   await p.goto(url);
-  await p.waitForSelector('#cell-84');
+  await p.waitForSelector('#cell-84').catch(async error => {
+    console.error(await p.locator('#error').textContent());
+    throw error;
+  });
   return p;
 }
 async function send(p,op,fn) {
@@ -71,6 +74,72 @@ async function vote(p) {
   return send(p,'order',() => p.click('#ballot button'));
 }
 
+async function help(p) {
+  await start(p,'solo','trail',4);
+  await pick(p,'Close');
+  const before = await p.locator('.preview').innerText();
+  const requests = [];
+  const track = req => { if (req.url().endsWith('/api')) requests.push(req.method()); };
+  p.on('request',track);
+  await press(p,'explain');
+  assert.equal(await p.locator('#dialog-title').innerText(),'Close');
+  assert.equal(await p.locator('dialog h1').count(),0);
+  await p.locator('dialog').getByText('Why this risk?',{exact:true}).waitFor();
+  const [manual] = await Promise.all([p.waitForEvent('popup'),p.locator('dialog .read').click()]);
+  try {
+    await manual.waitForSelector('article');
+    assert.equal(new URL(manual.url()).pathname,'/actions/close/');
+    assert.equal(await manual.evaluate(() => sessionStorage.length),0);
+    assert.equal(await manual.locator('article h1').innerText(),'Close');
+    await manual.locator('article a[href="/practice/"]').click();
+    const [practice] = await Promise.all([
+      manual.waitForEvent('popup'),manual.getByText('Try this opening',{exact:false}).click()
+    ]);
+    try {
+      await practice.waitForSelector('#cell-84');
+      assert.equal(new URL(practice.url()).hash,'');
+      assert.notEqual(await practice.evaluate(() => sessionStorage.getItem('tell-seat')),
+        await p.evaluate(() => sessionStorage.getItem('tell-seat')));
+      assert.match(await practice.locator('.preview').innerText(),/60% chance/);
+      await pick(practice,'Close');
+      for (const [site,risk] of [['72','10%'],['83','30%']]) {
+        await practice.selectOption('#stage',site);
+        assert.ok((await practice.locator('.preview').innerText()).includes(risk + ' injury risk'));
+      }
+      assert.equal(await practice.locator('#head').getAttribute('data-step'),'0');
+    } finally { await practice.close(); }
+    await manual.fill('#search','examine a handled case');
+    assert.equal(await manual.locator('nav a:visible').innerText(),'Investigate');
+    await manual.locator('nav a:visible').click();
+    await manual.locator('article h1').getByText('Investigate').waitFor();
+  } finally { await manual.close(); }
+  await press(p,'dismiss');
+  assert(await button(p,'explain').evaluate(el => el === document.activeElement));
+  assert.equal(await p.locator('.preview').innerText(),before);
+  await press(p,'help');
+  await p.locator('dialog').getByText('First orders').waitFor();
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('dialog',{state:'hidden'});
+  p.off('request',track);
+  assert.deepEqual(requests,[]);
+}
+async function retryFromDialog(p) {
+  await press(p,'setup');
+  const attempts = [];
+  await p.route('**/api', async route => {
+    attempts.push(route.request().postData());
+    if (attempts.length <= 2) return route.abort();
+    return route.continue();
+  });
+  try {
+    await p.click('#new button');
+    await send(p,'start',() => p.locator('#dialog-error [data-do=retry]').click());
+    await p.waitForSelector('dialog',{state:'hidden'});
+    assert.equal(attempts.length,3);
+    assert.equal(new Set(attempts).size,1);
+    assert.ok(JSON.parse(attempts[0]).requestId);
+  } finally { await p.unroute('**/api'); }
+}
 async function layout(p) {
   // The level-2 opening has the longest Close risk label on narrow screens.
   await start(p,'solo','trail',4);
@@ -321,6 +390,9 @@ async function delegate(p) {
 
 async function run(url,browser) {
   const p = await openPage(browser,url);
+  await help(p);
+  await retryFromDialog(p);
+  console.log('Astrok handbook, search and in-game explanations passed');
   await layout(p);
   console.log('Keyboard, accessibility and responsive layout passed');
   await quiet(p);
@@ -345,23 +417,17 @@ async function main() {
   assert(fs.existsSync(engine),'Build table --release or set TELL_ENGINE.');
   const tmp = fs.mkdtempSync(join(os.tmpdir(),'tell-ui-'));
   console.log('Temporary browser database in',tmp);
-  const serve = spawn('uv',['run','--locked','python','-B','-u','-c',`
-from pathlib import Path
-import os, sys
-sys.path.insert(0,"tools")
-import serve
-with serve.local(Path(sys.argv[1]),Path(sys.argv[2]),0,pdp=os.getenv("TELL_PDP")) as s:
-    print(s.server_port)
-    s.serve_forever()
-`,join(tmp,'test.sqlite'),resolve(engine)],{cwd:root,stdio:['ignore','pipe','inherit']});
+  const serve = spawn(process.execPath,['web/server.mjs','--port','0',
+    '--db',join(tmp,'test.sqlite'),'--engine',resolve(engine),
+    ...(process.env.TELL_PDP ? ['--pdp'] : [])], {cwd:root,stdio:['ignore','pipe','inherit']});
   let browser;
   try {
-    const [port] = await Promise.race([
+    const [ready] = await Promise.race([
       once(serve.stdout,'data'),
       once(serve,'exit').then(() => { throw Error('Could not start Tell'); })
     ]);
     browser = await chromium.launch({executablePath:chrome});
-    await run('http://127.0.0.1:' + String(port).trim() + '/',browser);
+    await run(String(ready).trim().split(' ').at(-1),browser);
   } finally {
     await browser?.close();
     if (serve.exitCode === null && serve.signalCode === null) {

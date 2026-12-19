@@ -1,0 +1,13 @@
+---
+import Page from '../layouts/Page.astro';
+import Watch from '../game/Watch.jsx';
+import { manual } from '../manual.mjs';
+const articles = await manual();
+---
+<Page title="The watch">
+  <a class="skip" href="#panel">Skip to orders</a>
+  <Watch client:only="@astrokjs/solid" articles={articles}>
+    <p slot="fallback">Opening the watch… <a href="/guide/">Read the field guide</a></p>
+  </Watch>
+  <noscript>Turn on JavaScript to play Tell.</noscript>
+</Page>

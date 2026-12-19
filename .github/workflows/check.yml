@@ -26,11 +26,12 @@ jobs:
           tools/verify.sh
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: "web/.nvmrc"
       - name: Play the browser game
         run: |
           npm ci --prefix web --ignore-scripts
           npm --prefix web run build
+          npm --prefix web test
           npm --prefix web run test:e2e
   native:
     strategy:

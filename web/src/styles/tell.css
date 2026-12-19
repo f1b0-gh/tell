@@ -190,7 +190,7 @@ nav button {
 nav button[aria-pressed=true] { box-shadow:inset 0 -3px var(--accent); background:none }
 .panel-content,dialog,form,.case { display:flex; flex-direction:column; gap:15px; align-items:stretch }
 .panel-content { padding:var(--pad) }
-.panel-content>.meta+.meta,.panel-content>.row+.meta { margin-top:-10px }
+.panel-body>.meta+.meta,.panel-body>.row+.meta { margin-top:-10px }
 .panel-content .meta { font-size:14px }
 #site {
   padding:0 6px 0 0; cursor:pointer; font:700 24px/1.2 var(--display);
@@ -311,7 +311,7 @@ dialog input { font:inherit }
   nav button { min-height:46px; gap:4px }
   nav button svg { width:16px }
   #site { font-size:22px }
-  .panel-content>.meta { font-size:13px }
+  .panel-body>.meta { font-size:13px }
   .responses strong { font-size:15px; margin:0 0 4px }
   .responses button { font-size:13px; padding:8px }
   .preview { font-size:14px }
@@ -342,3 +342,29 @@ dialog input { font:inherit }
 @media (max-width:850px) {
   #journal:has(.replay) { order:2 }
 }
+
+.glyph,.panel-body { display:contents }
+button.explain {
+  min-height:44px; border:none; padding:0; color:var(--accent); background:transparent;
+  font-size:14px; text-decoration:underline; text-underline-offset:3px;
+}
+.rule h1 { font-size:22px }
+.rule h2 { font:600 16px/1.3 var(--sans); letter-spacing:0 }
+.rule>*+* { margin-top:10px }
+.rule a,.read,.folio a,.folio-head a { color:var(--accent); text-underline-offset:3px }
+.folio-head { border-bottom:1px solid var(--line); padding:16px var(--pad); background:var(--paper) }
+.folio-head .title { text-decoration:none; font-size:32px }
+main.folio { max-width:1100px; margin:clamp(8px,4vw,48px) auto; grid-template-columns:minmax(0,1fr) 260px }
+.folio article {
+  border-radius:14px; border:1px solid var(--line); background:var(--paper);
+  padding:clamp(20px,4vw,48px); line-height:1.6; font-size:18px;
+}
+.folio h1 { font-size:clamp(32px,4vw,46px) }
+.folio article h2 { margin-top:1.4em }
+.folio article p { margin-top:1em }
+.folio footer { display:flex; flex-wrap:wrap; gap:20px; border-top:1px solid var(--line); margin-top:36px; padding-top:18px; font-size:15px }
+.folio nav { display:flex; flex-direction:column; align-items:stretch; background:none; padding:12px; gap:4px; border:none }
+.folio nav a { padding:9px; color:var(--ink); text-decoration:none; border-radius:6px; font-size:16px }
+.folio nav a[aria-current],.folio nav a:hover { background:var(--selected); color:var(--accent) }
+.folio input { padding:11px; margin-bottom:12px }
+@media (max-width:740px) { main.folio { grid-template-columns:1fr } }

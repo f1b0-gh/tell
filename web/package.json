@@ -1,11 +1,25 @@
 {
   "name": "tell-web",
   "private": true,
+  "type": "module",
+  "engines": { "node": ">=24 <25" },
   "scripts": {
-    "build": "node --check app.js && node --check tests/play.cjs",
+    "build": "astro build",
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
     "test:e2e": "node tests/play.cjs"
   },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.3.9",
+    "@astrokjs/astro": "0.1.0-beta.1",
+    "@astrokjs/okf": "0.1.0-beta.1",
+    "@solidjs/web": "2.0.5",
+    "astro": "7.4.13",
+    "solid-js": "2.0.5"
+  },
   "devDependencies": {
+    "@solidjs/compiler": "2.0.4",
+    "@solidjs/vite-plugin": "3.0.1",
     "playwright-core": "1.58.2"
   }
 }

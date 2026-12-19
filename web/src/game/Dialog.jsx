@@ -1,0 +1,168 @@
+import { createSignal } from 'solid-js';
+import { icon, modes, packs, scenarios } from './display.js';
+
+const notes = {
+  solo: 'One day, twelve hours. Revisit decisions and branch to compare strategies.',
+  campaign: 'Three days with a persistent threat. Learn the truth at the end of the campaign.',
+  coop: 'Two seats alternate orders and share a budget. Open this site in another tab to join with an invite.',
+};
+
+function Setup(props) {
+  const [mode, setMode] = createSignal(props.data.mode || 'solo');
+  const [scenario, setScenario] = createSignal(props.data.scenario?.toLowerCase() || 'trail');
+  return (
+    <>
+      <form id="new">
+        <label>
+          Map
+          <select name="pack">
+            {Object.entries(packs).map(([id, name]) => (
+              <option value={id} selected={id === (props.data.pack || 'valley')}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Mode
+          <select name="mode" id="mode" onChange={(e) => setMode(e.currentTarget.value)}>
+            {Object.entries(modes).map(([id, name]) => (
+              <option value={id} selected={id === mode()}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Scenario
+          <select
+            name="scenario"
+            id="scenario"
+            disabled={mode() === 'campaign'}
+            onChange={(e) => setScenario(e.currentTarget.value)}
+          >
+            {Object.entries(scenarios).map(([id, name]) => (
+              <option value={id} selected={id === (mode() === 'campaign' ? 'trail' : scenario())}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p class="meta" id="mode-note">
+          {notes[mode()]}
+        </p>
+        <details>
+          <summary>Practice seed</summary>
+          <input
+            type="number"
+            min="0"
+            max="9007199254740991"
+            name="seed"
+            placeholder="Random"
+            aria-label="Practice seed"
+          />
+        </details>
+        <button class="primary">
+          Start game <span class="glyph" innerHTML={icon('arrow')} />
+        </button>
+      </form>
+      <h3>Join a local partner</h3>
+      <form id="join" class="row">
+        <input required name="invite" aria-label="Invite code" placeholder="Invite code" />
+        <button>Join</button>
+      </form>
+      {props.data.seats.length > 0 && (
+        <>
+          <h3>Recent games in this tab</h3>
+          <div class="recent">
+            {props.data.seats.map((s, i) => (
+              <button data-do="resume" data-id={i}>
+                {s.title}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function Guide(props) {
+  const room = props.data.game;
+  const article = props.articles[props.data.article];
+  const general = props.data.article === 'guide';
+  // Keep the seat and selection in this tab. The handbook opens independently.
+  const text = (entry) => entry.html.replaceAll('<a href=', '<a target="_blank" rel="noopener" href=');
+  return (
+    <>
+      <div class="rule" innerHTML={text(article).replace(/^<h1\b[^>]*>.*?<\/h1>/, '')} />
+      {general && room.pack === 'climate' && (
+        <>
+          <div class="rule" innerHTML={text(props.articles.climate)} />
+          <p>Current severity is {room.severity} of 3.</p>
+        </>
+      )}
+      {general && !!room.view.spot_chance && (
+        <>
+          <div class="rule" innerHTML={text(props.articles.flares)} />
+          <p>
+            The opening flare chance is {props.data.opening}%. Later cases have a {room.view.spot_chance}%
+            chance.
+          </p>
+        </>
+      )}
+      {general && !!room.view.briefing && <div class="rule" innerHTML={text(props.articles.watch)} />}
+      <a class="read" href={article.url} target="_blank" rel="noopener">
+        Open the full guide ↗
+      </a>
+      {general && (
+        <label class="row toggle">
+          <input type="checkbox" class="aids" checked={props.data.aids} />
+          Show tips, probability estimates and risk map
+        </label>
+      )}
+    </>
+  );
+}
+
+export default function Dialog(props) {
+  return (
+    <>
+      <div class="row spread">
+        <h2 id="dialog-title">
+          {props.data.kind === 'guide' ? props.articles[props.data.article].title : props.data.title}
+        </h2>
+        <button data-do="dismiss" class="plain" aria-label="Close dialog" innerHTML={icon('x')} />
+      </div>
+      {props.data.kind === 'setup' && <Setup data={props.data} />}
+      {props.data.kind === 'guide' && <Guide data={props.data} articles={props.articles} />}
+      {props.data.kind === 'grant' && (
+        <>
+          <p>Give this token only to your local agent adapter. Anyone who has it can use the grant.</p>
+          <label>
+            Private investigator token
+            <input readonly value={props.data.grant} />
+          </label>
+          <p>Set TELL_INVESTIGATOR_TOKEN for the adapter. Revoke access from the Agent tab.</p>
+        </>
+      )}
+      {props.data.kind === 'incidents' && (
+        <>
+          {props.data.incidents.length ? (
+            props.data.incidents.map((i) => (
+              <button data-do="locate" data-id={i.id}>
+                {i.text}
+              </button>
+            ))
+          ) : (
+            <p>No sightings.</p>
+          )}
+          {props.data.reports.map((zone) => (
+            <p>Disturbance reported in zone {zone}.</p>
+          ))}
+          <p>Past sightings are unconfirmed. Scout the area for a current report.</p>
+        </>
+      )}
+    </>
+  );
+}

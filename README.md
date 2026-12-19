@@ -4,11 +4,15 @@ Defend five settlements through a twelve-hour day. Spend limited orders on scout
 
 ## Play in the browser
 
-Install [uv](https://docs.astral.sh/uv/) for Python and [rustup](https://rustup.rs/) for Rust. Run the following command at the repository root. The first launch installs the Python dependencies from [uv.lock](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml).
+Use Node 24 with npm, [uv](https://docs.astral.sh/uv/) for the room API and [rustup](https://rustup.rs/) for Rust. From the repository root, install the locked packages and build the Astrok frontend once. Rebuild after changing the game interface or field guide.
 
 ```sh
-uv run --locked python tools/serve.py
+npm ci --prefix web --ignore-scripts
+npm --prefix web run build
+npm --prefix web start
 ```
+
+On subsequent runs use `npm --prefix web start`. This starts the frontend and launches the local API through uv. The first launch installs [Python dependencies](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml). Use `npm --prefix web start -- --port 8860` for another port.
 
 Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
 
@@ -21,9 +25,11 @@ A **Patrol** listens for attacks this hour. An active **lookout** listens each h
 - **Co-op** gives two seats the same public board. Open a second tab on the same machine and join with the invitation. Seats take turns after each command.
 - **Agent** plays one command at a time. Compare Mixed with Save investigation orders. External clients can take an [unranked MCP seat](docs/agent.md).
 
-For optional delegation, launch with `uv run --locked python tools/serve.py --pdp`. In Solo, open **Agent → Grant investigator access**. A [local investigator](docs/agent.md#delegate-investigations) can read the board during hours 3–5 and spend up to two orders on investigations. You keep the ballot. Only this optional worker needs Git read access to the private `f1b0-gh/lo-commons` repository to fetch `lo-pdp` on first build.
+Open the [field guide](http://127.0.0.1:8859/guide/) to search the rules. The same [Markdown sources](web/knowledge) supply the in-game help and the [OKF manifest](http://127.0.0.1:8859/okf/manifest.json). Select **Why this risk?** under a Close order to read the explanation without leaving the board.
 
-For a first practice day, choose **Quiet** to learn containment or **Rescue** to handle new incidents without an opponent.
+For optional delegation, launch with `npm --prefix web start -- --pdp`. In Solo, open **Agent → Grant investigator access**. A [local investigator](docs/agent.md#delegate-investigations) can read the board during hours 3–5 and spend up to two orders on investigations. You keep the ballot. Only this optional worker needs Git read access to the private `f1b0-gh/lo-commons` repository to fetch `lo-pdp` on first build.
+
+Try [An approach to I3](http://127.0.0.1:8859/practice/) for a reproducible opening in a separate tab. For a first practice day, choose **Quiet** to learn containment or **Rescue** to handle new incidents without an opponent.
 
 The server binds to loopback. Reloading the tab recovers the seat. The private SQLite store lives in `.tell/` and seat tokens are in tab session storage. Treat both as private. This pilot has no public matchmaking or ranking.
 
@@ -103,12 +109,13 @@ Run `tools/verify_pdp.sh` to check the optional local policy worker, delegated o
 
 For direct checks of Rust gameplay functions, [install the pinned Charon toolchain](docs/formal-v2.md#direct-rust-proofs) and run `tools/verify_rust.sh`. This regenerates the Aeneas translation and checks the proofs against Tell’s Lean model.
 
-For the browser suite, build the release engine and install the locked test dependency. Use Node 22 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
+For the browser suite, build the release engine and the frontend. Use Node 24 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
 
 ```sh
 cargo build --locked --release --bin table
 npm ci --prefix web --ignore-scripts
 npm --prefix web run build
+npm --prefix web test
 npm --prefix web run test:e2e
 ```
 

@@ -1,1 +1,4 @@
 /node_modules/
+/.astro/
+/.generated/
+/dist/

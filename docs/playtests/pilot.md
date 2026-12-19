@@ -10,7 +10,7 @@ Invite eight first-time players for two short sessions each. Allow 15–20 minut
 
 ## Setup
 
-Start the local browser game from the repository root with `uv run --locked python tools/serve.py`. Use a fresh browser session per participant. Under **Tell**, select **Val d’Arven**, **Solo**, **Trail**, then expand **Practice seed**. Under **Field guide**, turn off tips and estimates for the first session. Turn them on for the second session. Keep the device and input method constant within a pair. Ask participants to play without using Agent.
+[Build the browser game](../../README.md#play-in-the-browser) and start it from the repository root with `npm --prefix web start`. Use a fresh browser session per participant. Under **Tell**, select **Val d’Arven**, **Solo**, **Trail**, then expand **Practice seed**. Under **Field guide**, turn off tips and estimates for the first session. Turn them on for the second session. Keep the device and input method constant within a pair. Ask participants to play without using Agent.
 
 | Participant codes | Session one | Session two |
 | --- | --- | --- |

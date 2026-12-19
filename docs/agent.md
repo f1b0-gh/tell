@@ -1,12 +1,12 @@
 # Tell local practice agent
 
-Run the loopback server with `uv run --locked python tools/serve.py`. Start `uv run --locked python tools/agent.py` as a stdio MCP server in the same checkout. Both accept `--port`. Each adapter process holds a single seat in memory. Give an agent only the protocol connection. A local operator with file access can read the private database.
+For a shared browser session, [build the frontend](../README.md#play-in-the-browser) and run `npm --prefix web start`. For an API-only session, run `uv run --locked python tools/serve.py`. Choose one launcher per port. Start `uv run --locked python tools/agent.py` as a stdio MCP server in the same checkout. Both accept `--port`. Each adapter process holds a single seat in memory. Give an agent only the protocol connection. A local operator with file access can read the private database.
 
 ## Delegate investigations
 
 The optional worker uses [`lo-pdp` with its Dogwood feature](https://github.com/f1b0-gh/lo-commons/tree/98f96ff9eacae0f6696897551bcb55a95236d739/crates/lo-pdp). Fetching the [pinned revision](../tools/pdp/Cargo.toml) requires Git read access to the private `f1b0-gh/lo-commons` repository. Set `CARGO_NET_GIT_FETCH_WITH_CLI=true` to use your configured Git credentials if needed. Ordinary play and the main verification workflow work independently of this repository.
 
-1. Start `uv run --locked python tools/serve.py --pdp` and open [Tell](http://127.0.0.1:8859/). Choose **Solo**. The first run builds a separate Rust policy decision point (PDP).
+1. Start `npm --prefix web start -- --pdp` and open [Tell](http://127.0.0.1:8859/). Choose **Solo**. The first run builds a separate Rust policy decision point (PDP).
 2. Before the end of hour 5, select **Agent → Grant investigator access**. Give the private token to the adapter through its `TELL_INVESTIGATOR_TOKEN` environment variable. Keep the token out of prompts and command history. For a local Bash session, use the commands below.
 3. During hours 3, 4 and 5, the adapter exposes `read_manual`, `observe` and `act`. Copy an available `{"Investigate":0}` command from the current action list. Use the current revision and reuse the same request ID on a retry. The two successful investigations share the player's order pool. After the second, the agent can still observe until the end of hour 5.
 4. Choose **Revoke for the rest of this game** to stop access immediately. A room has one grant. Showing its token again preserves the budget. A branch starts a separate solo room. Co-op and campaigns have no investigator grants.
@@ -34,6 +34,8 @@ Run the [policy tests](../tools/test_pdp.py) and the [browser checks](../web/tes
 ```bash
 tools/verify_pdp.sh
 npm ci --prefix web --ignore-scripts
+npm --prefix web run build
+npm --prefix web test
 TELL_PDP="${CARGO_TARGET_DIR:-$PWD/target}/debug/tell-pdp" npm --prefix web run test:e2e
 ```
 

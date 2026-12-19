@@ -47,3 +47,10 @@ open Tell
 #print axioms Tell.Trail.protected_never_flares
 #print axioms Tell.Trail.one_flare_window
 #print axioms Tell.Trail.shift_budget
+#print axioms Tell.Depth.no_third_barrier
+#print axioms Tell.Depth.silence_without_watch
+#print axioms Tell.Depth.one_reading
+#print axioms Tell.Depth.protected_never_flares
+#print axioms Tell.Depth.factor_bounds
+#print axioms Tell.Depth.shift_limit
+#print axioms Tell.Depth.rejected_unchanged

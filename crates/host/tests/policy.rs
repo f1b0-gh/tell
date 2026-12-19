@@ -153,12 +153,18 @@ fn paired_rows_are_deterministic_complete_and_replayed() -> Result<(), Box<dyn E
             assert!(decisions >= 2);
             assert_eq!(row["commands"], decisions);
             assert_eq!(row["replayed"], true);
-            assert_eq!(row["version"], 3);
+            assert_eq!(row["version"], 4);
             assert!(row["blocked"].is_u64() && row["flared"].is_u64());
-            assert_eq!(
-                row["warnings"].as_u64().is_some_and(|n| n > 0),
-                row["policy"] != "saved"
-            );
+            let surveyed = row["cases"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|c| c.get("warning").is_some())
+                .count();
+            assert_eq!(row["warnings"], surveyed);
+            if row["policy"] == "saved" {
+                assert_eq!(surveyed, 0);
+            }
             assert!(row["presence_brier"].is_number());
             assert!(row["cases"].as_array().is_some_and(|a| !a.is_empty()));
             policies.push(row["policy"].as_str().ok_or("missing policy")?.to_owned());
@@ -173,7 +179,21 @@ fn paired_rows_are_deterministic_complete_and_replayed() -> Result<(), Box<dyn E
 #[test]
 fn second_clue_can_reverse_patrol_even_with_an_earlier_trace() -> Result<(), Box<dyn Error>> {
     let p = builtin("valley")?;
-    let mut v = after_trace(&p);
+    // This historical trade-off predates the lookout's listening ability.
+    let mut v = Session::balanced(
+        &p,
+        Setup {
+            seed: 1,
+            scenario: Scenario::Mystery,
+        },
+    )?
+    .view();
+    let mut case = v.cases[0].clone();
+    case.spotted = 4;
+    case.handled = true;
+    case.clue = Some(Clue::Trace);
+    v.cases.push(case);
+    v.hour = 5;
     v.orders = 1;
     v.visibility = [6, 9, 6, 6, 0];
     let mut later = v.cases[1].clone();

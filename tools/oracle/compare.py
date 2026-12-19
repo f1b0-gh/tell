@@ -192,6 +192,69 @@ def trail_vectors(cmd):
     print("400 flare outcomes, 288 timing checks and 10 v3 budgets agree.")
 
 
+def depth_controls(cmd):
+    """Compare the two timed rulesets, including private and public state."""
+    totals = collections.Counter()
+    profiles, outcomes, readings = set(), set(), set()
+    changed = set()
+    with subprocess.Popen(cmd + ["--depth"], cwd=ROOT, stdout=subprocess.PIPE,
+                          text=True) as proc:
+        for line in proc.stdout:
+            trace = json.loads(line)
+            events = trace["events"]
+            version = trace["day"]["version"]
+            if version not in (3, 4) or events[-1]["after"]["phase"] != 2:
+                raise RuntimeError("unsupported or unfinished timed day")
+            if trace["day"]["home"] is not None:
+                profiles.add(trace["day"]["profile"])
+            check(trace)
+            totals[version] += 1
+            totals["accepted"] += len(events)
+            totals["rankings"] += len(trace["ranking"])
+            final = events[-1]["extra"]
+            outcomes.update(s["result"] for s in final["spots"])
+            readings.update(r["heard"] for r in final["watch"])
+            if version == 3 and final["watch"]:
+                raise RuntimeError("v3 received a watch reading")
+            for index, event in enumerate(events):
+                totals["rejected"] += len(event["probes"])
+                x = event["extra"]
+                # Change one actual assertion at a time. Exercise positive
+                # evidence instead of only mutating empty default states.
+                for field in ("watch", "spots", "built", "attention", "evidence", "reports"):
+                    if field in changed or not x[field]:
+                        continue
+                    if field in ("attention", "reports") and not any(x[field]):
+                        continue
+                    if field == "evidence" and not any(c["warning"] for c in x[field]):
+                        continue
+                    forged = copy.deepcopy(trace)
+                    replacement = forged["events"][index]["extra"]
+                    if field == "watch":
+                        replacement[field][-1]["heard"] = not x[field][-1]["heard"]
+                    elif field == "built":
+                        replacement[field] = 0
+                    elif field == "evidence":
+                        next(c for c in replacement[field] if c["warning"])["warning"]["due"] += 1
+                    elif field == "spots":
+                        replacement[field].pop()
+                    else:
+                        replacement[field] = [type(v)() for v in x[field]]
+                    check(forged, index, "depth")
+                    changed.add(field)
+        if proc.wait():
+            raise RuntimeError("timed trace generator failed")
+    if (totals[3] != 56 or totals[4] != 56 or len(changed) != 6
+            or outcomes != {"Cold", "Blocked", "Occupied", "Flared"}
+            or readings != {False, True} or totals["rankings"] != 112 * 7
+            or profiles != {None, "Opportunist", "Demonstrative", "Infiltrated", "Targeted"}):
+        raise RuntimeError(f"incomplete depth coverage {totals} {changed} {outcomes} {readings} {profiles}")
+    print(f"56 v3 and 56 v4 days, {totals['accepted']} projected transitions and legal action "
+          f"lists, {totals['rejected']} rejections, {totals['rankings']} score comparisons agree.")
+    print("All four Trail profiles, all four landing results, both watch readings "
+          "and six timed mutation controls passed.")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", type=int, default=8)
@@ -203,6 +266,7 @@ def main():
            "--features", "formal", "--bin", "traces", "--", str(args.seeds)]
     trail_vectors(cmd[:-1])
     boundary_controls()
+    depth_controls(cmd[:-1])
     coverage = collections.Counter()
     rejected = collections.Counter()
     risky = 0

@@ -9,6 +9,7 @@ pub struct PlayerView<'p> {
     pub phase: Phase,
     pub hour: u8,
     pub spot_chance: u8,
+    pub briefing: Option<Briefing>,
     pub order_limit: u8,
     pub barriers_left: Option<u8>,
     pub orders: u8,
@@ -38,6 +39,7 @@ impl<'p> Game<'p> {
         PlayerView {
             pack: self.pack,
             scenario: s.setup.scenario,
+            briefing: s.briefing.clone(),
             phase: s.phase,
             hour: s.hour,
             order_limit: if self.spotting { ORDER_LIMIT } else { 5 },

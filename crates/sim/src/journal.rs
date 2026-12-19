@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 const CLASSIC: u16 = 2;
-const VERSION: u16 = 3;
+const BALANCED: u16 = 3;
+const VERSION: u16 = 4;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Journal {
@@ -32,6 +33,12 @@ pub struct Entry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event: Option<Event>,
     pub after: String,
+}
+#[cfg(feature = "formal")]
+impl Journal {
+    pub(crate) fn carried(&self) -> bool {
+        self.carry.is_some()
+    }
 }
 pub struct Session<'a> {
     game: Game<'a>,
@@ -76,6 +83,10 @@ impl<'a> Session<'a> {
         };
         Self::start(pack, setup, version, None)
     }
+    /// Reconstruct the v3 dawn, including for campaigns started under those rules.
+    pub fn balanced(pack: &'a Pack, setup: Setup) -> Result<Self, ReplayError> {
+        Self::start(pack, setup, BALANCED, None)
+    }
     pub fn classic(pack: &'a Pack, setup: Setup) -> Result<Self, ReplayError> {
         Self::start(pack, setup, CLASSIC, None)
     }
@@ -90,10 +101,15 @@ impl<'a> Session<'a> {
                 pack.legacy.clone().ok_or(ReplayError::Pack)?
             }
             CLASSIC => pack.digest().to_owned(),
-            VERSION if Game::spotting(pack, setup) => pack.digest().to_owned(),
+            BALANCED | VERSION if Game::spotting(pack, setup) => pack.digest().to_owned(),
             _ => return Err(ReplayError::Version),
         };
-        let mut game = Game::with_rules(pack, setup, version == VERSION);
+        let rules = match version {
+            BALANCED => state::Rules::Balanced,
+            VERSION => state::Rules::Strategic,
+            _ => state::Rules::Classic,
+        };
+        let mut game = Game::with_rules(pack, setup, rules);
         if let Some(c) = &carry {
             if setup.scenario != Scenario::Trail
                 || !(2..=3).contains(&c.day)

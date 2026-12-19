@@ -21,7 +21,7 @@ fn trail_opener_has_two_independent_observations() {
     let pair = c.lead.unwrap();
     assert!(pair[0] < pair[1] && pair[1] < 5);
     assert!(s.submit(Investigate(0)).is_err());
-    assert_eq!(s.journal().version, 3);
+    assert_eq!(s.journal().version, 4);
     assert_eq!(s.view(), replay(&p, s.journal()).unwrap().view());
 }
 #[test]
@@ -190,7 +190,7 @@ fn survey_is_a_timed_choice_not_a_free_barrier() {
         scenario: Scenario::Trail,
     };
     let mut s = Session::new(&p, setup).unwrap();
-    assert_eq!(s.journal().version, 3);
+    assert_eq!(s.journal().version, 4);
     assert_eq!(
         (s.view().orders, s.view().ranged, s.view().barriers_left),
         (4, 4, Some(2))
@@ -285,16 +285,44 @@ fn archived_balanced_day_matches_live_play_and_every_fork() {
     assert_eq!(source.version, 3);
     assert_eq!(session.view().phase, Phase::Revealed);
     assert!(!session.game().result().unwrap().spots.is_empty());
-    assert_eq!(
-        play(&pack, source.setup, Policy::Mixed)
-            .unwrap()
-            .journal()
-            .head,
-        source.head
-    );
+    let mut original = Session::balanced(&pack, source.setup).unwrap();
+    while original.game().result().is_none() {
+        original
+            .submit(decide(&original.view(), Policy::Mixed))
+            .unwrap();
+    }
+    assert_eq!(original.journal().head, source.head);
+    assert!(session.view().briefing.is_none());
+    assert_eq!(session.successor(&pack).unwrap().journal().version, 3);
     for (i, entry) in source.entries.iter().enumerate() {
         let mut branch = session.fork(i).unwrap();
         branch.submit(entry.command.clone()).unwrap();
         assert_eq!(branch.journal().head, entry.after);
     }
+}
+
+#[test]
+fn archived_strategic_day_matches_live_play_and_every_fork() {
+    let source: Journal =
+        serde_json::from_slice(include_bytes!("../../../fixtures/replay/v4.json")).unwrap();
+    let pack = builtin("valley").unwrap();
+    let session = replay(&pack, &source).unwrap();
+    assert_eq!(source.version, 4);
+    assert_eq!(session.view().phase, Phase::Revealed);
+    assert!(!session.view().briefing.unwrap().watch.is_empty());
+    let mut original = Session::new(&pack, source.setup).unwrap();
+    while original.game().result().is_none() {
+        original
+            .submit(decide(&original.view(), Policy::Mixed))
+            .unwrap();
+    }
+    assert_eq!(original.journal().head, source.head);
+    for (i, entry) in source.entries.iter().enumerate() {
+        let mut branch = session.fork(i).unwrap();
+        branch.submit(entry.command.clone()).unwrap();
+        assert_eq!(branch.journal().head, entry.after);
+    }
+    let mut forged = source;
+    forged.version = 3;
+    assert!(replay(&pack, &forged).is_err());
 }

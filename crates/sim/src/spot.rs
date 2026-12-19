@@ -42,8 +42,8 @@ pub(crate) fn scheduled(dawn: bool, start: u8, hour: u8) -> bool {
     hour < HOURS && due(dawn, start) == hour
 }
 
-pub(crate) fn landing(roll: u32, clear: bool, barrier: bool) -> SpotResult {
-    if roll >= u32::from(SPOT_CHANCE) {
+pub(crate) fn landing(roll: u32, chance: u8, clear: bool, barrier: bool) -> SpotResult {
+    if roll >= u32::from(chance) {
         SpotResult::Cold
     } else if !clear {
         SpotResult::Occupied
@@ -70,12 +70,7 @@ impl Game<'_> {
         let root = self.s.roots[index];
         let recurrence =
             usize::from(index != 0 && root.hour == 1 && root.cell == self.pack.opening);
-        let mut ring: Vec<_> = (0..SIZE)
-            .filter(|&id| distance(root.cell, id) == 3)
-            .collect();
-        // A follow-up incident is most likely on the populated approaches.
-        ring.sort_by_key(|&id| self.pack.settlements.iter().map(|&s| distance(s, id)).min());
-        ring.truncate(5);
+        let ring = self.pack.approaches(root.cell);
         if ring.len() < 3 {
             return None;
         }
@@ -115,8 +110,15 @@ impl Game<'_> {
                 .dice
                 .roll(Domain::Spark, warning.due, root.cell, warning.cell, 100);
             let id = warning.cell;
+            let chance = self
+                .s
+                .briefing
+                .as_ref()
+                .filter(|_| index == 0)
+                .map_or(SPOT_CHANCE, |b| b.opening_chance);
             let result = landing(
                 roll,
+                chance,
                 self.s.board[id] == Occupancy::Clear,
                 self.s.barriers[id],
             );
@@ -140,5 +142,19 @@ impl Tuning {
             u16::from(self.natural) * scale,
             u16::from(self.accident) * scale,
         )
+    }
+}
+
+impl Pack {
+    /// Public potential landings, ordered independently of the sign and seed.
+    pub fn approaches(&self, source: Cell) -> Vec<Cell> {
+        if source >= SIZE {
+            return Vec::new();
+        }
+        let mut ring: Vec<_> = (0..SIZE).filter(|&id| distance(source, id) == 3).collect();
+        // A follow-up incident is most likely on the populated approaches.
+        ring.sort_by_key(|&id| self.settlements.iter().map(|&s| distance(s, id)).min());
+        ring.truncate(5);
+        ring
     }
 }

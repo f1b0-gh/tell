@@ -10,6 +10,7 @@ cargo test --locked --workspace --features formal
 cargo test --locked --offline --manifest-path vendor/libara/Cargo.toml
 python3 tools/check_decision.py
 python3 tools/experiment/test_analyze.py
+python3 tools/experiment/test_depth.py
 python3 tools/oracle/compare.py
 axioms=$(cd lean && lake env lean Check.lean)
 printf '%s\n' "$axioms"
@@ -22,7 +23,7 @@ target=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'impo
 export TELL_ENGINE="$target/release/table"
 python3 tools/test_serve.py
 python3 tools/test_agent.py
-for journal in fixtures/replay/{v1,v2,v3}.json; do
+for journal in fixtures/replay/{v1,v2,v3,v4}.json; do
     "$target/release/tell" replay "$journal"
 done
 "$target/release/dst" --seeds 0..10 --scenario mystery

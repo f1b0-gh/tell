@@ -178,6 +178,8 @@ async function flare(p) {
   assert.equal(opening.view.orders,4);
   assert.equal(opening.view.barriers_left,2);
   assert.equal(opening.view.spot_chance,35);
+  assert.equal(opening.view.briefing.opening_chance,65);
+  assert.match(await p.locator('#panel').innerText(),/Opening flare · 65%/);
   await pick(p,'Close');
   const handled = await command(p,'commit');
   assert(!handled.view.cases[0].warning);
@@ -187,7 +189,7 @@ async function flare(p) {
   assert.equal(due,2);
   assert.equal(report.view.orders,2);
   assert(!report.canAdvance);
-  assert.match(await p.locator('#panel').innerText(),/35% if clear and unprotected/);
+  assert.match(await p.locator('#panel').innerText(),/65% if clear and unprotected/);
   assert(!report.view.barriers[cell]);
   await press(p,'protect');
   assert.equal(await p.inputValue('#site'),String(cell));
@@ -197,6 +199,18 @@ async function flare(p) {
   assert.equal(result.view.barriers_left,1);
   await tab(p,'cases');
   assert.match(await p.locator('#panel').innerText(),/protected by a barrier/);
+  await tab(p,'orders');
+  await pick(p,'Patrol');
+  const monitoring = await command(p,'commit');
+  assert(monitoring.listening && !monitoring.canAdvance);
+  const next = await command(p,'end');
+  const reading = next.view.briefing.watch;
+  assert.equal(reading.length,1);
+  assert.equal(reading[0].hour,1);
+  await tab(p,'cases');
+  const text = await p.locator('#panel').innerText();
+  assert(text.includes(reading[0].heard ? 'Hour 1 · Signal' : 'Hour 1 · Quiet'));
+  assert(text.includes('Signs alone'));
 }
 async function loss(p) {
   let data = await start(p,'solo','trail',0);

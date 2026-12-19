@@ -10,6 +10,8 @@ structure Event where
   probes : List Probe
   choices : List Tell.Command
   after : Snapshot
+  rolls : Option Depth.Rolls := none
+  extra : Option Depth.Extra := none
   deriving FromJson
 structure Comparison where
   other : Score
@@ -19,6 +21,8 @@ structure Trace where
   opening : Nat
   openingOrigin : Origin
   initial : Snapshot
+  day : Option Depth.Day := none
+  initial_extra : Option Depth.Extra := none
   geometry : Geometry
   events : List Event
   ranking : List Comparison
@@ -26,21 +30,39 @@ structure Trace where
 
 def checkTrace (t : Trace) : Except String Nat := do
   let mut s := dawn t.opening t.openingOrigin t.geometry
+  let mut extra : Option Depth.Extra := none
+  if let some d := t.day then
+    if ![3,4].contains d.version then throw "unsupported depth version"
+    let (initial, state) := Depth.dawn t.opening t.openingOrigin t.geometry d
+    s := initial
+    extra := some state
+  if extra != t.initial_extra then throw "invalid initial depth state"
   if t.openingOrigin == .Hostile || t.opening >= 127 || s != t.initial then throw "invalid dawn"
   let mut count := 0
   if t.events.isEmpty then throw "empty trace"
   for e in t.events do
     let v := project s
-    let choices := legalActions v t.geometry
+    let built := (extra.map Depth.Extra.built).getD 0
+    let choices := (legalActions v t.geometry).filter fun c => !Depth.exhausted built c
     if choices != e.choices then
       throw s!"command {count} field choices expected {repr e.choices} computed {repr choices}"
     for p in e.probes do
-      let result := validate v t.geometry p.command
+      let result := Depth.check v t.geometry built p.command
       if result != some p.reason then
         throw s!"command {count} field rejection for {repr p.command} expected {repr p.reason} computed {repr result}"
-    if let some reason := validate v t.geometry e.command then
+    if let some reason := Depth.check v t.geometry built e.command then
       throw s!"command {count} field legality rejected {repr e.command} with {repr reason}"
-    let actual := step s ⟨e.draws, e.command, t.geometry⟩
+    let input : Input := ⟨e.draws, e.command, t.geometry⟩
+    let actual ← match t.day, extra, e.rolls with
+      | none, none, none => pure (step s input, none)
+      | some d, some x, some r =>
+        let (next, y) := Depth.step d s x input r
+        pure (next, some y)
+      | _, _, _ => throw s!"command {count} field depth missing inputs"
+    extra := actual.2
+    if extra != e.extra then
+      throw s!"command {count} field depth expected {repr e.extra} computed {repr extra}"
+    let actual := actual.1
     if remaining actual >= remaining s then throw s!"no progress on command {count}"
     if actual != e.after then
       let expected := toJson e.after

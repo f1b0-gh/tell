@@ -4,6 +4,13 @@ use crate::{
 };
 use serde::Serialize;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Rules {
+    Classic,
+    Balanced,
+    Strategic,
+}
+
 #[derive(Clone)]
 pub struct Game<'a> {
     pub(crate) pack: &'a Pack,
@@ -43,13 +50,24 @@ pub(crate) struct State {
     pub outcome: Option<Outcome>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub spots: Vec<Spot>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub briefing: Option<Briefing>,
 }
 
 impl<'a> Game<'a> {
     pub fn new(pack: &'a Pack, setup: Setup) -> Self {
-        Self::with_rules(pack, setup, Self::spotting(pack, setup))
+        Self::with_rules(
+            pack,
+            setup,
+            if Self::spotting(pack, setup) {
+                Rules::Strategic
+            } else {
+                Rules::Classic
+            },
+        )
     }
-    pub(crate) fn with_rules(pack: &'a Pack, setup: Setup, spotting: bool) -> Self {
+    pub(crate) fn with_rules(pack: &'a Pack, setup: Setup, rules: Rules) -> Self {
+        let spotting = rules != Rules::Classic;
         let dice = Dice::new(setup.seed);
         let opponent = (matches!(setup.scenario, Scenario::Mystery | Scenario::Trail)
             && dice.roll(Domain::Presence, 0, 0, 0, 3) != 0)
@@ -89,6 +107,7 @@ impl<'a> Game<'a> {
             decisions: vec![],
             outcome: None,
             spots: Vec::new(),
+            briefing: (rules == Rules::Strategic).then(|| Briefing::new(&dice)),
         };
         let origin = if dice.roll(Domain::Opening, 0, 0, 0, 2) == 0 {
             Origin::Natural
@@ -96,6 +115,9 @@ impl<'a> Game<'a> {
             Origin::Accidental
         };
         s.ignite(pack.opening, origin);
+        if let Some(b) = &s.briefing {
+            s.board[pack.opening] = Occupancy::Fire(0, b.intensity);
+        }
         s.see(pack.opening);
         s.observe_base(pack);
         Self {
@@ -208,6 +230,23 @@ impl Game<'_> {
         };
         if b.barriers_built != built || built > BARRIER_LIMIT || !b.spots.starts_with(&a.spots) {
             return Err("barrier or flare history");
+        }
+        match (&a.briefing, &b.briefing) {
+            (None, None) => {}
+            (Some(old), Some(new)) => {
+                let recording = matches!(cmd, Command::EndHour)
+                    && a.hour < HOURS
+                    && (a.units[2].active().is_some() || a.watched.contains(&true));
+                if old.intensity != new.intensity
+                    || old.opening_chance != new.opening_chance
+                    || !new.watch.starts_with(&old.watch)
+                    || new.watch.len() != old.watch.len() + usize::from(recording)
+                    || (recording && new.watch.last().map(|r| r.hour) != Some(a.hour))
+                {
+                    return Err("invalid briefing");
+                }
+            }
+            _ => return Err("invalid briefing"),
         }
         if b.ranged > a.ranged
             || b.close > a.close

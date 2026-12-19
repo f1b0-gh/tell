@@ -36,6 +36,35 @@ fn main() -> Result<(), Box<dyn Error>> {
         out.flush()?;
         return Ok(());
     }
+    if argument == "--depth" {
+        for name in ["valley", "test-basin"] {
+            let p = builtin(name)?;
+            for seed in [0, 1, 2, 3, 4, 5, 11] {
+                for scenario in [Scenario::Trail, Scenario::Mystery] {
+                    let setup = Setup { seed, scenario };
+                    for policy in [Policy::Mixed, Policy::Wait] {
+                        for mut s in [Session::balanced(&p, setup)?, Session::new(&p, setup)?] {
+                            while s.game().result().is_none() {
+                                s.submit(decide(&s.view(), policy))?;
+                            }
+                            let trace = formal::depth_trace(
+                                format!(
+                                    "v{}/{name}/{scenario:?}/{policy:?}/{seed}",
+                                    s.journal().version
+                                ),
+                                &p,
+                                s.journal(),
+                            )?;
+                            serde_json::to_writer(&mut out, &trace)?;
+                            writeln!(out)?;
+                        }
+                    }
+                }
+            }
+        }
+        out.flush()?;
+        return Ok(());
+    }
     let count: u64 = argument.parse()?;
     for name in ["valley", "test-basin"] {
         let p = builtin(name)?;

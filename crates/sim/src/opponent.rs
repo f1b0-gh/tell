@@ -106,6 +106,10 @@ impl Game<'_> {
                         }
                         weight = weight.saturating_mul(draw);
                     }
+                    if s.briefing.is_some() && !self.pack.data.tuning.fixed_targets {
+                        weight =
+                            weight.saturating_mul(self.pack.target_factor(id, s.post, &s.barriers));
+                    }
                     weights.push((id, weight));
                 }
             }
@@ -138,6 +142,42 @@ impl Game<'_> {
             }
             self.s.cooldown = true;
         }
+        self.listen(matches!(
+            decision.action,
+            Intent::Strike(_) | Intent::Deterred
+        ));
         self.s.decisions.push(decision);
+    }
+}
+
+impl Pack {
+    /// An opponent can see the post, settlements and constructed defences.
+    /// A barrier reduces the targeting bonus but cannot stop a direct strike.
+    pub fn target_factor(&self, id: Cell, post: Cell, barriers: &[bool]) -> u8 {
+        if post >= SIZE || id >= SIZE {
+            return 1;
+        }
+        priority(
+            distance(id, post) <= 1,
+            barriers.get(id) != Some(&false),
+            self.settlements.contains(&id),
+            self.settlements
+                .iter()
+                .any(|&v| distance(id, v) == 1 && barriers.get(v) == Some(&false)),
+        )
+    }
+}
+
+fn priority(near_post: bool, guarded: bool, settlement: bool, approach: bool) -> u8 {
+    if near_post {
+        if guarded { 3 } else { 12 }
+    } else if guarded {
+        1
+    } else if settlement {
+        6
+    } else if approach {
+        2
+    } else {
+        1
     }
 }

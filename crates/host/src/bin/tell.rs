@@ -8,7 +8,7 @@ use tell_sim::{Command::*, *};
 
 const HELP: &str = "Tell  ·  defend a valley for twelve hours
   tell play [--pack valley|test-basin|wildfire|network|frontier|planet] [--scenario trail|mystery|rescue|quiet] [--seed 19]
-            [--policy wait|response|mixed|blind|saved] [--save PATH]
+            [--policy wait|response|mixed|blind|saved|always|skip-dawn] [--save PATH]
   tell inspect --cell I3
   tell replay FILE [--pack valley|test-basin|wildfire|network|frontier|planet]
   tell resume FILE [--save NEW_PATH]
@@ -133,9 +133,27 @@ fn status(v: &PlayerView<'_>) {
     );
     if let Some(left) = v.barriers_left {
         println!(
-            "Barriers left this hour {left}  |  Early investigation marks a {}% flare risk. Protect a clear site in sight with prevent CELL.",
+            "Barriers left this hour {left}  |  Opening flare {}%  |  Later flares {}%. Investigate early, then prevent CELL to protect a clear site in sight.",
+            v.flare_chance(0),
             v.spot_chance
         );
+    }
+    if let Some(b) = &v.briefing {
+        let status = if v.listening() {
+            "listening"
+        } else if v.hour < HOURS && v.phase == Phase::Playing {
+            "patrol or keep an active lookout to listen"
+        } else {
+            "closed"
+        };
+        println!("Watch ({status}) · 80% detection, 5% false alarms");
+        for r in &b.watch {
+            println!(
+                "  Hour {} · {}",
+                r.hour,
+                if r.heard { "Signal" } else { "Quiet" }
+            );
+        }
     }
     print!("Post {}   ", label(v.post));
     for (i, u) in v.units.iter().enumerate() {
@@ -197,7 +215,8 @@ fn status(v: &PlayerView<'_>) {
                     "unprotected"
                 };
                 println!(
-                    "  Flare risk at {} at the end of hour {} · {state}",
+                    "  Flare risk {}% at {} at the end of hour {} · {state}",
+                    v.flare_chance(h),
                     label(w.cell),
                     w.due
                 );

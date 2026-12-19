@@ -1,0 +1,1276 @@
+{
+  "version": 4,
+  "pack": "5b84b9eab366b2afd5bcaf5181fdea9271c88443b41c44c5faeaacf33b812ca0",
+  "setup": {
+    "seed": 10,
+    "scenario": "Trail"
+  },
+  "entries": [
+    {
+      "command": {
+        "Close": [
+          84,
+          0,
+          72
+        ]
+      },
+      "event": {
+        "hour": 1,
+        "text": "Close response at I3 · contained",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 1,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          0,
+          0,
+          5,
+          0,
+          0
+        ]
+      },
+      "after": "38426fe332324aeda8e28ae714ecbc33ef59d25ed0df3fdf3ad27e39d93fe706"
+    },
+    {
+      "command": {
+        "Investigate": 0
+      },
+      "event": {
+        "hour": 1,
+        "text": "Case 0 investigated · flare risk at G6 in hour 2",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          0,
+          0,
+          5,
+          0,
+          0
+        ]
+      },
+      "after": "05cbe5ce9069434115cdafc0303aec1916a508d00dddd2464f60eacc2cbc049f"
+    },
+    {
+      "command": {
+        "Prevent": 62
+      },
+      "event": {
+        "hour": 1,
+        "text": "Barrier at G6",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          3,
+          0,
+          5,
+          0,
+          0
+        ]
+      },
+      "after": "6c430a7ad740774568062dceb268b60ffcf09ae04a6b2379a10c699f2fb0566d"
+    },
+    {
+      "command": {
+        "Prevent": 63
+      },
+      "event": {
+        "hour": 1,
+        "text": "Barrier at G7",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          6,
+          0,
+          5,
+          0,
+          0
+        ]
+      },
+      "after": "5cb4ffddaea5266ca10dec560d1cc209d605f4312e5c0a80b67efd71722a33b1"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 1,
+        "text": "Hour 2 opened · 4 orders",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          2,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "after": "aad48487f21ccdc21deef09f00bd88e1228b5dfc07b9ddd29c3969468357c272"
+    },
+    {
+      "command": {
+        "Patrol": 0
+      },
+      "event": {
+        "hour": 2,
+        "text": "Zone 0 patrolled · visibility 10",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          10,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "after": "ce68419ff18412c0c1a115e41a6b4734c93caf108c3776c7e927e7e15c9e416a"
+    },
+    {
+      "command": {
+        "Prevent": 51
+      },
+      "event": {
+        "hour": 2,
+        "text": "Barrier at F8",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "after": "4c41332f9fa421402b7809c20a97e79aab17a337554c66a821d5f8aeec1b807e"
+    },
+    {
+      "command": {
+        "Prevent": 50
+      },
+      "event": {
+        "hour": 2,
+        "text": "Barrier at F7",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          16,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "after": "4e33bf6330f8d05b0926a75eda0073b8c6152c1cce7eed7e35aa8eb3d7eca4f9"
+    },
+    {
+      "command": {
+        "Deploy": [
+          2,
+          28
+        ]
+      },
+      "event": {
+        "hour": 2,
+        "text": "Unit 2 deployed to D8",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          16,
+          3,
+          1,
+          0,
+          0
+        ]
+      },
+      "after": "e653b758ddd847cf3f45aef4f49fda54d2ba9291c0d927168406b104b4832420"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 2,
+        "text": "Hour 3 opened · 4 orders",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          12,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "after": "02e4d2d939e5d89f27463632eb323a7550591ebc1a70a029f936c734ecbc1d06"
+    },
+    {
+      "command": {
+        "Prevent": 64
+      },
+      "event": {
+        "hour": 3,
+        "text": "Barrier at G8",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          15,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "after": "74639bd69b2d2a0d981cef4d1ccc3cef1d94012fb625a358108299f10a6eb9aa"
+    },
+    {
+      "command": {
+        "Prevent": 75
+      },
+      "event": {
+        "hour": 3,
+        "text": "Barrier at H6",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          18,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "after": "9f469da3b5af8fa00bceb2ecf0617ce977e22a780bb5b371bac5b20b5635a7e7"
+    },
+    {
+      "command": {
+        "Deploy": [
+          0,
+          86
+        ]
+      },
+      "event": {
+        "hour": 3,
+        "text": "Unit 0 deployed to I5",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          18,
+          0,
+          3,
+          0,
+          0
+        ]
+      },
+      "after": "7d311d8510d924f0375336df331e2fc88713dd5b361c6e1d5ef012a72cf01fd4"
+    },
+    {
+      "command": {
+        "Observe": 0
+      },
+      "event": {
+        "hour": 3,
+        "text": "Unit 0 surveyed its surroundings",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          18,
+          0,
+          5,
+          0,
+          0
+        ]
+      },
+      "after": "599beb1084f2e223bdd7372dc9a86d2ec7ce6cab6848ef3860fb03186f1eb002"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 3,
+        "text": "Hour 4 opened · 4 orders",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          14,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "after": "f40dd9d8a80c18b0b627ea32eabdb70b544e2e4a6f18ac68bb64d7fc00641df3"
+    },
+    {
+      "command": {
+        "Prevent": 76
+      },
+      "event": {
+        "hour": 4,
+        "text": "Barrier at H7",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          17,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "after": "eea6b8dbb03396ab04af05facf2b729f582d992b254d21d1366dbc1b63e66000"
+    },
+    {
+      "command": {
+        "Prevent": 39
+      },
+      "event": {
+        "hour": 4,
+        "text": "Barrier at E8",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          17,
+          3,
+          1,
+          0,
+          0
+        ]
+      },
+      "after": "c5f03ce53bdd1886e464173e45fe476369500e2fe46327dab0f291a1c6014e37"
+    },
+    {
+      "command": {
+        "Observe": 0
+      },
+      "event": {
+        "hour": 4,
+        "text": "Unit 0 surveyed its surroundings",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          17,
+          3,
+          3,
+          0,
+          0
+        ]
+      },
+      "after": "f0c0b91e7a7a898e9b81e9189e8c72593e6eadd691f919b538b71d180177ffef"
+    },
+    {
+      "command": {
+        "Patrol": 2
+      },
+      "event": {
+        "hour": 4,
+        "text": "Zone 2 patrolled · visibility 11",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          17,
+          3,
+          11,
+          0,
+          0
+        ]
+      },
+      "after": "0819bee143c06ccfcf3bc80fc2bef3528f3bc2e2efaa0c2385adc4bcf4ead20e"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 4,
+        "text": "Hour 5 opened · 4 orders",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          0,
+          7,
+          0,
+          0
+        ]
+      },
+      "after": "f8d8aedb4f46f86163423d76b98d787143a2d471cdff10aa32bd94a53bb54b73"
+    },
+    {
+      "command": {
+        "Prevent": 19
+      },
+      "event": {
+        "hour": 5,
+        "text": "Barrier at C9",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          0,
+          7,
+          0,
+          3
+        ]
+      },
+      "after": "fa9ec45639cfe03209d24698f65b5b39ccf7865031d57448dbbfaa66298d2f86"
+    },
+    {
+      "command": {
+        "Prevent": 38
+      },
+      "event": {
+        "hour": 5,
+        "text": "Barrier at E7",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          3,
+          7,
+          0,
+          3
+        ]
+      },
+      "after": "81a5c633161f82d71bec89dc2a8d68e16f84fa2d521dce361aafe402809cd004"
+    },
+    {
+      "command": {
+        "Patrol": 2
+      },
+      "event": {
+        "hour": 5,
+        "text": "Zone 2 patrolled · visibility 15",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          3,
+          15,
+          0,
+          3
+        ]
+      },
+      "after": "74dd2891f3b4923fca5ca515df3017c9adf49e34c5d4cd4b48e6c6a8ea9b1b33"
+    },
+    {
+      "command": {
+        "Patrol": 1
+      },
+      "event": {
+        "hour": 5,
+        "text": "Zone 1 patrolled · visibility 11",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          11,
+          15,
+          0,
+          3
+        ]
+      },
+      "after": "2c44020efead96ac2195dd28896243e3f0f890c0ff9ebd4b77e19f3d90133cba"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 5,
+        "text": "Hour 6 opened · 4 orders · new cases 1",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 1,
+        "visibility": [
+          9,
+          7,
+          11,
+          0,
+          0
+        ]
+      },
+      "after": "ed12e546dee2864047148cead8a1548c5f2a4ed2cc45ccecd5d0344d4a73c15c"
+    },
+    {
+      "command": {
+        "Close": [
+          17,
+          0,
+          18
+        ]
+      },
+      "event": {
+        "hour": 6,
+        "text": "Close response at C7 · contained",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 1,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          9,
+          7,
+          11,
+          0,
+          5
+        ]
+      },
+      "after": "1711a374512141419678907bb47643f872c70910bac9d5862ac160ecf742d086"
+    },
+    {
+      "command": {
+        "Close": [
+          26,
+          1,
+          27
+        ]
+      },
+      "event": {
+        "hour": 6,
+        "text": "Close response at D6 · contained",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 1,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          9,
+          12,
+          11,
+          0,
+          5
+        ]
+      },
+      "after": "32fc5b870eeb5b4fd089390cd407b8a237e286899f1f007f0dc13062cdbd0de4"
+    },
+    {
+      "command": {
+        "Investigate": 1
+      },
+      "event": {
+        "hour": 6,
+        "text": "Case 1 investigated",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          9,
+          12,
+          11,
+          0,
+          5
+        ]
+      },
+      "after": "142d0bf3efdf51bcca3b76a4f58b25720e9dadc2efa27b999a51c33a408dae5a"
+    },
+    {
+      "command": {
+        "Prevent": 40
+      },
+      "event": {
+        "hour": 6,
+        "text": "Barrier at E9",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          9,
+          15,
+          11,
+          0,
+          5
+        ]
+      },
+      "after": "73ac75864360e125e196dfc1376f234fecf795e3891781621b3ef7e3fdbe9a23"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 6,
+        "text": "Hour 7 opened · 4 orders",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          5,
+          11,
+          7,
+          0,
+          1
+        ]
+      },
+      "after": "0abe1319c15a456be6918c85aab97dc1778e18aded2f7afb14589c80df56b52c"
+    },
+    {
+      "command": {
+        "Patrol": 0
+      },
+      "event": {
+        "hour": 7,
+        "text": "Zone 0 patrolled · visibility 13",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          11,
+          7,
+          0,
+          1
+        ]
+      },
+      "after": "3841f86fbb3e5ab3bf938dc02ec94ba46b01aaf4d37b0d063c9e897df80a31e9"
+    },
+    {
+      "command": {
+        "Deploy": [
+          1,
+          66
+        ]
+      },
+      "event": {
+        "hour": 7,
+        "text": "Unit 1 deployed to G10",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          11,
+          7,
+          3,
+          1
+        ]
+      },
+      "after": "4ab4540c944e9576c6c8029428191c21c286249f672dee1fcb7f71ccbc88716a"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "event": {
+        "hour": 7,
+        "text": "Unit 1 surveyed its surroundings · new cases 1",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 1,
+        "visibility": [
+          13,
+          11,
+          7,
+          5,
+          1
+        ]
+      },
+      "after": "70768ec398f8107220d98b70de3712c40c4a07a52be188e48565847331f12143"
+    },
+    {
+      "command": {
+        "Close": [
+          53,
+          0,
+          54
+        ]
+      },
+      "event": {
+        "hour": 7,
+        "text": "Close response at F10 · contained",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 1,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          11,
+          7,
+          10,
+          1
+        ]
+      },
+      "after": "36c119b7c12637487758093ab1b59000a6876fa19de2d236269df189461e4f81"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 7,
+        "text": "Hour 8 opened · 4 orders",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          9,
+          7,
+          3,
+          6,
+          0
+        ]
+      },
+      "after": "b36ad53f2a368860056e23043485b842cc41d4d77a2911f7b641c932d1fa88fe"
+    },
+    {
+      "command": {
+        "Investigate": 2
+      },
+      "event": {
+        "hour": 8,
+        "text": "Case 2 investigated · flare risk at G7 in hour 8",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          9,
+          7,
+          3,
+          6,
+          0
+        ]
+      },
+      "after": "1574669095003612f01de2ab242040d4d742e63ce7e8f1a2847c9eb67e604c7d"
+    },
+    {
+      "command": {
+        "Patrol": 3
+      },
+      "event": {
+        "hour": 8,
+        "text": "Zone 3 patrolled · visibility 14",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          9,
+          7,
+          3,
+          14,
+          0
+        ]
+      },
+      "after": "0f1bbc894020a5b324530d0b08c222b9cd5113c85c7da3a893cc56fcbaf43018"
+    },
+    {
+      "command": {
+        "Patrol": 1
+      },
+      "event": {
+        "hour": 8,
+        "text": "Zone 1 patrolled · visibility 15",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          9,
+          15,
+          3,
+          14,
+          0
+        ]
+      },
+      "after": "6247a5b0b9c308ad3fec6dd848a8377933a2191197d1be4d74990e2d693d1d77"
+    },
+    {
+      "command": {
+        "Patrol": 2
+      },
+      "event": {
+        "hour": 8,
+        "text": "Zone 2 patrolled · visibility 11",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          9,
+          15,
+          11,
+          14,
+          0
+        ]
+      },
+      "after": "69bd0347159c3d348f037081b90a2166cea0678f888c29ba8b8945ad110fbb55"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 8,
+        "text": "Hour 9 opened · 4 orders",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          5,
+          11,
+          7,
+          10,
+          0
+        ]
+      },
+      "after": "5b01c1026e70752de242af030612559bd00aea5dd12d2b9f1a3e86d073f4552a"
+    },
+    {
+      "command": {
+        "Patrol": 0
+      },
+      "event": {
+        "hour": 9,
+        "text": "Zone 0 patrolled · visibility 13",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          11,
+          7,
+          10,
+          0
+        ]
+      },
+      "after": "1b377ca5bfce6e563f7ca1f242b63d8a5b14d5ba2cd881a0d3671ae8c2c1a37f"
+    },
+    {
+      "command": {
+        "Patrol": 2
+      },
+      "event": {
+        "hour": 9,
+        "text": "Zone 2 patrolled · visibility 15",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          13,
+          11,
+          15,
+          10,
+          0
+        ]
+      },
+      "after": "c3149451adfbe64bec37a297dffb4c6bdd6a4725d6805fa680c850003b698362"
+    },
+    {
+      "command": {
+        "Resupply": 2
+      },
+      "event": {
+        "hour": 9,
+        "text": "Unit 2 resupplied",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          16,
+          11,
+          15,
+          10,
+          0
+        ]
+      },
+      "after": "9f26b3534191398def2bb87b6bfda916c7ff938ff198f8b7590254d66fab6084"
+    },
+    {
+      "command": {
+        "Deploy": [
+          2,
+          28
+        ]
+      },
+      "event": {
+        "hour": 9,
+        "text": "Unit 2 deployed to D8",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          16,
+          14,
+          15,
+          10,
+          0
+        ]
+      },
+      "after": "39fa62bf6ee731c800d060ac25c5d1acf1b287eab9da1601d917c24224eb45cb"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 9,
+        "text": "Hour 10 opened · 4 orders",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          12,
+          10,
+          11,
+          6,
+          0
+        ]
+      },
+      "after": "cac21fd8119cd8211cc43aa7ed0fdc7ac51cb5171b0b2a54122f9ea242af8b1a"
+    },
+    {
+      "command": {
+        "Ranged": 17
+      },
+      "event": {
+        "hour": 10,
+        "text": "Ranged response at C7 · contained",
+        "orders_left": 3,
+        "ranged_spent": 1,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          12,
+          10,
+          11,
+          6,
+          4
+        ]
+      },
+      "after": "3f55b9a7ffab3c461cf1f66f6ca00f93a85be6735beb4d7c040b0458bad6f09a"
+    },
+    {
+      "command": {
+        "Patrol": 3
+      },
+      "event": {
+        "hour": 10,
+        "text": "Zone 3 patrolled · visibility 14",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          12,
+          10,
+          11,
+          14,
+          4
+        ]
+      },
+      "after": "f178387399d9c88e863e10e9f3dbdad7b43822fbcb42ae59fd5c28ed89fba5bf"
+    },
+    {
+      "command": {
+        "Patrol": 4
+      },
+      "event": {
+        "hour": 10,
+        "text": "Zone 4 patrolled · visibility 12",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          12,
+          10,
+          11,
+          14,
+          12
+        ]
+      },
+      "after": "bd8a4cd0dc9cad5a9d239010995d975ab74e236cef31dca3b4a13b88070f2895"
+    },
+    {
+      "command": {
+        "Prevent": 10
+      },
+      "event": {
+        "hour": 10,
+        "text": "Barrier at B9",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          12,
+          10,
+          11,
+          14,
+          15
+        ]
+      },
+      "after": "5a34faffc7d82e0aea26a5f063ba081a81777794361d02d4f20a5d30777359f1"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 10,
+        "text": "Hour 11 opened · 4 orders",
+        "orders_left": 4,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          8,
+          6,
+          7,
+          10,
+          11
+        ]
+      },
+      "after": "0922e8eb5c6aa38848eaa387ffd9827d7bdc31033f9d0c68acb33349544465f1"
+    },
+    {
+      "command": {
+        "Patrol": 0
+      },
+      "event": {
+        "hour": 11,
+        "text": "Zone 0 patrolled · visibility 16",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          16,
+          6,
+          7,
+          10,
+          11
+        ]
+      },
+      "after": "c7297879917c3c7c590764b05e43d41ddae404898df3fa78d95c5ad11ddcdcd6"
+    },
+    {
+      "command": {
+        "Patrol": 1
+      },
+      "event": {
+        "hour": 11,
+        "text": "Zone 1 patrolled · visibility 14",
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          16,
+          14,
+          7,
+          10,
+          11
+        ]
+      },
+      "after": "2486088e2293a2db98688950ff4b9263ad72b5561b7861f8ffa97c36601f8c45"
+    },
+    {
+      "command": {
+        "Patrol": 2
+      },
+      "event": {
+        "hour": 11,
+        "text": "Zone 2 patrolled · visibility 15",
+        "orders_left": 1,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          16,
+          14,
+          15,
+          10,
+          11
+        ]
+      },
+      "after": "2a190aa3e80e63dc433b81be30ff24313b68c7e5673b86a5598c6c0dba9c91f8"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "event": {
+        "hour": 11,
+        "text": "Unit 1 surveyed its surroundings",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          16,
+          14,
+          15,
+          12,
+          11
+        ]
+      },
+      "after": "c1285d7626027580900eec6582e2ca9a8ad184305cad2d9ed85bfcec1c49f9e4"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 11,
+        "text": "Hour 12 opened · 3 orders",
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          12,
+          10,
+          11,
+          8,
+          7
+        ]
+      },
+      "after": "49767ceb1610883035a9713e6f38834267f5542edeef855d1fe3062b235d2ae0"
+    },
+    {
+      "command": "EndHour",
+      "event": {
+        "hour": 12,
+        "text": "Day ended · attribution open",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          12,
+          10,
+          11,
+          8,
+          7
+        ]
+      },
+      "after": "2ed299876f318b318521b770d8530f61a6c3a9a28d80245eb0e21febb76773ec"
+    },
+    {
+      "command": {
+        "Ballot": {
+          "present": true,
+          "calls": [
+            "Accidental",
+            "Accidental",
+            "Accidental"
+          ]
+        }
+      },
+      "event": {
+        "hour": 12,
+        "text": "Attribution locked",
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "close_spent": 0,
+        "casualties": 0,
+        "cases_found": 0,
+        "visibility": [
+          12,
+          10,
+          11,
+          8,
+          7
+        ]
+      },
+      "after": "7b947a47a012ef933bd399526dcee8817d6fbe9d9128c0e958e42f0370541bdb"
+    }
+  ],
+  "head": "7b947a47a012ef933bd399526dcee8817d6fbe9d9128c0e958e42f0370541bdb"
+}

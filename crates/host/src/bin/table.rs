@@ -91,6 +91,7 @@ fn begin(req: &Request) -> Result<Room, Failure> {
 
 fn quiet(v: &PlayerView<'_>) -> bool {
     v.phase == Phase::Playing
+        && !v.listening()
         && !v.cases.iter().any(|c| {
             c.warning
                 .is_some_and(|w| w.due >= v.hour && !v.barriers[w.cell])
@@ -185,10 +186,10 @@ fn verify_history(room: &Room) -> Result<Vec<Outcome>, Failure> {
         return Err(Failure::Invalid);
     }
     let mut current = map(&room.pack, 1)?;
-    let dawn = if first.version == 2 {
-        Session::classic(&current, first.setup)?
-    } else {
-        Session::new(&current, first.setup)?
+    let dawn = match first.version {
+        2 => Session::classic(&current, first.setup)?,
+        3 => Session::balanced(&current, first.setup)?,
+        _ => Session::new(&current, first.setup)?,
     };
     dawn.check_dawn(first)?;
     let mut history = Vec::new();
@@ -282,7 +283,7 @@ fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value,
         "severity": p.rules().effective_severity(v.hour, &v.barriers),
         "cells": cells, "actions": actions, "revision": room.journal.entries.len(),
         "at": s.journal().entries.len(), "outcome": outcome, "insights": insights,
-        "summary": summary, "canAdvance": can_advance
+        "summary": summary, "canAdvance": can_advance, "listening": v.listening()
     }))
 }
 fn safe_score(s: &Score) -> Value {

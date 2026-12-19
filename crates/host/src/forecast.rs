@@ -7,6 +7,7 @@ pub struct Forecast {
     pub mismatches: Vec<usize>,
     pub origins: Vec<[u16; 3]>,
     pub present: u16,
+    pub signs_only: u16,
     pub absent: u16,
     pub wait: u16,
     /// Home conditional on presence, in basis points.
@@ -64,7 +65,7 @@ fn rates(v: &PlayerView<'_>, handle: usize, observed: u8) -> [u64; 3] {
         },
     ]
 }
-pub(crate) fn presence(v: &PlayerView<'_>, informed: bool) -> u16 {
+fn sign_presence(v: &PlayerView<'_>, informed: bool) -> u16 {
     if !hostile_day(v) {
         return 0;
     }
@@ -85,12 +86,70 @@ pub(crate) fn presence(v: &PlayerView<'_>, informed: bool) -> u16 {
     }
     p as u16
 }
+/// Track absence plus available and cooling opponents for each possible profile.
+/// Attempt rates come from the pack. An unmonitored hour only advances the clock.
+/// Deterred attempts are approximated as entering cooldown, since the player
+/// does not know which homes had eligible targets at resolution.
+fn update_watch(v: &PlayerView<'_>, signs: u16) -> u16 {
+    let Some(b) = &v.briefing else { return signs };
+    if b.watch.is_empty() || !hostile_day(v) {
+        return signs;
+    }
+    let rates = if v.scenario == Scenario::Trail {
+        v.pack.rules().tuning.readiness
+    } else {
+        [4; 4]
+    };
+    // The signs and a reading can both concern the same attack. Temper the
+    // case likelihood as monitoring coverage grows instead of counting both fully.
+    let coverage = b.watch.len().min(11) as u64;
+    let prior = (u64::from(signs) * (16 - coverage) + 6667 * coverage) / 16;
+    let initial: [u64; 9] = std::array::from_fn(|i| match i {
+        0 => (10000 - prior) * 4,
+        1..=4 => prior,
+        _ => 0,
+    });
+    let Some(mut mass) = normalize(initial) else {
+        return signs;
+    };
+    for hour in 1..HOURS {
+        let signal = b.watch.iter().find(|r| r.hour == hour);
+        let likelihood = |p: u8| match signal {
+            None => 100,
+            Some(r) if r.heard => u64::from(p),
+            Some(_) => u64::from(100 - p),
+        };
+        let mut next = [0u64; 9];
+        next[0] = u64::from(mass[0]) * 10000 * likelihood(FALSE_ALARM);
+        for (i, &rate) in rates.iter().enumerate() {
+            let ready = u64::from(mass[i + 1]);
+            let resting = u64::from(mass[i + 5]);
+            let attempt = ready * 10000 / u64::from(rate);
+            next[i + 1] = ((ready + resting) * 10000 - attempt) * likelihood(FALSE_ALARM);
+            next[i + 5] = attempt * likelihood(DETECTION);
+        }
+        let Some(updated) = normalize(next) else {
+            return signs;
+        };
+        mass = updated;
+        if Some(hour) == b.watch.last().map(|r| r.hour) {
+            break;
+        }
+    }
+    10000 - mass[0]
+}
+
+pub(crate) fn presence(v: &PlayerView<'_>, informed: bool) -> u16 {
+    update_watch(v, sign_presence(v, informed))
+}
+
 pub fn forecast(v: &PlayerView<'_>) -> Forecast {
     assessment(v, true)
 }
 
 pub(crate) fn assessment(v: &PlayerView<'_>, informed: bool) -> Forecast {
-    let present = presence(v, informed);
+    let signs_only = sign_presence(v, informed);
+    let present = update_watch(v, signs_only);
     let mut mismatches = Vec::new();
     let origins: Vec<[u16; 3]> = v
         .cases
@@ -151,6 +210,7 @@ pub(crate) fn assessment(v: &PlayerView<'_>, informed: bool) -> Forecast {
     let (zone, _) = project(v, home, present, &targets(v, &[0; SIZE], 0));
     Forecast {
         mismatches,
+        signs_only,
         present,
         absent: 10000 - present,
         wait: present - zone.iter().sum::<u16>(),
@@ -179,11 +239,16 @@ fn targets(v: &PlayerView<'_>, damage: &[u64; SIZE], signal: u8) -> [Target; ZON
                 (terrain.value * 2 + terrain.access)
                     .saturating_sub(v.visibility[t.zone].saturating_add(signal)),
             );
-            weights[t.zone][id] = weight;
+            let factor = if v.briefing.is_some() && !v.pack.rules().tuning.fixed_targets {
+                v.pack.target_factor(id, v.post, &v.barriers)
+            } else {
+                1
+            };
+            weights[t.zone][id] = weight * u64::from(factor);
         }
     }
     std::array::from_fn(|z| {
-        // At most 127 weights of 9 and a maximum tactical cost of 94.
+        // At most 127 weights of 108 and a maximum tactical cost of 94.
         // The dot product fits u64. An empty zone contributes zero.
         match libara::weighted_loss(&weights[z], damage) {
             Ok(raw) => Target {

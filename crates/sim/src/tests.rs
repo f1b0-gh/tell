@@ -355,7 +355,7 @@ fn independent_draw_vectors() {
     use rng::Domain::*;
     let domains = [
         Presence, Home, Opening, Response, Clue, Natural, Accident, Ready, Attack, Spread, Contact,
-        Shift, Profile, Weak, Lead, Partner, Landing, Spark,
+        Shift, Profile, Weak, Lead, Partner, Landing, Spark, Dawn, Watch,
     ];
     type Vector = (u64, u8, u8, usize, usize, u32, u32, u32);
     let mut vectors: Vec<Vector> =
@@ -363,6 +363,12 @@ fn independent_draw_vectors() {
     vectors.extend(
         serde_json::from_slice::<Vec<Vector>>(include_bytes!(
             "../../../fixtures/replay/draws-v3.json"
+        ))
+        .unwrap(),
+    );
+    vectors.extend(
+        serde_json::from_slice::<Vec<Vector>>(include_bytes!(
+            "../../../fixtures/replay/draws-v4.json"
         ))
         .unwrap(),
     );
@@ -387,9 +393,14 @@ fn inquiry_locates_a_preexisting_hazard_and_a_barrier_stops_it() {
                 scenario: Scenario::Trail,
             },
         );
-        let cleared = game
+        let mut cleared = game
             .step(&Close(p.opening, 0, cell("I4").unwrap()))
             .unwrap();
+        if !cleared.view().cases[0].handled {
+            cleared = cleared
+                .step(&Close(p.opening, 1, cell("I4").unwrap()))
+                .unwrap();
+        }
         assert!(cleared.view().cases[0].warning.is_none());
         let report = cleared.step(&Investigate(0)).unwrap();
         let warning = report.view().cases[0].warning.unwrap();
@@ -510,5 +521,60 @@ fn audit_rejects_impossible_barrier_counts_budgets_and_rewritten_flare_history()
     assert_eq!(
         after_due.verify_next(&later, &EndHour),
         Err("barrier or flare history")
+    );
+}
+
+#[test]
+fn adversary_retargets_when_the_post_moves_without_reading_private_clues() {
+    let p = valley();
+    let mut g = Game::new(
+        &p,
+        Setup {
+            seed: 3,
+            scenario: Scenario::Trail,
+        },
+    );
+    g.s.opponent = Some(p.tiles[CENTER].zone);
+    g.s.trail.as_mut().unwrap().profile = Profile::Opportunist;
+    let weights = |g: &Game<'_>| g.opponent_view().weights;
+    let before = weights(&g);
+    g.s.roots[0].origin = Origin::Accidental;
+    g.s.cases[0].clue = Some(Clue::Trace);
+    assert_eq!(before, weights(&g));
+    g.s.post = cell("A7").unwrap();
+    assert_ne!(before, weights(&g));
+}
+
+#[test]
+fn watch_history_is_immutable_and_requires_monitoring() {
+    let p = valley();
+    let g = Game::new(
+        &p,
+        Setup {
+            seed: 3,
+            scenario: Scenario::Trail,
+        },
+    );
+    let mut broken = g.step(&EndHour).unwrap();
+    broken.s.briefing.as_mut().unwrap().watch.push(Reading {
+        hour: 1,
+        heard: false,
+    });
+    assert_eq!(g.verify_next(&broken, &EndHour), Err("invalid briefing"));
+    let patrol = g.step(&Patrol(0)).unwrap();
+    let after = patrol.step(&EndHour).unwrap();
+    patrol.verify_next(&after, &EndHour).unwrap();
+    assert_eq!(after.s.briefing.as_ref().unwrap().watch.len(), 1);
+    let mut forged = after.step(&EndHour).unwrap();
+    forged.s.briefing.as_mut().unwrap().watch[0].heard ^= true;
+    assert_eq!(
+        after.verify_next(&forged, &EndHour),
+        Err("invalid briefing")
+    );
+    let mut forged = after.step(&EndHour).unwrap();
+    forged.s.briefing.as_mut().unwrap().opening_chance = 99;
+    assert_eq!(
+        after.verify_next(&forged, &EndHour),
+        Err("invalid briefing")
     );
 }

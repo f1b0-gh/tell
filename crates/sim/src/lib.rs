@@ -13,6 +13,8 @@ mod state;
 pub use state::Game;
 mod view;
 pub use view::*;
+mod briefing;
+pub use briefing::*;
 mod spot;
 pub use spot::*;
 mod incidents;

@@ -2,15 +2,16 @@
 //! Construct all oracle inputs before applying the corresponding Rust transition.
 use crate::{Command::*, rng::Domain, *};
 use serde::Serialize;
+mod depth;
 
 /// Enumerate the finite inputs of the rules shared with the Lean v3 checks.
 pub fn spot_vectors() -> (Vec<SpotResult>, Vec<bool>, Vec<u8>) {
     let flags = [false, true];
     let landings = (0..100)
         .flat_map(|roll| {
-            flags
-                .into_iter()
-                .flat_map(move |clear| flags.map(|barrier| landing(roll, clear, barrier)))
+            flags.into_iter().flat_map(move |clear| {
+                flags.map(|barrier| landing(roll, SPOT_CHANCE, clear, barrier))
+            })
         })
         .collect();
     let windows = flags
@@ -152,6 +153,8 @@ struct Event {
     choices: Vec<Command>,
     probes: Vec<Probe>,
     after: Snapshot,
+    rolls: Option<depth::Rolls>,
+    extra: Option<depth::Extra>,
 }
 #[derive(Serialize)]
 pub struct Trace {
@@ -160,6 +163,8 @@ pub struct Trace {
     opening_origin: Origin,
     id: String,
     initial: Snapshot,
+    day: Option<depth::Day>,
+    initial_extra: Option<depth::Extra>,
     events: Vec<Event>,
     geometry: Geometry,
     ranking: Vec<Comparison>,
@@ -349,6 +354,16 @@ impl Game<'_> {
                     }
                 }
             }
+            if self.spotting {
+                total = env
+                    .opponent_view()
+                    .weights
+                    .iter()
+                    .map(|&(_, w)| u32::from(w))
+                    .sum();
+                // Both cooldown and readiness are derived from raw inputs in the depth checker.
+                i.ready = false;
+            }
             i.sample = self.dice.roll(Domain::Attack, s.hour, 0, 0, total);
         }
         // Include blocked and occupied targets and visit sources in reverse.
@@ -375,7 +390,7 @@ impl Game<'_> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum TraceError {
-    #[error("the formal model covers Quiet, Rescue and Mystery with default tuning")]
+    #[error("unsupported journal, scenario, carry or tuning for this formal model")]
     UnsupportedRules,
     #[error(transparent)]
     Replay(#[from] ReplayError),
@@ -388,13 +403,31 @@ pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> 
     {
         return Err(TraceError::UnsupportedRules);
     }
-    replay(pack, j)?;
-    let mut game = Game::with_rules(pack, j.setup, false);
+    export(id, pack, j)
+}
+
+/// Mechanics with timed surveys. Campaign carry and alternate tunings need
+/// additional initial conditions and are deliberately outside this projection.
+pub fn depth_trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> {
+    if !matches!(j.version, 3 | 4)
+        || j.carried()
+        || !Game::spotting(pack, j.setup)
+        || pack.rules().tuning != Tuning::default()
+    {
+        return Err(TraceError::UnsupportedRules);
+    }
+    export(id, pack, j)
+}
+
+fn export(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> {
+    let mut game = replay(pack, j)?.fork(0)?.game().clone();
     let mut trace = Trace {
         opening: pack.opening,
         opening_origin: game.s.roots[0].origin,
         id,
         initial: game.snapshot(),
+        day: game.spotting.then(|| game.depth_day(j.version)),
+        initial_extra: game.spotting.then(|| game.depth_extra()),
         events: vec![],
         geometry: Geometry {
             tiles: pack
@@ -420,6 +453,7 @@ pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> 
     };
     for (index, e) in j.entries.iter().enumerate() {
         let draws = game.oracle_draws(&e.command);
+        let rolls = game.spotting.then(|| game.depth_rolls());
         let choices = game.view().legal_actions();
         let probes = game.probes(index)?;
         game = game.step(&e.command).map_err(ReplayError::from)?;
@@ -429,6 +463,8 @@ pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> 
             probes,
             draws,
             after: game.snapshot(),
+            rolls,
+            extra: game.spotting.then(|| game.depth_extra()),
         });
     }
     if let Some(outcome) = game.result() {
@@ -493,17 +529,30 @@ mod tests {
             trace("trail".into(), &p, day.journal()),
             Err(TraceError::UnsupportedRules)
         ));
+        depth_trace("v4".into(), &p, day.journal())?;
+        let archived: Journal =
+            serde_json::from_slice(include_bytes!("../../../fixtures/replay/v4.json"))?;
+        let next = replay(&p, &archived)?.successor(&p)?;
+        assert!(matches!(
+            depth_trace("carry".into(), &p, next.journal()),
+            Err(TraceError::UnsupportedRules)
+        ));
         let mystery = Setup {
             scenario: Scenario::Mystery,
             ..setup
         };
-        let balanced = Session::new(&p, mystery)?;
+        let balanced = Session::balanced(&p, mystery)?;
+        depth_trace("v3".into(), &p, balanced.journal())?;
         assert!(matches!(
             trace("v3".into(), &p, balanced.journal()),
             Err(TraceError::UnsupportedRules)
         ));
         let classic = Session::classic(&p, mystery)?;
         trace("v2".into(), &p, classic.journal())?;
+        assert!(matches!(
+            depth_trace("classic".into(), &p, classic.journal()),
+            Err(TraceError::UnsupportedRules)
+        ));
         let mut raw = p.rules().clone();
         raw.tuning.spread = Spread::None;
         let alt = validate(raw)?;

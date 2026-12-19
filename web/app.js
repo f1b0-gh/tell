@@ -18,7 +18,7 @@ const scenarios = {
   trail:'Trail · Follow the clues', mystery:'Mystery · Hidden opponent',
   rescue:'Rescue · Weather and accidents', quiet:'Quiet · Opening incident only'
 };
-const tactics = {mixed:'Mixed', saved:'Save investigation orders', blind:'Clue-blind', response:'Response first', wait:'Wait'};
+const tactics = {mixed:'Mixed', always:'Survey at dawn', 'skip-dawn':'Skip first survey', saved:'Save investigation orders', blind:'Clue-blind', response:'Response first', wait:'Wait'};
 const roles = ['Head scout', 'Observer', 'Quartermaster', 'Investigator'];
 const units = ['Scout 0', 'Scout 1', 'Lookout'];
 const clues = {Weather:'Weather signs', Workshop:'Workshop activity', Trace:'Physical trace'};
@@ -71,12 +71,18 @@ function status(i) {
   const state = !obs ? 'Unseen' : obs.state.Fire ? `Fire · intensity ${obs.state.Fire[1]}` : obs.state;
   return (obs && !current(i) ? `Hour ${obs.hour} · ` : '') + state;
 }
-function alertDue(i) {
+const flareChance = handle => handle === 0 && view.briefing ? view.briefing.opening_chance : view.spot_chance;
+function alertAt(i) {
   if (view.phase !== 'Playing' || view.barriers[i]) return null;
-  const hours = view.cases.filter(c => c.warning?.cell === i && c.warning.due >= view.hour)
-    .map(c => c.warning.due);
-  return hours.length ? Math.min(...hours) : null;
+  let next = null;
+  view.cases.forEach(({warning}, handle) => {
+    if (warning?.cell === i && warning.due >= view.hour && (!next || warning.due < next.due)) {
+      next = {due: warning.due, chance: flareChance(handle)};
+    }
+  });
+  return next;
 }
+const alertDue = i => alertAt(i)?.due;
 function description(i) {
   const c = cells[i];
   return [c.label, c.terrain, i === view.post && 'Post', status(i), view.barriers[i] && 'Barrier',
@@ -313,6 +319,7 @@ function responses() {
 function sitePicker() {
   const c = cells[focusCell], sighting = view.seen[focusCell];
   const fire = sighting?.state.Fire;
+  const alert = alertAt(focusCell);
   return `<div class="row spread">
       <select id="site" aria-label="Select cell">${options(cells.map((cell,i) =>
         [i, cell.label + ' · ' + cell.terrain]), focusCell)}</select>
@@ -322,7 +329,7 @@ function sitePicker() {
       ${view.watched[c.zone] ? ' · Patrolled' : ''}${view.barriers[focusCell] ? ' · Barrier' : ''}
       ${view.barriers_left != null ? ' · Barriers left this hour ' + view.barriers_left : ''}
       ${focusCell === view.post ? ' · Post' : ''}</div>
-    ${alertDue(focusCell) ? `<p class="coop">Flare risk · ${view.spot_chance}% at the end of hour ${alertDue(focusCell)}. A barrier blocks the flare.</p>` : ''}
+    ${alert ? `<p class="coop">Flare risk · ${alert.chance}% at the end of hour ${alert.due}. A barrier blocks the flare.</p>` : ''}
     <div class="meta">Value ${c.value} · Access ${c.access} · Sensitivity ${c.sensitivity}
       ${c.links.length ? ' · Pass to ' + c.links.map(label).join(', ') : ''}</div>`;
 }
@@ -345,20 +352,20 @@ function previewDetail() {
       const selector = tab === 'crew' ?
         `<label>Destination<select id="destination">${options(fits.map(a => [a.arg[1],description(a.arg[1])]), arg[1])}</select></label>`
         : `<label>Unit<select id="mover">${options(fits.map(a => [a.arg[0], units[a.arg[0]] + ' · ' + view.units[a.arg[0]].endurance + ' endurance']),arg[0])}</select></label>`;
-      return `${selector}<p>${units[arg[0]]} reaches ${label(arg[1])} ${arg[0] === 2 ? 'next hour. Range 2.' : 'now. Observe separately to scan nearby cells.'} Costs 1 endurance.</p>`;
+      return `${selector}<p>${units[arg[0]]} reaches ${label(arg[1])} ${arg[0] === 2 ? 'next hour. Range 2.' + (view.briefing && view.hour < 11 ? ' Listens while active.' : '') : 'now. Observe separately to scan nearby cells.'} Costs 1 endurance.</p>`;
     }
     case 'Investigate': return `Examine case ${arg} at ${label(view.cases[arg].first)} for a clue to its origin.` +
       (view.scenario === 'Trail' ? ' The report also names two possible home zones.' : '') +
-      (view.spot_chance ? ' An early survey can identify a flare site. Save an order to build a barrier there.' : '');
+      (view.spot_chance ? ` Early surveys locate a possible flare (${flareChance(arg)}% if clear). A barrier costs another order.` : '');
     case 'Patrol': {
-      const where = `Watch the hatched zone around ${zoneName(arg)} this hour.`;
+      const where = `Watch the hatched zone around ${zoneName(arg)} this hour.` + (view.briefing && view.hour < 12 ? ' Listen for a signal at hour’s end.' : '');
       if (!aids || !p.patrol) return where + ' Extra visibility can divert a hostile start to another zone.';
       const {before_bp,after_bp,change_bp} = p.patrol;
       const largest = Math.max(...change_bp);
       const shift = largest > 0
         ? `${zoneName(change_bp.indexOf(largest))} sees the largest rise (+${largest / 100} percentage points).`
         : 'No other zone gains risk.';
-      return `Estimated attack chance near ${zoneName(arg)} this hour · ${pct(before_bp)} → ${pct(after_bp)}. ${shift}`;
+      return `${where} Estimated attack chance here · ${pct(before_bp)} → ${pct(after_bp)}. ${shift}`;
     }
     case 'Prevent': return (view.spot_chance ? 'Block spread and flare-ups for the rest of the day.' : 'Stop incoming spread for the rest of the day.') +
       ' Independent incidents can still start here.';
@@ -382,14 +389,36 @@ function hint() {
   if (!aids || !view.orders) return '';
   const active = fires();
   if (view.reports.some(Boolean)) return 'Send a scout to the reported zone, then observe.';
+  if (game.at === 0 && view.briefing?.intensity === 2) {
+    return 'Close needs two orders for this fire. One successful Ranged shot can clear it.';
+  }
   if (active.length) return 'Contain the fire before it spreads. Keep the crew safe first, then protect your five settlements.';
   const threat = view.cases.map(c => c.warning).filter(w => w && w.due >= view.hour && !view.barriers[w.cell])
     .sort((a,b) => a.due - b.due)[0];
   if (threat) return `Check Cases for the flare risk at ${label(threat.cell)} before ending hour ${threat.due}.`;
+  if (view.briefing && view.hour <= 2 && actions.some(a => a.command.Investigate === 0)) {
+    return 'Compare the opening risk with the cost of a survey and barrier. A patrol can listen for activity instead.';
+  }
   if (view.spot_chance && actions.some(a => a.kind === 'Investigate')) return 'Investigate early to locate a possible flare. A barrier costs one more order.';
   if (actions.some(a => a.kind === 'Investigate')) return 'Investigation can guide your next patrol. Compare the clues and estimates under Cases.';
   if (view.units.some(u => u.position.At != null)) return 'Observe with deployed units under Crew. Recall them before endurance runs out.';
   return 'No current sightings. Select a clear cell to build a barrier, scout under Crew or advance the clock.';
+}
+function watchReport(full = false) {
+  const b = view.briefing;
+  if (!b) return '';
+  const open = view.phase === 'Playing' && view.hour < 12;
+  const status = !open ? 'Watch closed' : game.listening ? 'Listening this hour' : 'No watch this hour';
+  const recent = b.watch.at(-1);
+  const reading = r => `Hour ${r.hour} · ${r.heard ? 'Signal' : 'Quiet'}`;
+  const dawn = view.hour <= 2 && view.phase === 'Playing' ?
+    `<p><strong>Opening flare · ${b.opening_chance}%</strong> at the end of hour 2 if clear and unprotected. Initial intensity ${b.intensity}.</p>` : '';
+  if (!full) return `<div class="brief">${dawn}${status}${recent ? ' · ' + reading(recent) : ''}</div>`;
+  return `<section class="brief"><strong>${status}</strong>${dawn}
+    <p>${b.watch.map(reading).join(' / ') || 'No readings yet.'}</p>
+    <p class="meta">A patrol or active lookout gives one reading per hour through hour 11.
+      Signals occur on 80% of attempts, including deterred ones, and 5% of hours without attempts.
+      Unwatched hours give no evidence.</p></section>`;
 }
 function ordersPanel() {
   const threat = current(focusCell) && view.seen[focusCell].state.Fire;
@@ -402,6 +431,7 @@ function ordersPanel() {
     ${!threat ? choicesRow(extra) : ''}
     ${previewBox()}
     ${threat ? choicesRow(extra) : ''}
+    ${watchReport()}
     ${view.reports.some(Boolean) ? `<p class="coop">Disturbance reported near ${zones().filter(z => view.reports[z]).map(zoneName).join(', ')}.</p>` : ''}
     ${message ? `<div class="hint"><strong>${game.at === 0 ? 'Dawn briefing' : 'Field tip'}</strong> ${message}</div>` : ''}
     ${aids && game.at === 0 ? `<div class="brief">
@@ -412,7 +442,7 @@ function ordersPanel() {
     </div>` : ''}
     ${game.canAdvance && !readOnly() ? '<button data-do="advance">Skip quiet hours →</button>' : ''}`;
 }
-function warning(c) {
+function warning(c, i) {
   if (!c.warning) return c.clue && view.spot_chance ? '<p>No remaining flare window for this case.</p>' : '';
   const {cell,due} = c.warning;
   const text = `Flare risk · ${label(cell)} at the end of hour ${due}`;
@@ -422,7 +452,7 @@ function warning(c) {
   const reason = !view.orders ? 'No orders left this hour.' :
     !view.barriers_left ? 'Both barriers used this hour.' :
     !current(cell) ? 'Observe the site again to build.' : 'Only a clear site can take a barrier.';
-  return `<p><strong>${text}</strong> · ${view.spot_chance}% if clear and unprotected.</p>
+  return `<p><strong>${text}</strong> · ${flareChance(i)}% if clear and unprotected.</p>
     ${ready ? `<button data-do="protect" data-id="${cell}">Preview barrier at ${label(cell)}</button>` :
       `<p>${reason}</p><button data-do="locate" data-id="${cell}">Find ${label(cell)}</button>`}`;
 }
@@ -431,7 +461,7 @@ function evidence(c, i) {
     <strong>Case ${i} · ${label(c.first)}</strong> <span class="meta">sighted in hour ${c.spotted}</span>
     ${c.weak ? '<p>First impression · ' + clues[c.weak] + '</p>' : ''}
     ${c.clue ? '<p>Investigation · ' + clues[c.clue] + '</p>' : ''}
-    ${warning(c)}
+    ${warning(c, i)}
     ${c.lead ? '<p>Lead · ' + c.lead.map(zoneTitle).join(' or ') + '. If hostile, one is the home zone. Innocent incidents also produce leads.</p>' : ''}
     ${!c.clue && !c.weak ? '<p>' + (c.handled ? 'Ready to investigate.' : 'Contain a front to investigate.') + '</p>' : ''}
   </div>`;
@@ -440,7 +470,7 @@ const meter = (name, value, text, n=0) => `<div class="meter m${n}"><span>${name
   <div><i style="width:${value}%"></i></div><b>${text}</b></div>`;
 function casesPanel() {
   const fc = game.forecast;
-  return `<h2>Field reports</h2>
+  return `<h2>Field reports</h2>${watchReport(true)}
     ${join(view.cases, (c,i) => `<section class="case">
       ${evidence(c,i)}
       <div class="row">
@@ -454,6 +484,7 @@ function casesPanel() {
     </section>`)}
     ${aids ? `<h2>Opponent estimate</h2>
       <p>An innocent case can occur on a day with an opponent.</p>
+      ${view.briefing ? meter('Signs alone',fc.signs_only / 100,pct(fc.signs_only),1) : ''}
       ${meter('Present',fc.present / 100,pct(fc.present),2)}
       ${fc.present ? `<h3>Home zone if present</h3>
         ${join(zones(),z => meter(zoneTitle(z),fc.home[z]/100,pct(fc.home[z]),0))}` : ''}
@@ -481,7 +512,7 @@ function agentPanel() {
     <p>Let an agent take a single step on your seat. It can spend an order or end the hour.</p>
     <label>Policy<select id="policy">${options(Object.entries(tactics),policy)}</select></label>
     <button class="primary" data-do="auto" ${readOnly() ? 'disabled' : ''}>Run one step ${icon('arrow')}</button>
-    <p>Mixed buys evidence. Save investigation orders uses free clues and spends the extra order on defence. Clue-blind pays but ignores what it learns.</p>
+    <p>Mixed weighs the opening risk against other orders. Compare it with Survey at dawn or Skip first survey. Save investigation orders uses only free evidence. Clue-blind ignores case signs, leads and warnings.</p>
     <p>Use Timeline to inspect each decision and try a different approach.</p>
     <h2>Field aids</h2>${aidsToggle()}`;
 }
@@ -634,10 +665,11 @@ function guide() {
     ${game.pack === 'planet' ? `<p>Warming raises spread severity in hours 5 and 9. Every four barriers offset one increase. Current severity is ${game.severity} of 3.</p>` : ''}
     <p>End the hour when ready. Each untreated fire can spread and grow. A fire beside your post can remove a crew member. Wind travels toward the named direction.</p>
     ${view.spot_chance ? `<h3>Flare-ups</h3>
-      <p>Early investigation checks three sites and marks one with a ! and the hour at risk. There is a ${view.spot_chance}% chance the original incident will flare there, even after containment. Build a barrier for one more order while the site is clear and in sight. You can build two per hour. They last all day.</p>
+      <p>Early investigation checks three sites and marks one with a ! and the hour at risk. The opening flare chance is ${flareChance(0)}%. Later cases have a ${view.spot_chance}% chance. Even a contained incident can flare. Build a barrier for one more order while the site is clear and in sight. You can build two per hour. They last all day.</p>
       <p>You start with four ranged shots and four close kits. Each hour you get one order per fit crew member, minus one if a fire is within two hexes of the post. You may have to end an hour with no orders.</p>
       <p>The opening can flare at the end of hour 2. Later incidents can flare two hours after ignition, through hour 11. The danger exists even if you skip the investigation.</p>` : ''}
     <h3>Search and defend</h3>
+    ${view.briefing ? '<h3>Watch</h3><p>Patrol now or deploy the lookout for next hour. Both listen for attempted attacks. Check Cases for readings, including quiet hours. Attacks favor exposed settlements and the area around your post. Barriers reduce that preference.</p>' : ''}
     <p>Use Crew to deploy a scout, then Observe. A ring marks a current report. A clock marks the last hour seen. Dashes connect distant cells for spread. Barriers block incoming spread, while patrols discourage hostile starts in a whole zone.</p>
     <h3>Read the signs</h3>
     <p>After containment, investigate under Cases. Weather signs favour a natural cause, workshop activity suggests an accident, and physical traces can implicate an opponent. Any clue can mislead.</p>

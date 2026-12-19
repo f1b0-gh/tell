@@ -10,6 +10,18 @@ ROOT = Path(__file__).resolve().parents[1]
 # A compile failure, zero matches or unrelated failure never kills a mutant.
 MUTATIONS = [
     (
+        "briefing",
+        "!(lookout || patrol)",
+        "!(lookout && patrol)",
+        "watch_history_is_immutable_and_requires_monitoring",
+    ),
+    (
+        "opponent",
+        "distance(id, post) <= 1",
+        "distance(id, CENTER) <= 1",
+        "adversary_retargets_when_the_post_moves_without_reading_private_clues",
+    ),
+    (
         "spot",
         "else if barrier {",
         "else if !barrier {",

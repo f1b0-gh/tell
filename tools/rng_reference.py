@@ -26,11 +26,15 @@ def main():
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     vectors = []
-    for d in range(1, 19):
+    for d in range(1, 21):
         for i, b in enumerate([0, 1, 3, 100, 10000, 2**31 + 1, 2**31 + 7, 2**32-1]):
             address = [(0, 19, 2**64 - 1, 10)[i % 4], d, (i*3) % 13, d*7, 126-i, b]
             vectors.append(address + list(reference(*address)))
-    for path, rows in [(FIXTURE, vectors[:128]), (FIXTURE.with_name("draws-v3.json"), vectors[128:])]:
+    for path, rows in [
+        (FIXTURE, vectors[:128]),
+        (FIXTURE.with_name("draws-v3.json"), vectors[128:144]),
+        (FIXTURE.with_name("draws-v4.json"), vectors[144:]),
+    ]:
         if args.write:
             path.write_text("[\n" + ",\n".join(map(json.dumps, rows)) + "\n]\n")
         if json.loads(path.read_bytes()) != rows:

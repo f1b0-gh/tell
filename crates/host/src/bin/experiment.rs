@@ -207,10 +207,115 @@ fn record(out: &mut impl Write, name: &str, pack: &Pack, setup: Setup, bot: &str
     Ok(())
 }
 
+/// The compact paired study records one locked, replay-verified day per arm.
+/// Only the sixth arm changes the map digest, disabling adaptive targeting.
+fn study(out: &mut impl Write, name: &str, pack: &Pack, fixed: &Pack, setup: Setup) -> Result<()> {
+    for arm in ["mixed", "blind", "saved", "always", "skip-dawn", "fixed"] {
+        let (map, policy) = if arm == "fixed" {
+            (fixed, Policy::Mixed)
+        } else {
+            (pack, Policy::parse(arm)?)
+        };
+        let s = run_verified(map, setup, policy, &mut Audit::default())?;
+        let j = s.journal();
+        let result = s.game().result().ok_or("unfinished day")?;
+        let v = s.view();
+        let b = v
+            .briefing
+            .as_ref()
+            .ok_or("study requires a strategic day")?;
+        let f = forecast_for(&v, policy);
+        let first = match j.entries.first().map(|e| &e.command) {
+            Some(Close(..)) => "close",
+            Some(Ranged(_)) => "ranged",
+            _ => "other",
+        };
+        let later = v.cases.iter().skip(1);
+        let present = result.home.is_some();
+        let active = result.roots.iter().any(|r| r.origin == Origin::Hostile);
+        let calls = j.entries.iter().find_map(|e| {
+            if let Ballot { present, .. } = e.command {
+                Some(present)
+            } else {
+                None
+            }
+        });
+        if calls != Some(f.present > 5000) {
+            return Err("ballot disagrees with public forecast".into());
+        }
+        emit(
+            out,
+            serde_json::json!({
+                "version":j.version, "pack":name,"scenario":setup.scenario,"seed":setup.seed,
+                "policy":arm,"replayed":true,"digest":j.pack,"commands":j.entries.len(),
+                "intensity":b.intensity,"risk":b.opening_chance,"first":first,
+                "survey":v.cases.first().is_some_and(|c|c.clue.is_some()),
+                "later_handled":later.clone().filter(|c|c.handled).count(),
+                "later_survey":later.clone().filter(|c|c.clue.is_some()).count(),
+                "later_warnings":later.filter(|c|c.warning.is_some()).count(),
+                "readings":b.watch.len(),"heard":b.watch.iter().filter(|r|r.heard).count(),
+                "present":present,"active":active,"estimate":f.present,"before":f.signs_only,
+                "score":result.score,
+            }),
+        )?;
+    }
+    Ok(())
+}
+
+/// Force a single public response and use exactly the same policy thereafter.
+fn opening(out: &mut impl Write, name: &str, pack: &Pack, setup: Setup) -> Result<()> {
+    let dawn = Session::new(pack, setup)?;
+    let v = dawn.view();
+    let b = v.briefing.as_ref().ok_or("no strategic opening")?;
+    let id = v.cases.first().ok_or("no opening incident")?.first;
+    let close = v
+        .legal_actions()
+        .into_iter()
+        .filter(|cmd| matches!(cmd, Close(target, ..) if *target == id))
+        .filter_map(|cmd| {
+            let p = v.preview(&cmd).ok()?;
+            Some(((p.injury?, p.shift.unwrap_or(0)), cmd))
+        })
+        .min_by_key(|(risk, _)| *risk)
+        .ok_or("no close response")?
+        .1;
+    let mixed = match decide(&v, Policy::Mixed) {
+        Close(..) => "close",
+        Ranged(_) => "ranged",
+        _ => "other",
+    };
+    let finish = |first| -> Result<serde_json::Value> {
+        let mut s = dawn.fork(0)?;
+        s.submit(first)?;
+        while s.game().result().is_none() {
+            s.submit(decide(&s.view(), Policy::Mixed))?;
+        }
+        let verified = replay(pack, s.journal())?;
+        let result = verified.game().result().ok_or("incomplete replay")?;
+        if Some(result) != s.game().result() {
+            return Err("result mismatch".into());
+        }
+        Ok(serde_json::json!({"score":result.score,"commands":s.journal().entries.len()}))
+    };
+    emit(
+        out,
+        serde_json::json!({
+            "version":dawn.journal().version, "pack":name,"digest":dawn.journal().pack,
+            "scenario":setup.scenario, "seed":setup.seed, "intensity":b.intensity, "mixed":mixed,
+            "close":finish(close)?, "ranged":finish(Ranged(id))?, "replayed":true
+        }),
+    )
+}
+
 fn main() -> Result<()> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
+    let mut args: Vec<_> = std::env::args().skip(1).collect();
+    let depth = args.last().is_some_and(|s| s == "--depth");
+    let response = args.last().is_some_and(|s| s == "--opening");
+    if depth || response {
+        args.pop();
+    }
     let [name, mode, range] = args.as_slice() else {
-        return Err("usage: experiment PACK SCENARIO START..END".into());
+        return Err("usage: experiment PACK SCENARIO START..END [--depth|--opening]".into());
     };
     let pack = builtin(name)?;
     let scenario = scenario(mode)?;
@@ -220,6 +325,23 @@ fn main() -> Result<()> {
         return Err("empty seed range".into());
     }
     let mut out = io::BufWriter::new(io::stdout().lock());
+    if response {
+        for seed in range {
+            opening(&mut out, name, &pack, Setup { seed, scenario })?;
+        }
+        out.flush()?;
+        return Ok(());
+    }
+    if depth {
+        let mut raw = pack.rules().clone();
+        raw.tuning.fixed_targets = true;
+        let fixed = validate(raw)?;
+        for seed in range {
+            study(&mut out, name, &pack, &fixed, Setup { seed, scenario })?;
+        }
+        out.flush()?;
+        return Ok(());
+    }
     for seed in range {
         for policy in ["mixed", "blind", "saved"] {
             record(&mut out, name, &pack, Setup { seed, scenario }, policy)

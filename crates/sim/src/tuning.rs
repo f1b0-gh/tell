@@ -14,6 +14,9 @@ pub enum Spread {
 #[serde(deny_unknown_fields)]
 pub struct Tuning {
     pub version: u8,
+    /// Experimental control. Keep the v3 targeting rule on strategic days.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fixed_targets: bool,
     pub weak: [[u8; 3]; 3],
     pub natural: u8,
     pub accident: u8,
@@ -28,6 +31,7 @@ impl Default for Tuning {
     fn default() -> Self {
         Self {
             version: 2,
+            fixed_targets: false,
             weak: [[46, 33, 21], [25, 50, 25], [20, 25, 55]],
             natural: 2,
             accident: 12,

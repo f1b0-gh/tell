@@ -8,6 +8,8 @@ pub enum Policy {
     Mixed,
     Blind,
     Saved,
+    Always,
+    SkipDawn,
     Legacy,
     LegacyBlind,
     Random,
@@ -24,6 +26,8 @@ impl Policy {
             "mixed" => Ok(Self::Mixed),
             "blind" => Ok(Self::Blind),
             "saved" => Ok(Self::Saved),
+            "always" => Ok(Self::Always),
+            "skip-dawn" => Ok(Self::SkipDawn),
             "legacy" => Ok(Self::Legacy),
             "legacyblind" => Ok(Self::LegacyBlind),
             "random" => Ok(Self::Random),
@@ -40,12 +44,18 @@ impl Policy {
 pub fn forecast_for(v: &PlayerView<'_>, policy: Policy) -> crate::Forecast {
     crate::forecast::assessment(
         v,
-        matches!(policy, Policy::Mixed | Policy::Saved | Policy::Legacy),
+        matches!(
+            policy,
+            Policy::Mixed | Policy::Saved | Policy::Legacy | Policy::Always | Policy::SkipDawn
+        ),
     )
 }
 
 pub fn decide(v: &PlayerView<'_>, policy: Policy) -> Command {
-    if matches!(policy, Policy::Mixed | Policy::Blind | Policy::Saved) {
+    if matches!(
+        policy,
+        Policy::Mixed | Policy::Blind | Policy::Saved | Policy::Always | Policy::SkipDawn
+    ) {
         return defend(v, policy);
     }
     if v.phase == Phase::Playing && v.orders > 0 {
@@ -127,8 +137,29 @@ pub(crate) fn damage(v: &PlayerView<'_>) -> [u64; SIZE] {
     })
 }
 
-// The same response and investigation rule applies to both paid arms before
-// consulting any evidence. No order is spent profiling the innocent opening.
+// A paid survey and the barrier consume two orders. The rotation is uniform,
+// so each of the public approaches has the same marginal landing probability.
+// A site already protected or occupied contributes zero avoidable damage.
+fn survey_gain(v: &PlayerView<'_>, costs: &[u64; SIZE]) -> u64 {
+    let Some(case) = v.cases.first() else {
+        return 0;
+    };
+    if v.hour > 2 || v.barriers_left == Some(0) {
+        return 0;
+    }
+    let mut weights = [0u64; 5];
+    let mut losses = [0u64; 5];
+    for (i, id) in v.pack.approaches(case.first).into_iter().enumerate() {
+        weights[i] = 1;
+        if !v.barriers[id] && !matches!(v.current(id), Some(Occupancy::Lost | Occupancy::Fire(..)))
+        {
+            losses[i] = costs[id];
+        }
+    }
+    libara::weighted_loss(&weights, &losses)
+        .and_then(|r| r.floor_scaled(100 * u64::from(v.flare_chance(0))))
+        .map_or(0, |n| n as u64)
+}
 fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
     if v.phase == Phase::Ballot {
         let f = forecast_for(v, policy);
@@ -206,13 +237,13 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
             best = (score, Prevent(i));
         }
     }
-    if policy == Policy::Mixed {
-        for c in &v.cases {
+    if matches!(policy, Policy::Mixed | Policy::Always | Policy::SkipDawn) {
+        for (h, c) in v.cases.iter().enumerate() {
             if let Some(w) = c.warning
                 && w.due >= v.hour
                 && v.check(&Prevent(w.cell)).is_ok()
             {
-                let score = costs[w.cell] * u64::from(v.spot_chance) * 100;
+                let score = costs[w.cell] * u64::from(v.flare_chance(h)) * 100;
                 if score > best.0 {
                     best = (score, Prevent(w.cell));
                 }
@@ -222,6 +253,7 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
     if best.0 > 0 || v.hour == HOURS || v.scenario == Scenario::Quiet {
         return best.1;
     }
+    let mut compare_opening = false;
     if policy != Policy::Saved
         && v.orders > 1
         && matches!(v.scenario, Scenario::Mystery | Scenario::Trail)
@@ -231,7 +263,10 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
             .map(Investigate)
             .find(|c| v.check(c).is_ok())
     {
-        return cmd;
+        if cmd != Investigate(0) || v.briefing.is_none() || policy == Policy::Always {
+            return cmd;
+        }
+        compare_opening = policy != Policy::SkipDawn;
     }
     let f = forecast_for(v, policy);
     let mut offer = |score, cmd| {
@@ -243,7 +278,8 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
         .into_iter()
         .enumerate()
     {
-        offer(gain, Patrol(z));
+        let listening = v.briefing.is_some() && !v.listening() && v.hour < HOURS;
+        offer(gain + 1000 * u64::from(listening && gain > 0), Patrol(z));
     }
     let (_, accident_rate) = v.pack.rules().tuning.incident_rates(v.spot_chance > 0);
     let mut interest = [0; SIZE];
@@ -282,11 +318,19 @@ fn defend(v: &PlayerView<'_>, policy: Policy) -> Command {
             } else {
                 for i in 0..SIZE {
                     if v.check(&Deploy(u, i)).is_ok() {
-                        offer(scan(i) / if u == 2 { 1 } else { 2 }, Deploy(u, i));
+                        let watch = if v.briefing.is_some() && u == 2 && v.hour + 1 < HOURS {
+                            3000
+                        } else {
+                            0
+                        };
+                        offer(watch + scan(i) / if u == 2 { 1 } else { 2 }, Deploy(u, i));
                     }
                 }
             }
         }
+    }
+    if compare_opening && survey_gain(v, &costs) > 2 * best.0 {
+        return Investigate(0);
     }
     best.1
 }

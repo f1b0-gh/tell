@@ -20,6 +20,8 @@ pub(crate) enum Domain {
     Partner = 16,
     Landing = 17,
     Spark = 18,
+    Dawn = 19,
+    Watch = 20,
 }
 #[derive(Clone)]
 pub(crate) struct Dice([u8; 32]);

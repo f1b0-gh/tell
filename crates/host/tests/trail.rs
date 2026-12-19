@@ -82,3 +82,58 @@ fn typed_targets_are_checked() {
     assert!(g.view().case_id(1).is_none());
     assert_eq!(g.view().case_id(0).unwrap().index(), 0);
 }
+#[test]
+fn patrol_analysis_unlocks_only_after_ballot() {
+    let p = builtin("valley").unwrap();
+    let mut session = Session::new(
+        &p,
+        Setup {
+            scenario: Scenario::Trail,
+            seed: 10,
+        },
+    )
+    .unwrap();
+    session.submit(Patrol(0)).unwrap();
+    assert!(session.patrol_effects().is_none());
+    while session.view().phase == Phase::Playing {
+        session.submit(EndHour).unwrap();
+    }
+    assert!(session.patrol_effects().is_none());
+    session
+        .submit(Ballot {
+            present: false,
+            calls: vec![None; session.view().cases.len()],
+        })
+        .unwrap();
+    let before = session.journal().head.clone();
+    let effects = session.patrol_effects().unwrap();
+    assert_eq!(effects.len(), 1);
+    assert_eq!(effects[0].zone, 0);
+    assert!(effects[0].guarded <= effects[0].unguarded);
+    assert_eq!(session.journal().head, before);
+}
+#[test]
+fn terminal_debugger_stops_before_history_and_branches() {
+    use std::io::Write;
+    use std::process::{Command as Process, Stdio};
+    let mut p = Process::new(env!("CARGO_BIN_EXE_tell"))
+        .args(["debug", "../../fixtures/replay/v1.json", "--at", "1"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    p.stdin
+        .take()
+        .unwrap()
+        .write_all(b"back\nnext\ngoto 0\nbranch\nclose I3 0 I4\nquit\n")
+        .unwrap();
+    let out = p.wait_with_output().unwrap();
+    let txt = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success()
+            && txt.contains("Revision 1/52")
+            && txt.contains("Revision 0/52")
+            && txt.contains("Partial replay verified. 1 commands.")
+            && !txt.contains("Debrief")
+    );
+}

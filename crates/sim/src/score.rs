@@ -34,7 +34,7 @@ pub struct Outcome {
     pub observed: Vec<usize>,
     pub unresolved: usize,
 }
-#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct Score {
     pub casualties: u8,
     pub survived: bool,

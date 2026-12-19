@@ -4,3 +4,5 @@ __pycache__/
 *.journal.json
 
 /local/
+
+/.tell/

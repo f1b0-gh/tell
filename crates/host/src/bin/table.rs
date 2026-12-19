@@ -1,0 +1,298 @@
+//! One private request on stdin for the local server. Only the "public"
+//! object may be sent to a browser. The room belongs to the storage adapter.
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::io::{self, Read};
+use tell_host::*;
+use tell_sim::*;
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+enum Failure {
+    #[error("invalid request")]
+    Invalid,
+    #[error("that action is unavailable")]
+    Phase,
+    #[error("no quiet hours to advance")]
+    Busy,
+    #[error("invalid scenario pack")]
+    Load(#[from] LoadError),
+    #[error("invalid rules")]
+    Rules(#[from] PackError),
+    #[error("invalid or outdated session")]
+    Replay(#[from] ReplayError),
+    #[error("invalid message")]
+    Json(#[from] serde_json::Error),
+    #[error("message read failed")]
+    Io(#[from] io::Error),
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    op: String,
+    mode: Option<String>,
+    pack: Option<String>,
+    scenario: Option<String>,
+    seed: Option<u64>,
+    room: Option<Room>,
+    command: Option<Command>,
+    at: Option<usize>,
+    policy: Option<String>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Room {
+    mode: String,
+    pack: String,
+    journal: Journal,
+    previous: Vec<Journal>,
+    scores: Vec<Score>,
+}
+
+fn map(name: &str, day: usize) -> Result<Pack, Failure> {
+    let p = builtin(name)?;
+    if day == 1 {
+        return Ok(p);
+    }
+    let mut raw = p.rules().clone();
+    // Days 2 and 3 use a stronger track, then a different prevailing direction.
+    if day == 2 {
+        raw.severity = (raw.severity + 1).min(3);
+    }
+    for wind in &mut raw.wind {
+        wind[0] = (wind[0] + day as u8) % 6;
+    }
+    Ok(validate(raw)?)
+}
+
+fn begin(req: &Request) -> Result<Room, Failure> {
+    let name = req.pack.as_deref().unwrap_or("valley");
+    let mode = req.mode.as_deref().unwrap_or("solo");
+    if !matches!(mode, "solo" | "coop" | "campaign") {
+        return Err(Failure::Invalid);
+    }
+    let scenario = if mode == "campaign" {
+        Scenario::Trail
+    } else {
+        scenario(req.scenario.as_deref().unwrap_or("trail")).map_err(|_| Failure::Invalid)?
+    };
+    let setup = Setup {
+        seed: req.seed.ok_or(Failure::Invalid)?,
+        scenario,
+    };
+    Ok(Room {
+        mode: mode.into(),
+        pack: name.into(),
+        previous: vec![],
+        scores: vec![],
+        journal: Session::new(&builtin(name)?, setup)?.journal().clone(),
+    })
+}
+
+fn quiet(v: &PlayerView<'_>) -> bool {
+    v.phase == Phase::Playing
+        && !v.reports.iter().any(|b| *b)
+        && !(0..SIZE).any(|id| matches!(v.current(id), Some(Occupancy::Fire(..))))
+        && !(0..v.cases.len()).any(|i| v.check(&Command::Investigate(i)).is_ok())
+}
+fn advance(s: &mut Session<'_>) -> Result<(), Failure> {
+    if !quiet(&s.view()) {
+        return Err(Failure::Busy);
+    }
+    loop {
+        let v = s.view();
+        s.submit(Command::EndHour)?;
+        let next = s.view();
+        if !quiet(&next)
+            || next.crew.iter().zip(v.crew).any(|(a, b)| a.fit != b.fit)
+            || next.orders < 1 + next.crew.iter().filter(|c| c.fit).count() as u8
+            || next.cases != v.cases
+            || next
+                .units
+                .iter()
+                .zip(v.units)
+                .any(|(a, b)| a.position != b.position)
+            || (0..SIZE).any(|id| {
+                next.current(id) == Some(Occupancy::Lost) && v.current(id) != Some(Occupancy::Lost)
+            })
+        {
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn debrief(out: &Outcome, v: &PlayerView<'_>, s: &Session<'_>) -> Vec<String> {
+    let mut notes = Vec::new();
+    for (i, c) in v.cases.iter().enumerate() {
+        if let Some([a, b]) = c.lead {
+            let cause = out.roots[out.observed[i]].origin;
+            let finding = if cause == Origin::Hostile {
+                "The pair included the attacker's home."
+            } else {
+                "Both zones were incidental."
+            };
+            notes.push(format!("Case {i} pointed to {a} or {b}. {finding}"));
+        }
+    }
+    if out.home.is_some() {
+        for e in s.patrol_effects().unwrap_or_default() {
+            let alternative = match e.alternative {
+                Intent::Strike(id) => {
+                    format!("Without that patrol the same draw targeted {}.", label(id))
+                }
+                Intent::Deterred => "The opponent still had no target.".into(),
+                _ => "No attack was attempted that hour.".into(),
+            };
+            notes.push(format!(
+                "Hour {} · zone {} fell from {}% to {}% of attack weight. {alternative}",
+                e.hour,
+                e.zone,
+                e.unguarded / 100,
+                e.guarded / 100
+            ));
+        }
+    }
+    if out.home.is_none() {
+        notes.push(
+            "No opponent was active. Patrols could not prevent natural or accidental starts."
+                .into(),
+        )
+    }
+    if out.unresolved > 0 {
+        notes.push(format!(
+            "{} active cells remained outside the lost-value total.",
+            out.unresolved
+        ))
+    }
+    notes
+}
+
+fn report(room: &Room, s: &Session<'_>) -> Result<Value, Failure> {
+    let v = s.view();
+    let f = forecast(&v);
+    let p = v.pack;
+    let day = room.previous.len() + 1;
+    let campaign = room.mode == "campaign";
+    let sealed = campaign
+        && s.game()
+            .result()
+            .is_none_or(|o| day < 3 && o.score.survived);
+    let mut insights = vec![];
+    let mut scores = room.scores.clone();
+    let mut history = vec![];
+    let outcome = if let Some(o) = s.game().result() {
+        scores.push(o.score);
+        if sealed {
+            json!({"sealed":true,"score":safe_score(&o.score),"unresolved":o.unresolved})
+        } else {
+            insights = debrief(o, &v, s);
+            for (i, j) in room.previous.iter().enumerate() {
+                let pack = map(&room.pack, i + 1)?;
+                let previous = replay(&pack, j)?;
+                history.push(serde_json::to_value(previous.game().result())?);
+            }
+            serde_json::to_value(o)?
+        }
+    } else {
+        Value::Null
+    };
+    let summary = if sealed {
+        serde_json::to_value(scores.iter().map(safe_score).collect::<Vec<_>>())?
+    } else {
+        serde_json::to_value(scores)?
+    };
+    let cells:Vec<_>=p.cells().iter().enumerate().map(|(id,t)|{
+    let (q,r)=coord(id).unwrap_or_default();
+    let g=&p.rules().terrain[t.terrain];
+    json!({"label":label(id),"q":q,"r":r,"zone":t.zone,"terrain":g.name,"terrainId":t.terrain,"value":g.value,
+           "sensitivity":g.sensitivity,"access":g.access,"near":t.near,"links":t.links,"settlement":p.settlements().contains(&id)})
+ }).collect();
+    let actions: Vec<_> = v
+        .legal_actions()
+        .into_iter()
+        .map(|c| json!({"command":c,"preview":v.preview(&c).ok()}))
+        .collect();
+    let events: Vec<_> = s
+        .journal()
+        .entries
+        .iter()
+        .enumerate()
+        .filter_map(|(i, e)| {
+            e.event.as_ref().map(|ev|{
+   json!({"revision":i+1,"command":e.command,"hour":ev.hour,"text":ev.text,"delta":ev})
+ })
+        })
+        .collect();
+    let can_advance = quiet(&v) && room.mode != "coop";
+    Ok(
+        json!({"mode":room.mode,"pack":room.pack,"day":day,"days":if campaign{3}else{1},"history":history,
+    "view":v,"forecast":f,"events":events,"cells":cells,"actions":actions,"revision":room.journal.entries.len(),
+    "at":s.journal().entries.len(),"outcome":outcome,"insights":insights,"summary":summary,"canAdvance":can_advance}),
+    )
+}
+fn safe_score(s: &Score) -> Value {
+    json!({"survived":s.survived,"loss":s.loss,"settlements":s.settlements,"casualties":s.casualties})
+}
+
+fn process(mut req: Request) -> Result<Value, Failure> {
+    let mut room = if req.op == "start" {
+        begin(&req)?
+    } else {
+        req.room.take().ok_or(Failure::Invalid)?
+    };
+    let day = room.previous.len() + 1;
+    if day > 3 || room.scores.len() + 1 != day {
+        return Err(Failure::Invalid);
+    }
+    let p = map(&room.pack, day)?;
+    let mut s = replay(&p, &room.journal)?;
+    let next;
+    match req.op.as_str() {
+        "start" | "view" => (),
+        "order" => s.submit(req.command.ok_or(Failure::Invalid)?)?,
+        "auto" => {
+            let policy = Policy::parse(req.policy.as_deref().unwrap_or("mixed"))
+                .map_err(|_| Failure::Invalid)?;
+            if s.game().result().is_some() {
+                return Err(Failure::Phase);
+            }
+            s.submit(decide(&s.view(), policy))?;
+        }
+        "advance" if room.mode != "coop" => advance(&mut s)?,
+        "seek" => {
+            s = s.fork(req.at.ok_or(Failure::Invalid)?)?;
+        }
+        "branch" if room.mode == "solo" || (room.mode == "coop" && s.game().result().is_some()) => {
+            room.mode = "solo".into();
+            s = s.fork(req.at.ok_or(Failure::Invalid)?)?;
+        }
+        "next" if room.mode == "campaign" && day < 3 => {
+            let o = s.game().result().ok_or(Failure::Phase)?;
+            room.scores.push(o.score);
+            room.previous.push(room.journal.clone());
+            next = map(&room.pack, day + 1)?;
+            s = s.successor(&next)?;
+        }
+        _ => return Err(Failure::Phase),
+    }
+    if req.op != "seek" {
+        room.journal = s.journal().clone();
+    }
+    let public = report(&room, &s)?;
+    Ok(json!({"public":public,"room":room}))
+}
+fn main() {
+    let input = (|| -> Result<Value, Failure> {
+        let mut body = Vec::new();
+        io::stdin().take(2_097_153).read_to_end(&mut body)?;
+        if body.len() > 2_097_152 {
+            return Err(Failure::Invalid);
+        }
+        process(serde_json::from_slice(&body)?)
+    })();
+    match input {
+        Ok(value) => println!("{value}"),
+        Err(err) => println!("{}", json!({"error":err.to_string()})),
+    }
+}

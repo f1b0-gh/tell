@@ -199,3 +199,75 @@ pub fn replay<'a>(pack: &'a Pack, j: &Journal) -> Result<Session<'a>, ReplayErro
     }
     Ok(session)
 }
+
+/// Share of total attack weight in this zone (basis points), conditional
+/// on an attempted attack. Hold all other orders and environmental starts fixed.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct PatrolEffect {
+    pub hour: u8,
+    pub zone: usize,
+    pub guarded: u32,
+    pub unguarded: u32,
+    pub ready: bool,
+    pub alternative: Intent,
+}
+fn share(p: &Pack, d: &Decision, z: usize) -> u32 {
+    let mut total = 0;
+    let mut local = 0;
+    for &(id, w) in &d.weights {
+        total += u32::from(w);
+        if p.cells()[id].zone == z {
+            local += u32::from(w)
+        }
+    }
+    (local * 10000).checked_div(total).unwrap_or(0)
+}
+impl Session<'_> {
+    pub fn patrol_effects(&self) -> Option<Vec<PatrolEffect>> {
+        let released = self.game.result()?;
+        let mut sim = self.fork(0).ok()?.game;
+        let mut results = vec![];
+        // For each patrol track the signal in its absence. Other actions in
+        // the zone can saturate visibility, so subtracting 8 would be wrong.
+        let mut alternatives: [Option<u8>; ZONES] = [None; ZONES];
+        for e in &self.journal.entries {
+            match e.command {
+                Command::EndHour => {
+                    let hour = sim.s.hour;
+                    if let Some(decision) = released.decisions.iter().find(|d| d.hour == hour) {
+                        for (zone, entry) in alternatives.iter().enumerate() {
+                            if let Some(signal) = *entry {
+                                let mut unguarded = sim.clone();
+                                unguarded.s.visibility[zone] = signal;
+                                unguarded.starts();
+                                let alt = unguarded.s.decisions.last()?;
+                                results.push(PatrolEffect {
+                                    hour,
+                                    zone,
+                                    guarded: share(sim.pack, decision, zone),
+                                    unguarded: share(sim.pack, alt, zone),
+                                    ready: matches!(
+                                        decision.action,
+                                        Intent::Deterred | Intent::Strike(_)
+                                    ),
+                                    alternative: alt.action,
+                                });
+                            }
+                        }
+                    }
+                    alternatives.fill(None);
+                }
+                Command::Ballot { .. } => break,
+                Command::Patrol(z) => alternatives[z] = Some(sim.s.visibility[z]),
+                _ => {
+                    let p = sim.view().preview(&e.command).ok()?;
+                    if let Some(n) = &mut alternatives[p.zone] {
+                        *n = (*n + p.signal).min(31);
+                    }
+                }
+            }
+            sim = sim.step(&e.command).ok()?;
+        }
+        Some(results)
+    }
+}

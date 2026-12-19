@@ -12,6 +12,7 @@ const HELP: &str = "Tell  ·  defend a valley for twelve hours
   tell inspect --cell I3
   tell replay FILE [--pack valley|test-basin|wildfire|network|frontier|planet]
   tell resume FILE [--save NEW_PATH]
+  tell debug FILE [--at REVISION] [--save BRANCH_PATH]
 A journal contains private truth. Keep it local until play is over.";
 const ORDERS: &str = "Use cell names like I3. Scouts 0,1 and lookout 2. Roles 0..3. Zones 0..4.
   deploy UNIT CELL   move UNIT CELL    observe UNIT    recall UNIT    resupply UNIT
@@ -348,6 +349,52 @@ fn debrief(r: &Outcome) {
     }
     println!("{} active cells at dusk", r.unresolved);
 }
+/// Inspect a verified timeline without handing the controller a future view.
+fn debug<'a>(source: &Session<'a>, mut at: usize) -> Result<Option<Session<'a>>, Box<dyn Error>> {
+    let count = source.journal().entries.len();
+    println!("back · next · goto N · map · forecast · branch · quit");
+    loop {
+        let snapshot = source.fork(at)?;
+        println!("Revision {at}/{count}");
+        if let Some(entry) = source
+            .journal()
+            .entries
+            .get(..at)
+            .and_then(|entries| entries.last())
+        {
+            if let Some(ev) = &entry.event {
+                println!("Hour {} · {}", ev.hour, ev.text);
+            } else {
+                println!("{:?}", entry.command);
+            }
+        }
+        let v = snapshot.view();
+        status(&v);
+        if let Some(out) = snapshot.game().result() {
+            debrief(out)
+        }
+        print!("debug> ");
+        io::stdout().flush()?;
+        let mut line = String::new();
+        if io::stdin().read_line(&mut line)? == 0 {
+            return Ok(None);
+        }
+        match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+            ["back"] => at = at.saturating_sub(1),
+            ["next"] => at = (at + 1).min(count),
+            ["goto", n] => match n.parse::<usize>() {
+                Ok(n) if n <= count => at = n,
+                _ => println!("Choose revision 0 through {count}"),
+            },
+            ["map"] => map(&v),
+            ["forecast"] => show_forecast(&v),
+            ["branch"] if at < count || v.phase != Phase::Revealed => return Ok(Some(snapshot)),
+            ["branch"] => println!("Step back before the ballot to branch"),
+            ["quit"] => return Ok(None),
+            _ => println!("back · next · goto N · map · forecast · branch · quit"),
+        }
+    }
+}
 fn main() -> Result<(), Box<dyn Error>> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let val = |flag: &str| {
@@ -383,7 +430,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 Session::new(&pack, setup)?
             }
         }
-        "resume" | "replay" => {
+        "resume" | "replay" | "debug" => {
             let mut buf = Vec::new();
             File::open(args.get(1).ok_or("missing replay filename")?)?
                 .take(1_048_577)
@@ -400,6 +447,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         _ => return Err(HELP.into()),
     };
+    if op == "debug" {
+        let at = val("--at").unwrap_or("0").parse()?;
+        let Some(branch) = debug(&session, at)? else {
+            return Ok(());
+        };
+        session = branch;
+    }
     if op != "replay" && session.game().result().is_none() {
         interactive(&mut session)?
     }
@@ -410,6 +464,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if let Some(outcome) = session.game().result() {
         debrief(outcome);
+        for effect in session.patrol_effects().unwrap_or_default() {
+            println!(
+                "Hour {} · zone {} attack weight share {} without patrol, {} with patrol. Without patrol {:?}",
+                effect.hour,
+                effect.zone,
+                percent(effect.unguarded as u16),
+                percent(effect.guarded as u16),
+                effect.alternative
+            );
+        }
         println!("Replay verified. {}  {}", j.entries.len(), j.head)
     } else {
         println!("Partial replay verified. {} commands.", j.entries.len())

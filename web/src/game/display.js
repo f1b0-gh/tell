@@ -15,12 +15,30 @@ export const unique = (a) => [...new Set(a)];
 export const pct = (n) => `${n / 100}%`;
 export const packs = {
   valley: 'Val d’Arven',
+  glen: 'Kessel Glen',
+  ridge: 'Ridge Pass',
   wildfire: 'Wildfire',
   network: 'Network',
   frontier: 'Frontier',
   climate: 'Climate',
   'test-basin': 'Test Basin',
 };
+// Place names belong to this map. Keep coordinates stable for orders and replays.
+const glen = { C3: 'Watchtower', E2: 'Pine End', A4: 'Millford', D2: 'North Gate', B5: 'High Fold', D3: 'Pine Wood' };
+export const place = (pack, cell) => pack === 'glen' ? glen[cell.label] : undefined;
+export const siteName = (pack, cell) => [cell.label, place(pack, cell), cell.terrain].filter(Boolean).join(' · ');
+// URLs choose a reviewed start. Only Play omits the seed, which the queue draws once.
+const glenDay = { pack: 'glen', scenario: 'trail', mode: 'solo' };
+export const training = [
+  { id: 'glen', title: 'Learn', detail: 'Guided first hour', inputs: { ...glenDay, seed: 1 } },
+  { id: 'investigate', title: 'Investigate', detail: 'The Second Arrow · Marta’s case', inputs: { ...glenDay, seed: 6, opening: 'watchtower' } },
+  { id: 'play', title: 'Play', detail: 'A new day in the glen', inputs: glenDay },
+  { id: 'ridge', title: 'Ridge Pass', detail: 'Explore 37 hexes', inputs: { pack: 'ridge', scenario: 'trail', mode: 'solo', seed: 4 } },
+];
+export function lockedVote(game) {
+  const cmd = game.events.find((e) => e.command.Ballot || e.command.Testify)?.command;
+  return cmd?.Ballot || cmd?.Testify;
+}
 export const modes = { solo: 'Solo', campaign: 'Campaign', coop: 'Local co-op' };
 export const scenarios = {
   trail: 'Trail · Follow the clues',
@@ -37,9 +55,26 @@ export const tactics = {
   response: 'Response first',
   wait: 'Wait',
 };
+export const policyNotes = {
+  mixed: 'Weighs the opening investigation against other ways to limit damage.',
+  always: 'Prioritizes a survey of the first fire once urgent threats are covered.',
+  'skip-dawn': 'Skips the opening survey but can investigate later fires.',
+  saved: 'Uses free clues and saves every investigation order for other work.',
+  blind: 'Ignores clues, leads and flare warnings, even after investigating.',
+  response: 'Responds to visible fires nearest the post first.',
+  wait: 'Ends this hour immediately. Any unspent orders expire.',
+};
 export const roles = ['Head scout', 'Observer', 'Quartermaster', 'Investigator'];
 export const units = ['Scout 0', 'Scout 1', 'Lookout'];
 export const clues = { Weather: 'Weather signs', Workshop: 'Workshop activity', Trace: 'Physical trace' };
+export const hasTrace = (incident) => incident?.weak === 'Trace' || incident?.clue === 'Trace';
+export function readSign(sign, opening) {
+  if (sign === 'Weather') return 'Weather signs suggest a natural cause, like lightning.';
+  if (sign === 'Workshop') return 'Workshop activity suggests an accident, like a stray spark.';
+  if (sign === 'Trace') return opening
+    ? 'A trace of human activity, like a footprint, makes an accident slightly more likely.'
+    : 'A physical trace can suggest someone set the fire deliberately.';
+}
 export const origins = ['Natural', 'Accidental', 'Hostile'];
 export const wind = ([d, s]) => (s ? ['E', 'SE', 'SW', 'W', 'NW', 'NE'][d] + ' ' + s : 'Calm');
 const glyphs = {
@@ -59,6 +94,7 @@ const glyphs = {
   crew: 'M10 3a4 4 0 1 0 .1 0M18 21v-2a8 5 0 0 0-16 0v2m15-17a4 4 0 0 1 0 7m2 4q4 1 3 6',
   cases: 'M10 3a7 7 0 1 0 .1 0M15 15l7 7M7 10h6m-3-3v6',
   map: 'M2 6l7-3 7 3 6-3v15l-6 3-7-3-7 3ZM9 3v15m7-12v15',
+  journal: 'M6 3h13v18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM3 18a3 3 0 0 1 3-3h13M8 3v12m3-8h5m-5 4h3',
   agent: 'M5 7h14a2 2 0 0 1 2 2v11H3V9a2 2 0 0 1 2-2ZM12 3v4M10 2h4M8 12v2m8-2v2M1 12v3m22 0v3',
   orders: 'm3 21 7-9m-3 4C6 6 15 3 21 3l-3 6-5 1h4Q14 17 7 16Z',
   flag: 'M5 22V3q4-2 8 0t8 0v11q-5 1-8-1t-8 0',

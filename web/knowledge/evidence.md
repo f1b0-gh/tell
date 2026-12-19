@@ -4,7 +4,7 @@ locale: en
 rules_versions: [4]
 title: How we check the rules
 description: See which results come from a proof, a replay or a sample of games.
-source_revision: 063811a0692d3b693bd67eb49bcf409a96a9414c
+source_revision: b67e2012861fe4e7a4b557c2ef473377574222e6
 evidence:
   - claim: A response succeeds exactly when its roll is below the chance.
     kind: proof

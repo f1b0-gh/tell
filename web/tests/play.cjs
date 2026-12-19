@@ -22,7 +22,8 @@ async function openPage(browser, url) {
   p.setDefaultTimeout(15000);
   p.on('pageerror',e => { console.error(e); failures.push(e.message); });
   p.on('request',req => {
-    if (!req.url().startsWith(url) && !req.url().startsWith('data:')) failures.push('External resource');
+    if (!req.url().startsWith(url) && !req.url().startsWith('data:') && !req.url().startsWith('blob:'+url))
+      failures.push('External resource');
   });
   p.on('response',async r => {
     if (!r.url().endsWith('/api')) return;
@@ -178,17 +179,25 @@ async function layout(p) {
   assert(await p.locator('#site').evaluate(el => el === document.activeElement));
   await press(p,'incidents');
   await press(p,'locate');
-  await tab(p,'cases');
-  assert.match(await p.locator('#panel').innerText(),/Origin estimate/);
+  await press(p,'journal');
+  assert.match(await p.locator('#modal').innerText(),/Origin estimate/);
   const ax = await p.locator('body').ariaSnapshot();
   assert(!/Actual cause|What happened|Opponent was based|\bseed\b/i.test(ax));
+  await p.keyboard.press('Escape');
+  await press(p,'help');
+  await p.locator('dialog .aids').uncheck();
+  await p.keyboard.press('Escape');
+  await press(p,'journal');
+  assert(!/Origin estimate/.test(await p.locator('#modal').innerText()));
+  await p.keyboard.press('Escape');
+  await press(p,'help');
+  await p.locator('dialog .aids').check();
+  await p.keyboard.press('Escape');
   await tab(p,'agent');
-  await p.locator('.aids').uncheck();
-  await tab(p,'cases');
-  assert(!/Origin estimate/.test(await p.locator('#panel').innerText()));
-  await tab(p,'agent');
-  await p.locator('.aids').check();
+  assert.equal(await p.locator('#panel .aids').count(),0);
+  assert.match(await p.locator('.policy-note').innerText(),/weighs/i);
   await p.selectOption('#policy','saved');
+  assert.match(await p.locator('.policy-note').innerText(),/free clues/i);
   const step = await send(p,'auto',() => press(p,'auto'));
   assert.equal(step.at,1);
   assert(!step.events[0].command.Investigate);
@@ -233,8 +242,15 @@ async function quiet(p) {
   const dusk = await send(p,'advance',() => press(p,'advance'));
   assert.equal(dusk.view.phase,'Ballot');
   assert(!dusk.outcome);
+  await p.check('[name=present][value=no]');
+  await p.locator('[name=calls]').first().selectOption('Natural');
+  await send(p,'share',() => press(p,'share'));
+  await p.keyboard.press('Escape');
+  assert(await p.isChecked('[name=present][value=no]'), 'Sharing must preserve an unfinished ballot');
+  assert.equal(await p.locator('[name=calls]').first().inputValue(),'Natural');
   const report = await vote(p);
   assert(report.outcome.score.survived);
+  await send(p,'unshare',() => press(p,'unshare'));
   await p.getByText('What happened').waitFor();
   const dawn = await send(p,'seek',() => press(p,'replay'));
   assert.equal(dawn.at,0);
@@ -271,26 +287,42 @@ async function flare(p) {
   assert.equal(opening.view.barriers_left,2);
   assert.equal(opening.view.spot_chance,35);
   assert.equal(opening.view.briefing.opening_chance,65);
-  assert.match(await p.locator('#panel').innerText(),/Opening flare · 65%/);
+  const orders = p.locator('#panel');
+  assert.equal(await orders.locator('.site-details[open]').count(),0);
+  assert.doesNotMatch(await orders.innerText(), /Opening estimate|Sensitivity|Opponent estimate/);
+  await orders.locator('.site-details summary').click();
+  assert.match(await orders.innerText(), /Sensitivity/);
+  await press(p,'journal');
+  assert.match(await p.locator('#modal').innerText(),/Opening flare · 65%/);
+  await p.keyboard.press('Escape');
   await pick(p,'Close');
   const handled = await command(p,'commit');
   assert(!handled.view.cases[0].warning);
-  await pick(p,'Investigate');
+  await press(p,'journal');
+  await p.locator('#modal [data-do=investigate]').click();
+  assert.equal(await p.locator('#modal').isVisible(),false);
+  assert.equal(await p.locator('#head').getAttribute('data-step'),'1');
+  assert.match(await button(p,'commit').innerText(),/Investigate/);
   const report = await command(p,'commit');
   const {cell,due} = report.view.cases[0].warning;
   assert.equal(due,2);
   assert.equal(report.view.orders,2);
   assert(!report.canAdvance);
-  assert.match(await p.locator('#panel').innerText(),/65% if clear and unprotected/);
+  assert.doesNotMatch(await orders.innerText(),/First impression|Investigation ·|Lead ·/);
   assert(!report.view.barriers[cell]);
-  await press(p,'protect');
+  await orders.locator('[data-do=forecast][data-id="0"]').click();
+  await p.locator('#modal [data-case="0"]:focus').waitFor();
+  assert.match(await p.locator('#modal').innerText(),/65% risk/);
+  await p.locator('#modal [data-do=protect]').click();
+  assert.equal(await p.locator('#head').getAttribute('data-step'),'2');
   assert.equal(await p.inputValue('#site'),String(cell));
   const result = await command(p,'commit');
   assert(result.view.barriers[cell]);
   assert.equal(result.view.orders,1);
   assert.equal(result.view.barriers_left,1);
-  await tab(p,'cases');
-  assert.match(await p.locator('#panel').innerText(),/protected by a barrier/);
+  await press(p,'journal');
+  assert.match(await p.locator('#modal').innerText(),/protected by a barrier/i);
+  await p.keyboard.press('Escape');
   await tab(p,'orders');
   await pick(p,'Patrol');
   const monitoring = await command(p,'commit');
@@ -299,10 +331,11 @@ async function flare(p) {
   const reading = next.view.briefing.watch;
   assert.equal(reading.length,1);
   assert.equal(reading[0].hour,1);
-  await tab(p,'cases');
-  const text = await p.locator('#panel').innerText();
+  await press(p,'journal');
+  const text = await p.locator('#modal').innerText();
   assert(text.includes(reading[0].heard ? 'Hour 1 · Signal' : 'Hour 1 · Quiet'));
   assert(text.includes('Signs alone'));
+  await p.keyboard.press('Escape');
 }
 async function loss(p) {
   let data = await start(p,'solo','trail',0);
@@ -465,8 +498,9 @@ async function historicalHelp(p) {
     await route.fulfill({response,json:{...data,rulesVersion:2}});
   });
   try{
-    await press(p,'history');
+    await press(p,'journal');
     await send(p,'seek',()=>button(p,'seek').first().click());
+    await p.keyboard.press('Escape');
     await press(p,'help');
     await p.getByText('Guidance is unavailable',{exact:false}).waitFor();
     assert.equal(await p.locator('dialog .rule').count(),0);
@@ -490,9 +524,277 @@ async function staticGuide(url,browser) {
     assert(!requests.includes('/api') && !requests.includes('/okf/search.json'));
   } finally { await reader.close(); }
 }
+async function training(p) {
+  await p.getByRole('button',{name:'New game and session settings'}).click();
+  const story = () => p.locator('#new .synopsis').innerText();
+  for (const [scenario, phrase] of [['quiet','hat on the pole'], ['rescue','The crossing'],
+      ['mystery','second arrow'], ['trail','apple shot']]) {
+    await p.selectOption('#scenario',scenario);
+    assert((await story()).includes(phrase));
+  }
+  await p.selectOption('[name=pack]','network');
+  assert.match(await story(),/five gateways/);
+  assert.doesNotMatch(await story(),/Gessler/);
+  await p.selectOption('[name=pack]','glen');
+  assert.match(await story(),/Guillaume Tell/);
+  for (const [pack, count, height] of [['glen',19,216],['ridge',37,288]]) {
+    const [day] = await Promise.all([
+      p.context().waitForEvent('page'), p.locator('.training a[href$="=' + pack + '"]').click()
+    ]);
+    try {
+      day.setDefaultTimeout(10000);
+      await day.locator('body[data-pack="' + pack + '"] #world').waitFor();
+      assert.equal(await day.locator('#world .site').count(),count);
+      assert.equal(await day.locator('#world').evaluate(el => el.viewBox.baseVal.height),height);
+      if (pack === 'glen') {
+        const click = (name) => day.locator('[data-do="'+name+'"]').first().click();
+        const at = (step) => day.locator('#head[data-step="'+step+'"]').waitFor();
+        const act = async (name, step) => { await click(name); await at(step); };
+        const task = () => day.locator('#task').innerText();
+        const note = () => day.locator('.watch-note').innerText();
+        const panel = () => day.locator('#panel').innerText();
+        assert.equal(await task(), 'The bell at Pine End');
+        const trace = day.locator('#world .human-trace');
+        assert.equal(await trace.count(),0);
+        assert.match(await note(), /Guillaume Tell.*apple.*arson/s);
+        assert.match(await panel(), /lead the valley watch.*five villages.*dusk/s);
+        assert.doesNotMatch(await note(), /trace|weather signs|estimate/i);
+        assert.equal(await day.locator('[data-tab]').count(),0);
+        const routes = day.locator('[data-do=route]');
+        assert.equal(await routes.count(),2);
+        assert.match(await routes.first().innerText(),/Watchtower · C3/);
+        assert.match(await routes.last().innerText(),/Pine End · E2/);
+        await routes.last().click();
+        assert.match(await note(), /council.*arsonist.*evidence/s);
+        assert.match(await routes.last().innerText(),/20% injury/);
+        await day.locator('#cell-9').click();
+        assert.equal(await routes.first().getAttribute('aria-pressed'),'true');
+        assert.match(await routes.first().innerText(),/0% injury/);
+        await at(0);
+        await act('lesson-order',1);
+        assert.equal(await task(),'The fire is out');
+        assert.deepEqual(await day.locator('#panel :is(a,button)').allTextContents(), ['Investigate the fire · 1 order']);
+        assert.equal(await trace.count(),1);
+        assert.match(await trace.locator('.trace-label').textContent(),/Human trace.*Pine Wood/s);
+        assert.equal(await trace.locator('.trace-site').textContent(),'D3');
+        assert.match(await day.locator('#world').getAttribute('aria-label'), /Human trace at Pine Wood/);
+        assert.match(await panel(), /never deliberate.*Investigate the fire · 1 order/s);
+        assert.match(await note(), /trace of human activity.*46% natural · 54% accidental/s);
+        assert.doesNotMatch(await note(), /Weather signs/);
+        await act('lesson-order',2);
+        assert.equal(await task(),'Choose two of three');
+        assert.match(await note(), /Weather signs.*three times.*72% natural · 28% accidental/s);
+        assert.match(await panel(), /Millford.*hour 2.*65%.*North Gate.*High Fold/s);
+        assert.match(await day.locator('#world').textContent(), /Millford65% risk/);
+        assert.equal(await day.locator('#world .embers').count(),1);
+        assert.equal(await day.locator('#world .case-mark').count(),1);
+        assert.equal(await trace.count(),1);
+        const left = async (count) => assert.match(await day.locator('.lesson-budget').innerText(), new RegExp(count+' of 4 orders left'));
+        await left(2);
+        assert.equal(await day.locator('.tasks button:enabled').count(),3);
+        assert.equal(await day.locator('[data-do=end]').count(),0);
+        const spend = async (index, step) => {
+          await day.locator('.tasks button').nth(index).click();
+          await at(step);
+        };
+        await spend(0,3);
+        await left(1);
+        assert.equal(await day.locator('#world .embers').count(),0);
+        assert.match(await day.locator('#world .covered').textContent(), /MillfordBarrier/);
+        assert.equal(await day.locator('.tasks button:enabled').count(),2);
+        await spend(1,4);
+        await left(0);
+        assert.equal(await task(),'High Fold has no scout');
+        assert.match(await panel(), /mill has a barrier.*patrol guards North Gate/s);
+        assert.match(await note(), /arsonist could still be in the valley/);
+        await act('try-again',2);
+        await left(2);
+        await spend(2,3);
+        await spend(0,4);
+        assert.equal(await task(),'North Gate has no patrol');
+        assert.match(await panel(), /mill has a barrier.*scout is at High Fold/s);
+        await act('try-again',2);
+        await left(2);
+        await spend(1,3);
+        await spend(2,4);
+        assert.equal(await task(),'Millford has no barrier');
+        assert.match(await panel(), /end of hour 2/);
+        await day.reload();
+        await at(4);
+        assert.equal(await task(),'Millford has no barrier');
+        assert.match(await note(), /72% natural · 28% accidental/);
+        await act('end',5);
+        await day.locator('[data-tab=orders]').waitFor();
+        assert.equal(await day.locator('.stats .pips .left').count(),4);
+        assert.doesNotMatch(await day.locator('#cell-1').getAttribute('aria-label'), /Barrier/);
+        assert.match(await day.locator('#cell-1').getAttribute('aria-label'), /A4 · Millford · Village/);
+        const guide = () => day.locator('.follow-up').innerText();
+        assert.match(await guide(), /Millford is out of sight.*three orders/s);
+        assert.match(await day.locator('#world .village-pin.suggested').textContent(), /MillfordSend scout/);
+        assert.equal(await day.locator('#map .watch-reading').count(),0);
+        assert.equal(await day.locator('[data-do=commit]').count(),0);
+        await day.getByRole('button',{name:/Open journal · Human trace · D3/}).press('Enter');
+        await at(5);
+        const journal = day.locator('#modal');
+        assert.match(await journal.innerText(), /Weather signs.*71.59%/s);
+        assert.match(await journal.innerText(), /three orders/i);
+        assert.match(await journal.innerText(), /Hour 1 · Quiet/);
+        await day.keyboard.press('Escape');
+        await tab(day,'orders');
+        const preview = async (label, verb, revision) => {
+          await day.locator('#world .village-pin.suggested').click();
+          await at(revision);
+          assert.match(await guide(), /Preview only/);
+          assert.equal(await day.locator('[data-do=commit]').innerText().then(s=>s.trim()),verb);
+          assert.match(await day.locator('.site.selected').getAttribute('aria-label'),new RegExp(label));
+          assert.equal(await day.locator('.stats .pips .left').count(),9-revision);
+        };
+        await preview('Millford','Deploy',5);
+        await act('commit',6);
+        assert.match(await guide(),/Is Millford still clear/);
+        await day.reload();
+        await at(6);
+        assert.equal(await day.locator('#world .proposed').count(),5);
+        await preview('Millford','Observe',6);
+        await act('commit',7);
+        assert.match(await guide(),/Millford is clear.*65%/s);
+        await preview('Millford','Build barrier at A4',7);
+        await act('commit',8);
+        assert.match(await day.locator('#cell-1').getAttribute('aria-label'), /Barrier/);
+        assert.equal(await day.locator('#world .proposed').count(),3);
+        await preview('North Gate','Patrol',8);
+        await act('commit',9);
+        assert.match(await guide(),/watch is listening/);
+        await act('end',10);
+        assert.match(await guide(),/quiet watch.*56%/s);
+        await click('full');
+        await day.reload();
+        await at(10);
+        assert.equal(await day.locator('.follow-up').count(),0);
+        assert.equal(await day.locator('.village-pin.suggested').count(),0);
+        assert.equal(await day.locator('.stats .pips .left').count(),4);
+      }
+    } finally { await day.close(); }
+  }
+  await p.keyboard.press('Escape');
+}
+
+async function observer(p, guided, url) {
+  const requests = [];
+  guided.on('request', r => { if (r.method() === 'POST') requests.push(r.url()); });
+  assert(await button(guided,'snapshot').isVisible(), 'The guided watch can export a snapshot');
+  await press(guided,'snapshot');
+  const [file] = await Promise.all([guided.waitForEvent('download'), press(guided,'download')]);
+  const snapshot = JSON.parse(fs.readFileSync(await file.path(), 'utf8'));
+  await file.delete();
+  assert.equal(snapshot.view.orders,4);
+  assert.equal(snapshot.revision,0);
+  assert.doesNotMatch(JSON.stringify(snapshot), /"(seed|room|token|seats|invite|journal|patrol|history|observerToken)":/);
+  assert.deepEqual(requests,[]);
+  await start(p,'solo','trail',1,'glen');
+  await tab(p,'agent');
+  const grant = await send(p,'share',() => press(p,'share'));
+  assert.equal(await p.getByLabel('Private observer token').inputValue(),grant.observerToken);
+  const read = () => fetch(url+'api',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({op:'view',token:grant.observerToken})});
+  assert.deepEqual(await (await read()).json(),snapshot);
+  await p.keyboard.press('Escape');
+  const revoked = await send(p,'unshare',() => press(p,'unshare'));
+  assert.equal(revoked.revision,0);
+  assert.equal((await read()).status,403);
+  assert(await button(guided,'journal').isVisible(), 'The current watch has a journal');
+  await press(guided,'journal');
+  const story = guided.locator('#modal');
+  const navBox = () => guided.locator('#head .record-nav').boundingBox();
+  const opening = await navBox();
+  const journalNav = await story.locator('.record-nav').boundingBox();
+  assert(Math.abs(opening.x - journalNav.x) < 2 && Math.abs(opening.y - journalNav.y) < 2,
+    'Journal shares the map header');
+  assert.equal(await story.getByRole('heading',{name:'Journal',exact:true}).count(),1);
+  assert.equal(await guided.locator('[data-do=storyboard],[data-tab=cases],[data-do=history]').count(),0);
+  assert.equal(await story.locator('#scrub').count(),1);
+  assert.match(await story.innerText(),/Gessler/);
+  assert.doesNotMatch(await story.innerText(),/Boot prints|Lightning/);
+  await story.getByRole('button',{name:'Map',exact:true}).click();
+  await guided.getByRole('button',{name:/Watchtower · C3/}).click();
+  await press(guided,'lesson-order');
+  await guided.locator('#head[data-step="1"]').waitFor();
+  const prints = guided.locator('#world .human-trace');
+  assert.equal(await prints.getAttribute('role'),'button');
+  await prints.press('Enter');
+  await story.locator('[data-case="0"]:focus').waitFor();
+  assert.match(await story.innerText(),/Boot prints/);
+  assert.doesNotMatch(await story.innerText(),/Lightning/);
+  await guided.keyboard.press('Escape');
+  await press(guided,'lesson-order');
+  await guided.locator('#head[data-step="2"]').waitFor();
+  await press(guided,'journal');
+  assert.match(await story.innerText(),/Pine Wood.*Boot prints.*Weather signs.*Lightning/s);
+  assert.doesNotMatch(await story.innerText(),/Close response/);
+  assert.match(await story.innerText(),/45.65%.*71.59%/s);
+  await story.getByLabel('Previous decision').click();
+  await guided.locator('#head[data-step="1"]').waitFor();
+  assert.doesNotMatch(await story.innerText(),/Lightning|71.59%/);
+  assert.equal(await story.locator('[data-do=investigate]').count(),0);
+  assert.equal(await guided.locator('.first-watch [data-do=lesson-order]').count(),0);
+  assert(await guided.locator('#head [data-do=snapshot]').isDisabled());
+  assert.equal(await guided.locator('.first-watch [data-do=live]').count(),1);
+  await story.getByLabel('Next decision').click();
+  await guided.locator('#head[data-step="2"]').waitFor();
+  assert.equal(await guided.locator('.first-watch .tasks').count(),1,'Reading history preserves the guide');
+  await story.getByRole('button',{name:/Follow evidence/}).click();
+  await story.locator('[data-node="cause-0"]:focus').waitFor();
+  const views = story.getByRole('group',{name:'Watch views'});
+  const active = name => views.getByRole('button',{name,pressed:true});
+  assert(await active('Journal').isVisible());
+  assert(await views.evaluate(el => el.getBoundingClientRect().top >= 0),'View buttons stay visible after following a link');
+  assert.match(await story.innerText(),/Lightning/);
+  assert.match(await story.innerText(),/Challenges/);
+  assert.match(await story.innerText(),/Close response.*3 orders left.*investigated.*2 orders left/is);
+  await story.locator('[data-node="cause-0"] [data-do="story-link"]').first().click();
+  assert(await story.locator('[data-node="clue-0"]').evaluate(el => el === document.activeElement));
+  await story.locator('[data-node="cause-0"] [data-do="story-link"]').last().click();
+  assert(await story.locator('[data-node="accusation"]').evaluate(el => el === document.activeElement));
+  await story.locator('[data-node="clue-0"] [data-do="story-cell"]').click();
+  assert.equal(await story.isVisible(),false);
+  assert.equal(await guided.locator('#head').getAttribute('data-step'),'2');
+  for (const [i, name] of [/Millford/, /North Gate/, /Start hour 2/].entries()) {
+    await guided.getByRole('button',{name}).click();
+    await guided.locator('#head[data-step="'+(i+3)+'"]').waitFor();
+  }
+  const later = await navBox();
+  assert(Math.abs(opening.x - later.x) < 2 && Math.abs(opening.y - later.y) < 2);
+  assert.equal(await guided.locator('[data-do=storyboard],[data-tab=cases],[data-do=history]').count(),0);
+  await press(guided,'journal');
+  assert.match(await story.innerText(),/Millford.*protected by a barrier/is);
+  assert.match(await story.innerText(),/High Fold/);
+  await story.getByLabel('Previous decision').click();
+  await guided.locator('#head[data-step="4"]').waitFor();
+  assert(await story.isVisible());
+  assert.equal(await story.locator('[data-do=branch]').count(),1);
+  await story.getByLabel('Next decision').click();
+  await guided.locator('#head[data-step="5"]').waitFor();
+  assert.equal(await story.locator('[data-do=branch]').count(),0);
+  await guided.keyboard.press('Escape');
+  assert.equal(await guided.locator('#head').getAttribute('data-step'),'5');
+  assert.deepEqual(requests,[]);
+}
+
 async function run(url,browser) {
   await staticGuide(url,browser);
   const p = await openPage(browser,url);
+  const learn = p.getByRole('link', {name:/Learn.*Guided first hour/});
+  assert(await learn.isVisible());
+  const [guided] = await Promise.all([p.context().waitForEvent('page'), learn.click()]);
+  try {
+    await guided.locator('.first-watch .routes').waitFor();
+    assert.equal(await guided.locator('#world .site').count(),19);
+    assert.equal(await guided.locator('[data-do=lesson-order]').isDisabled(),true);
+    assert.equal(await guided.locator('#head').getAttribute('data-step'),'0');
+    assert.equal(await p.locator('#head').getAttribute('data-step'),'0');
+    await observer(p,guided,url);
+  } finally { await guided.close(); }
+  await training(p);
   await help(p);
   await retryFromDialog(p);
   await historicalHelp(p);
@@ -504,7 +806,7 @@ async function run(url,browser) {
   await flare(p);
   await loss(p);
   console.log('Retry, debrief, replay, flare protection and early loss passed');
-  for (const pack of ['network','frontier','climate','wildfire','test-basin']) {
+  for (const pack of ['glen','ridge','network','frontier','climate','wildfire','test-basin']) {
     await start(p,'solo','trail',0,pack);
     assert.equal(await p.locator('body').getAttribute('data-pack'),pack);
   }

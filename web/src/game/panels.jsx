@@ -1,4 +1,7 @@
-import { pct, unique, clues, icon as glyph, origins, roles, units, tactics } from './display.js';
+import { CouncilResult, Testimony } from './Council.jsx';
+import { lockedVote, pct, unique, clues, icon as glyph, origins, readSign, roles, place, units, tactics, policyNotes } from './display.js';
+import { meter } from './reports.jsx';
+import { alpine as isAlpine, synopsis } from './scenario.js';
 
 function icon(name, size) {
   return <span class="glyph" aria-hidden="true" innerHTML={glyph(name, size)} />;
@@ -39,12 +42,17 @@ export function panelContent({
   fires,
   position,
   flareChance,
+  learning,
+  follow,
 }) {
   // Select only among complete commands supplied for this particular view.
+  const alpine = isAlpine(game.pack);
+  const tell = alpine && view.scenario === 'Trail';
   const names = {
     Ranged: 'Ranged',
     Close: 'Close',
     Investigate: 'Investigate',
+    CheckRegister: 'Check register',
     Prevent: 'Build barrier',
     Patrol: 'Patrol',
     MovePost: 'Move post',
@@ -103,8 +111,7 @@ export function panelContent({
     );
   }
   function sitePicker() {
-    const c = cells[focusCell],
-      sighting = view.seen[focusCell];
+    const sighting = view.seen[focusCell];
     const fire = sighting?.state.Fire;
     const alert = alertAt(focusCell);
     return (
@@ -112,7 +119,7 @@ export function panelContent({
         <div class="row spread">
           <select id="site" aria-label="Select cell">
             {options(
-              cells.map((cell, i) => [i, cell.label + ' · ' + cell.terrain]),
+              cells.map((cell, i) => [i, cell.label + ' · ' + (place(game.pack, cell) || cell.terrain)]),
               focusCell,
             )}
           </select>
@@ -120,13 +127,7 @@ export function panelContent({
             {fire ? icon('fire', 16) : ''} {status(focusCell)}
           </span>
         </div>
-        <div class="meta">
-          Zone {zoneTitle(c.zone)} · Visibility {view.visibility[c.zone]} / 31
-          {view.watched[c.zone] ? ' · Patrolled' : ''}
-          {view.barriers[focusCell] ? ' · Barrier' : ''}
-          {view.barriers_left != null ? ' · Barriers left this hour ' + view.barriers_left : ''}
-          {focusCell === view.post ? ' · Post' : ''}
-        </div>
+        {view.barriers[focusCell] && <strong>Protected by a barrier</strong>}
         {alert ? (
           <p class="coop">
             Flare risk · {alert.chance}% at the end of hour {alert.due}. A barrier blocks the flare.
@@ -134,11 +135,22 @@ export function panelContent({
         ) : (
           ''
         )}
-        <div class="meta">
-          Value {c.value} · Access {c.access} · Sensitivity {c.sensitivity}
-          {c.links.length ? ' · Pass to ' + c.links.map(label).join(', ') : ''}
-        </div>
       </>
+    );
+  }
+  function siteDetails() {
+    const c = cells[focusCell];
+    return (
+      <details class="site-details">
+        <summary>Site details · {c.terrain}</summary>
+        <p>Zone {zoneTitle(c.zone)} · Visibility {view.visibility[c.zone]} / 31
+          {view.watched[c.zone] ? ' · Patrolled' : ''}
+          {focusCell === view.post ? ' · Post' : ''}
+        </p>
+        <p>Value {c.value} · Access {c.access} · Sensitivity {c.sensitivity}</p>
+        {c.links.length > 0 && <p>Pass to {c.links.map(label).join(', ')}</p>}
+        {view.barriers_left != null && <p>Barriers left this hour · {view.barriers_left}</p>}
+      </details>
     );
   }
   function previewDetail() {
@@ -229,6 +241,8 @@ export function panelContent({
           </>
         );
       }
+      case 'CheckRegister':
+        return 'Send a runner to copy the register at North Gate before the courier leaves. One fewer order for patrols, barriers or rescues this hour.';
       case 'Investigate':
         return (
           `Examine case ${arg} at ${label(view.cases[arg].first)} for a clue to its origin.` +
@@ -256,7 +270,8 @@ export function panelContent({
           (view.spot_chance
             ? 'Block spread and flare-ups for the rest of the day.'
             : 'Stop incoming spread for the rest of the day.') +
-          ' Independent incidents can still start here.'
+          ' Independent incidents can still start here.' +
+          (view.barriers_left != null ? ' Barriers left this hour · ' + view.barriers_left + '.' : '')
         );
       case 'MovePost':
         return 'Move your post and all docked units here. Each fit crew member takes 15 fatigue.';
@@ -269,7 +284,7 @@ export function panelContent({
     }
   }
   function previewBox() {
-    if (!order) return !view.orders ? <p>Orders spent. End the hour to get a new budget.</p> : '';
+    if (!order) return !view.orders && !follow ? <p>Orders spent. End the hour to get a new budget.</p> : '';
     const { kind, preview: p } = order;
     const help = ['Close', 'Ranged', 'Investigate'].includes(kind) ? (
       <button class="explain" data-do="explain" data-article={kind}>
@@ -279,7 +294,7 @@ export function panelContent({
       ''
     );
     return (
-      <section class="preview">
+      <section class="preview" tabindex="-1">
         {previewDetail()}
         <div class="row spread line-item">
           <span>
@@ -293,7 +308,7 @@ export function panelContent({
             <small>{p.signal ? '+' + p.signal + ' visibility · ' + zoneName(p.zone) : 'No visibility'}</small>
           </span>
           <button class="primary" data-do="commit" disabled={readOnly()}>
-            {verbs[kind]} {icon('arrow', 17)}
+            {verbs[kind]}{kind === 'Prevent' ? ' at ' + label(order.arg) : ''} {icon('arrow', 17)}
           </button>
         </div>
         {help}
@@ -314,69 +329,51 @@ export function panelContent({
       .filter((w) => w && w.due >= view.hour && !view.barriers[w.cell])
       .sort((a, b) => a.due - b.due)[0];
     if (threat)
-      return `Check Cases for the flare risk at ${label(threat.cell)} before ending hour ${threat.due}.`;
+      return `A flare could reach ${label(threat.cell)} at the end of hour ${threat.due}. Check the Journal before ending the hour.`;
     if (view.briefing && view.hour <= 2 && actions.some((a) => a.command.Investigate === 0)) {
       return 'Compare the opening risk with the cost of a survey and barrier. A patrol can listen for activity instead.';
     }
     if (view.spot_chance && actions.some((a) => a.kind === 'Investigate'))
       return 'Investigate early to locate a possible flare. A barrier costs one more order.';
     if (actions.some((a) => a.kind === 'Investigate'))
-      return 'Investigation can guide your next patrol. Compare the clues and estimates under Cases.';
+      return 'Investigation can guide your next patrol. Compare the clues and estimates in the Journal.';
     if (view.units.some((u) => u.position.At != null))
       return 'Observe with deployed units under Crew. Recall them before endurance runs out.';
     return 'No current sightings. Select a clear cell to build a barrier, scout under Crew or advance the clock.';
   }
-  function watchReport(full = false) {
-    const b = view.briefing;
-    if (!b) return '';
-    const open = view.phase === 'Playing' && view.hour < 12;
-    const status = !open ? 'Watch closed' : game.listening ? 'Listening this hour' : 'No watch this hour';
-    const recent = b.watch.at(-1);
-    const reading = (r) => `Hour ${r.hour} · ${r.heard ? 'Signal' : 'Quiet'}`;
-    const dawn =
-      view.hour <= 2 && view.phase === 'Playing' ? (
-        <p>
-          <strong>Opening flare · {b.opening_chance}%</strong> at the end of hour 2 if clear and unprotected.
-          Initial intensity {b.intensity}.
-        </p>
-      ) : (
-        ''
-      );
-    if (!full)
-      return (
-        <div class="brief">
-          {dawn}
-          {status}
-          {recent ? ' · ' + reading(recent) : ''}
-        </div>
-      );
-    return (
-      <section class="brief">
-        <strong>{status}</strong>
-        {dawn}
-        <p>{b.watch.map(reading).join(' / ') || 'No readings yet.'}</p>
-        <p class="meta">
-          A patrol or active lookout gives one reading per hour through hour 11. Signals occur on 80% of
-          attempts, including deterred ones, and 5% of hours without attempts. Unwatched hours give no
-          evidence.
-        </p>
-      </section>
-    );
-  }
   function ordersPanel() {
     const threat = current(focusCell) && view.seen[focusCell].state.Fire;
     const c = view.cases[selectedCase];
-    const extra = ['Investigate', 'Prevent', 'Deploy', 'Move', 'Patrol', 'MovePost'];
-    const message = hint();
+    const extra = ['CheckRegister', 'Investigate', 'Prevent', 'Deploy', 'Move', 'Patrol', 'MovePost'];
+    const message = follow ? '' : hint();
+    const opening = game.at === 0 && aids && synopsis(game.pack, view.scenario);
     return (
       <>
+        {opening && (
+          <div class="hint synopsis">
+            <strong>{opening.title}</strong>{opening.story}
+            {alpine && <p>Protect five villages until dusk. {tell && 'The council will ask what started each fire and whether an arsonist was here.'}</p>}
+          </div>
+        )}
+        {view.council && (view.hour <= view.council.deadline || focusCell === view.council.gate) && (
+          <button class="case-link" data-do="inquiry">
+            {icon('journal')} Marta · {view.council.finding ? 'Read the gate record' :
+              view.hour < view.council.deadline ? 'Two conflicting accounts' :
+              view.orders ? 'Courier leaves this hour' : 'No copy of the register'} {icon('arrow', 16)}
+          </button>
+        )}
         {sitePicker()}
         {threat ? responses() : ''}
-        {c && !threat ? evidence(c, selectedCase) : ''}
         {!threat ? choicesRow(extra) : ''}
         {previewBox()}
         {threat ? choicesRow(extra) : ''}
-        {watchReport()}
+        {c && (
+          <button class="case-link" data-do="forecast" data-id={selectedCase}>
+            {icon('journal')} Case {selectedCase} · {c.warning && c.warning.due >= view.hour && !view.barriers[c.warning.cell]
+              ? 'Flare risk at ' + label(c.warning.cell) + ' · ' + flareChance(selectedCase) + '%'
+              : 'Review evidence'} {icon('arrow', 16)}
+          </button>
+        )}
         {view.reports.some(Boolean) ? (
           <p class="coop">
             Disturbance reported near{' '}
@@ -396,76 +393,28 @@ export function panelContent({
         ) : (
           ''
         )}
-        {aids && game.at === 0 ? (
-          <div class="brief">
-            <div class="row spread">
-              <strong>Opening estimate</strong>
-              <button data-do="forecast" class="plain">
-                Cases {icon('arrow', 15)}
-              </button>
-            </div>
-            {meter('Opponent', game.forecast.present / 100, pct(game.forecast.present), 2)}
-            <p class="meta">
-              {game.forecast.present
-                ? 'The first fire is natural or accidental. Its cause tells you nothing about an opponent’s presence.'
-                : 'This is a practice day with no opponent. Protect your crew and contain the spread.'}
-            </p>
-          </div>
-        ) : (
-          ''
-        )}
-        {game.canAdvance && !readOnly() ? <button data-do="advance">Skip quiet hours →</button> : ''}
-      </>
-    );
-  }
-  function warning(c, i) {
-    if (!c.warning) return c.clue && view.spot_chance ? <p>No remaining flare window for this case.</p> : '';
-    const { cell, due } = c.warning;
-    const text = `Flare risk · ${label(cell)} at the end of hour ${due}`;
-    if (due < view.hour || view.phase !== 'Playing') return <p>{text} · window closed</p>;
-    if (view.barriers[cell]) return <p>{text} · protected by a barrier</p>;
-    const ready = actions.some((a) => a.command.Prevent === cell);
-    const reason = !view.orders
-      ? 'No orders left this hour.'
-      : !view.barriers_left
-        ? 'Both barriers used this hour.'
-        : !current(cell)
-          ? 'Observe the site again to build.'
-          : 'Only a clear site can take a barrier.';
-    return (
-      <>
-        <p>
-          <strong>{text}</strong> · {flareChance(i)}% if clear and unprotected.
-        </p>
-        {ready ? (
-          <button data-do="protect" data-id={cell}>
-            Preview barrier at {label(cell)}
-          </button>
-        ) : (
-          <>
-            <p>{reason}</p>
-            <button data-do="locate" data-id={cell}>
-              Find {label(cell)}
-            </button>
-          </>
+        {siteDetails()}
+        {game.canAdvance && !readOnly() && !follow?.action && (
+          <button data-do="advance">Skip quiet hours · Unused orders expire →</button>
         )}
       </>
     );
   }
   function evidence(c, i) {
+    const explain = (sign) => aids && alpine ? readSign(sign, i === 0) : clues[sign];
     return (
       <div class="evidence">
         <strong>
           Case {i} · {label(c.first)}
         </strong>{' '}
         <span class="meta">sighted in hour {c.spotted}</span>
-        {c.weak ? <p>First impression · {clues[c.weak]}</p> : ''}
-        {c.clue ? <p>Investigation · {clues[c.clue]}</p> : ''}
-        {warning(c, i)}
+        {c.weak ? <p>First impression · {explain(c.weak)}</p> : ''}
+        {c.clue ? <p>Investigation · {explain(c.clue)}</p> : ''}
         {c.lead ? (
           <p>
-            Lead · {c.lead.map(zoneTitle).join(' or ')}. If hostile, one is the home zone. Innocent incidents
-            also produce leads.
+            Lead · {c.lead.map(zoneTitle).join(' or ')}. {i === 0 && alpine
+              ? 'The first fire is never deliberate. This lead cannot identify an arsonist.'
+              : 'If hostile, one is the home zone. Innocent incidents also produce leads.'}
           </p>
         ) : (
           ''
@@ -476,77 +425,6 @@ export function panelContent({
           ''
         )}
       </div>
-    );
-  }
-  const meter = (name, value, text, n = 0) => (
-    <div class={`meter m${n}`}>
-      <span>{name}</span>
-      <div>
-        <i style={{ width: value + '%' }}></i>
-      </div>
-      <b>{text}</b>
-    </div>
-  );
-  function casesPanel() {
-    const fc = game.forecast;
-    return (
-      <>
-        <h2>Field reports</h2>
-        {watchReport(true)}
-        {view.cases.map((c, i) => (
-          <section class="case">
-            {evidence(c, i)}
-            <div class="row">
-              <button data-do="locate" data-id={c.first}>
-                Find {label(c.first)}
-              </button>
-              {actions.some((a) => a.command.Investigate === i) ? (
-                <button data-do="investigate" data-id={i}>
-                  Investigate
-                </button>
-              ) : (
-                ''
-              )}
-            </div>
-            {order?.kind === 'Investigate' && order.arg === i ? previewBox() : ''}
-            {aids ? (
-              <>
-                <h3>Origin estimate</h3>
-                {origins.map((o, n) => meter(o, fc.origins[i][n] / 100, pct(fc.origins[i][n]), n))}
-                {fc.mismatches.includes(i) ? 'Clues did not fit the model. Prior retained.' : ''}
-              </>
-            ) : (
-              ''
-            )}
-          </section>
-        ))}
-        {aids ? (
-          <>
-            <h2>Opponent estimate</h2>
-            <p>An innocent case can occur on a day with an opponent.</p>
-            {view.briefing ? meter('Signs alone', fc.signs_only / 100, pct(fc.signs_only), 1) : ''}
-            {meter('Present', fc.present / 100, pct(fc.present), 2)}
-            {fc.present ? (
-              <>
-                <h3>Home zone if present</h3>
-                {zones().map((z) => meter(zoneTitle(z), fc.home[z] / 100, pct(fc.home[z]), 0))}
-              </>
-            ) : (
-              ''
-            )}
-            <p>
-              Estimated next decision · absent {pct(fc.absent)} · waiting {pct(fc.wait)}
-            </p>
-            {zones().map((z) => meter('Hit ' + zoneName(z), fc.zone[z] / 100, pct(fc.zone[z]), 1))}
-            <p class="meta">
-              Based on public clues and map averages. Hidden activity and unseen occupancy can change the
-              odds.
-            </p>
-          </>
-        ) : (
-          ''
-        )}
-      </>
     );
   }
   function crewPanel() {
@@ -577,14 +455,16 @@ export function panelContent({
         <p>
           Supplies · {view.ranged} ranged, {view.close} close
         </p>
-        <h2>Zones</h2>
-        {zones().map((z) => (
-          <div class="row spread">
-            <strong>{zoneTitle(z)}</strong>
-            {view.visibility[z]} / 31 visible {view.watched[z] ? '· Patrolled' : ''}{' '}
-            {view.reports[z] ? '· Alert' : ''}
-          </div>
-        ))}
+        <details class="zone-details">
+          <summary>Visibility by zone</summary>
+          {zones().map((z) => (
+            <div class="row spread">
+              <strong>{zoneTitle(z)}</strong>
+              {view.visibility[z]} / 31 {view.watched[z] ? '· Patrolled' : ''}{' '}
+              {view.reports[z] ? '· Alert' : ''}
+            </div>
+          ))}
+        </details>
       </>
     );
   }
@@ -605,34 +485,37 @@ export function panelContent({
       </>
     );
   }
-  function agentPanel() {
+  function observerPanel() {
+    if (game.mode !== 'solo' || reviewing()) return '';
+    if (game.local) return <button data-do="snapshot">Share a public snapshot</button>;
+    if (game.observer === 'revoked') return <p>Observer access revoked.</p>;
+    if (!game.observer) return '';
+    const active = game.observer === 'granted';
     return (
       <>
-        <h2>Agent</h2>
-        <p>Let an agent take a single step on your seat. It can spend an order or end the hour.</p>
-        <label>
-          Policy<select id="policy">{options(Object.entries(tactics), policy)}</select>
-        </label>
-        <button class="primary" data-do="auto" disabled={readOnly()}>
-          Run one step {icon('arrow')}
-        </button>
-        <p>
-          Mixed weighs the opening risk against other orders. Compare it with Survey at dawn or Skip first
-          survey. Save investigation orders uses only free evidence. Clue-blind ignores case signs, leads and
-          warnings.
-        </p>
-        <p>Use Timeline to inspect each decision and try a different approach.</p>
-        {delegationPanel()}
-        <h2>Field aids</h2>
-        {aidsToggle()}
+        <h2>Read-only adviser</h2>
+        <p>Share the public board, decisions and final result with an MCP client.
+          The adviser can explain your options. It cannot spend orders or vote.</p>
+        <button data-do="share">{active ? 'Show observer token' : 'Grant observer access'}</button>
+        {active && <button data-do="unshare">Stop sharing for the rest of this game</button>}
       </>
     );
   }
-  function aidsToggle() {
+  function agentPanel() {
     return (
-      <label class="row toggle">
-        <input type="checkbox" class="aids" checked={aids} /> Show tips, probability estimates and risk map
-      </label>
+      <>
+        <h2>Delegate one move</h2>
+        <p>The agent can spend one order or end the hour. You keep control of the next move.</p>
+        <label>
+          Policy<select id="policy">{options(Object.entries(tactics), policy)}</select>
+        </label>
+        <p class="policy-note" aria-live="polite">{policyNotes[policy]}</p>
+        <button class="primary" data-do="auto" disabled={readOnly()}>
+          Run one step {icon('arrow')}
+        </button>
+        {observerPanel()}
+        {delegationPanel()}
+      </>
     );
   }
 
@@ -642,12 +525,15 @@ export function panelContent({
       <>
         <h2>{view.hour < 12 ? 'Watch cut short' : 'At dusk'}</h2>
         <p>
-          Was an opponent present at any point? A quiet opponent still counts. Assign a cause to each incident
-          you saw.
+          {tell && !view.council && 'Gessler wants a name. Your evidence can’t identify Tell’s supporters. '}
+          {alpine
+            ? 'The council asks what caused each fire. Hostile means someone set it on purpose. Was an arsonist here, even if they never struck?'
+            : 'Was an opponent present at any point? A quiet opponent still counts. Assign a cause to each incident you saw.'}
         </p>
         <form id="ballot">
           <fieldset class="vote-choice">
             <legend>Opponent present?</legend>
+            {learning && <p class="meta">Your estimate for the whole day · {pct(game.forecast.present)}</p>}
             <div class="row">
               <label>
                 <input type="radio" name="present" value="yes" required /> Yes
@@ -660,12 +546,16 @@ export function panelContent({
           {view.cases.map((c, i) => (
             <section class="case">
               {evidence(c, i)}
+              {learning && (
+                <p class="meta">Estimated cause · {origins.map((o, n) => o + ' ' + pct(game.forecast.origins[i][n])).join(' · ')}</p>
+              )}
               <label>
                 Cause of case {i}
                 <select name="calls">{options(values, '')}</select>
               </label>
             </section>
           ))}
+          {view.council && <Testimony game={game} readOnly={readOnly()} />}
           <p class="meta">
             Locking your answers is final.
             {game.mode === 'campaign' ? ' The full investigation stays sealed until the campaign ends.' : ''}
@@ -674,6 +564,7 @@ export function panelContent({
             Lock ballot
           </button>
         </form>
+        {observerPanel()}
       </>
     );
   }
@@ -691,7 +582,7 @@ export function panelContent({
   };
   function reportPanel() {
     const { score, unresolved, sealed, decisions, observed, roots, home, profile } = game.outcome;
-    const ballot = game.events.find((e) => e.command?.Ballot)?.command.Ballot;
+    const ballot = lockedVote(game);
     return (
       <>
         <h2>{score.survived ? 'Watch complete' : 'Defeat'}</h2>
@@ -729,12 +620,23 @@ export function panelContent({
           </>
         ) : (
           <>
+            {game.outcome.council && <CouncilResult game={game} />}
             <h2>What happened</h2>
+            {tell && !game.outcome.council && (
+              <p class="hint">
+                <strong>The watch’s report</strong>
+                {home == null
+                  ? 'There was no arsonist in the valley. The bailiff’s accusation had no basis.'
+                  : roots.some((r) => r.origin === 'Hostile')
+                    ? 'Someone set a fire deliberately. The evidence does not link the culprit to Guillaume Tell.'
+                    : 'An arsonist was in the valley but never struck. The fires give the bailiff no grounds to accuse Tell’s friends.'}
+              </p>
+            )}
             <p>
               {home == null
                 ? 'No opponent was present.'
                 : (profile || 'Opportunist') + ' was based in zone ' + zoneName(home) + '.'}
-              Your presence call was {score.presence_correct ? 'correct' : 'incorrect'}.
+              {' '}Your presence call was {score.presence_correct ? 'correct' : 'incorrect'}.
             </p>
             <p>
               {score.correct} of {observed.length} origins correct. {roots.length - observed.length} unseen.
@@ -801,11 +703,31 @@ export function panelContent({
           </>
         )}
         <button data-do="replay">Review what you saw</button>
+        {observerPanel()}
       </>
     );
   }
 
   if (view.phase === 'Ballot') return ballotPanel();
   if (view.phase !== 'Playing') return reportPanel();
-  return { orders: ordersPanel, cases: casesPanel, crew: crewPanel, agent: agentPanel }[tab]();
+  const content = { orders: ordersPanel, crew: crewPanel, agent: agentPanel }[tab]();
+  if (!follow || (tab !== 'orders' && tab !== 'crew')) return content;
+  const { action, target, title, text } = follow;
+  return (
+    <>
+      <section class="follow-up" aria-labelledby="guidance">
+        <div class="row spread">
+          <strong id="guidance">Hour {view.hour} · {title}</strong>
+          <button class="plain" data-do="full">Hide guide</button>
+        </div>
+        <p aria-live="polite">{text}</p>
+        {action && (action === order ? (
+          <small>Preview only · Confirm with {verbs[action.kind]} for 1 order.</small>
+        ) : (
+          <button data-do="follow">Preview · {names[action.kind]} {label(target)} {icon('arrow', 16)}</button>
+        ))}
+      </section>
+      {content}
+    </>
+  );
 }

@@ -20,7 +20,7 @@ Select [Close](actions/close.md) and keep the head scout selected. Compare the a
 
 ## Try the other choice
 
-Commit one order. Open **Timeline**, go back to decision zero and choose **Branch from here**. Try another response and compare your remaining supplies. The two games stay available under **Tell** in the practice tab.
+Commit one order. Open **Journal**, go back to decision zero and choose **Branch from here**. Try another response and compare your remaining supplies. The two games stay available under **Tell** in the practice tab.
 
 ## Check your answer
 

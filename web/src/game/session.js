@@ -7,9 +7,12 @@ import {
   createZoomableSurface,
 } from '@astrokjs/runtime/mobile';
 import { exampleInputs } from '@astrokjs/okf/browser';
-import { modes, packs, units } from './display.js';
-import { boardSvg } from './board.js';
+import { modes, packs, place, units } from './display.js';
+import { boardAspect, boardSvg } from './board.js';
+import { firstWatch } from './first-watch.js';
+import { followUp } from './follow-up.js';
 import { soloTransport } from './solo.js';
+import { downloadSnapshot } from './snapshot.js';
 
 // One owner for requests, retries and navigation. The host supplies the
 // projection. A render only publishes an immutable snapshot for this view.
@@ -30,8 +33,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
   let tab = 'orders',
     order,
     unit = 0,
-    layer = 'terrain',
-    historyOpen = false;
+    layer = 'terrain';
   let completedCoop = false;
   let policy = 'mixed',
     aids = localStorage.getItem('tell-aids') !== 'off';
@@ -74,6 +76,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
     const c = cells[i];
     return [
       c.label,
+      place(game.pack, c),
       c.terrain,
       i === view.post && 'Post',
       status(i),
@@ -93,6 +96,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       switch (kind) {
         case 'Ranged':
         case 'Prevent':
+        case 'CheckRegister':
         case 'MovePost':
           return a.arg === focusCell;
         case 'Close':
@@ -100,7 +104,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
         case 'Patrol':
           return a.arg === z;
         case 'Investigate':
-          return tab === 'cases' || a.arg === selectedCase;
+          return a.arg === selectedCase;
         case 'Deploy':
         case 'Move':
           return tab === 'crew' ? a.arg[0] === unit : a.arg[1] === focusCell;
@@ -130,7 +134,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
     tab = name;
     order = undefined;
     if (tab === 'orders') {
-      const kinds = ['Ranged', 'Close', 'Investigate', 'Prevent', 'Deploy', 'Move', 'Patrol', 'MovePost'];
+      const kinds = ['Ranged', 'Close', 'CheckRegister', 'Investigate', 'Prevent', 'Deploy', 'Move', 'Patrol', 'MovePost'];
       selectOrder(kinds.find((k) => choices(k).length));
     }
   }
@@ -154,6 +158,20 @@ export function startSession(root, publish, showDialog, report, examples, local 
   }
   function guide(opener, article = 'guide') {
     showDialog({ kind: 'guide', article, game, aids, opening: flareChance(0) }, opener);
+  }
+  function journal(opener, target) {
+    showDialog({
+      kind: 'records', game, actions, aids, current, flareChance, zoneTitle, zoneName, zones,
+      citations: reviewing() ? [] : [...citations],
+      readOnly: readOnly(),
+      canBranch: reviewing() && view.phase === 'Playing' && (game.mode === 'solo' || completedCoop),
+    }, opener);
+    // showModal focuses its first button. Move to the selected case afterwards.
+    if (target != null) {
+      const entry = $('modal').querySelector('[data-case="' + target + '"]');
+      entry?.focus({ preventScroll: true });
+      entry?.scrollIntoView({ block: 'center' });
+    }
   }
   function incidentList() {
     const incidents = cells.flatMap((_, i) =>
@@ -182,7 +200,38 @@ export function startSession(root, publish, showDialog, report, examples, local 
     }
     (next || $('panel')).focus({ preventScroll: true });
   }
-  let surface, expand;
+  let surface, controls, expand, lesson, follow, learning, draft;
+  const citations = new Set();
+
+  // Incident handles are stable within this day and revision. Keep the unsubmitted
+  // answers in this tab while the player consults the map or another decision.
+  root.addEventListener('input', (event) => {
+    if (event.target.name === 'citations' && !readOnly()) {
+      // The Journal and the ballot edit the same tab-local draft.
+      const { checked, value } = event.target;
+      if (checked) citations.add(value);
+      else citations.delete(value);
+      for (const input of root.querySelectorAll('input[name=citations]'))
+        if (input.value === value) input.checked = checked;
+    }
+    if (event.target.form?.id !== 'ballot' || readOnly()) return;
+    const values = new FormData(event.target.form);
+    draft = { token: game.token, day: game.day, at: game.at,
+      present: values.get('present'), verdict: values.get('verdict'), calls: values.getAll('calls') };
+  }, { signal });
+
+  function restoreBallot() {
+    const form = $('ballot');
+    if (form && !reviewing()) {
+      for (const input of form.querySelectorAll('input[name=citations]'))
+        input.checked = citations.has(input.value);
+    }
+    if (!form || draft?.token !== game.token || draft.day !== game.day || draft.at !== game.at) return;
+    if (draft.verdict && form.elements.verdict) form.elements.verdict.value = draft.verdict;
+    if (draft.present) form.elements.present.value = draft.present;
+    form.querySelectorAll('select[name=calls]').forEach((el, i) => { el.value = draft.calls[i] ?? ''; });
+  }
+
   bindAppShell(root, signal);
   function render(center = false) {
     const active = document.activeElement;
@@ -215,32 +264,46 @@ export function startSession(root, publish, showDialog, report, examples, local 
       fires,
       position,
       flareChance,
+      learning: aids && learning,
+      follow: aids && follow,
     };
+    lesson = learning === 'glen' && firstWatch(state);
+    if (lesson && surface) {
+      // Returning to a guided decision replaces the board and bottom sheet.
+      controls.abort();
+      surface = expand = undefined;
+    }
     publish({
+      lesson,
       game,
       view,
       tab,
       aids,
       layer,
-      historyOpen,
-      completedCoop,
       fireCount: fires().length,
       reviewing: reviewing(),
       myTurn: myTurn(),
-      svg: boardSvg(state),
+      svg: boardSvg(state, lesson),
       panel: state,
     });
+    if (lesson) {
+      restoreFocus(active);
+      return;
+    }
     if (!surface) {
+      controls = new AbortController();
+      const mounted = AbortSignal.any([signal, controls.signal]);
       surface = createZoomableSurface($('board'), {
-        aspect: 564 / 504,
-        signal,
+        aspect: boardAspect,
+        signal: mounted,
         changed: (scale) => {
           root.querySelector('[data-do=zoom-in]').disabled = scale >= 4;
           root.querySelector('[data-do=zoom-out]').disabled = scale <= 1;
         },
       });
-      expand = bindBottomSheet($('sheet-toggle'), $('panel'), signal);
+      expand = bindBottomSheet($('sheet-toggle'), $('panel'), mounted);
     }
+    restoreBallot();
     if (center) surface.centerOn($('cell-' + focusCell));
     restoreFocus(active);
   }
@@ -256,6 +319,10 @@ export function startSession(root, publish, showDialog, report, examples, local 
     const fresh = !prior || data.token !== prior.token;
     const phaseChanged = data.view.phase !== view?.phase;
     const newHour = data.view.hour !== view?.hour;
+    if (fresh || (op !== 'seek' && (data.view.phase === 'Revealed' || data.day !== prior.day))) {
+      draft = undefined;
+      citations.clear();
+    }
     game = data;
     view = game.view;
     cells = game.cells;
@@ -282,14 +349,21 @@ export function startSession(root, publish, showDialog, report, examples, local 
       sessionStorage.setItem('tell-seat', game.token);
     }
     if (fresh) {
+      if (local) {
+        if (op === 'view' || (prior && op !== 'branch')) learning = savedGuide(game.token);
+        sessionStorage.setItem('tell-solo-seat', game.token);
+        if (learning) sessionStorage.setItem('tell-guide:' + game.token, learning);
+        if (learning === 'glen') sessionStorage.setItem('tell-first-watch', game.token);
+      }
       surface?.zoom(1);
       unit = 0;
       layer = 'terrain';
-      historyOpen = false;
     }
     const last = game.events.find((e) => e.revision === game.at);
     const event = last?.command;
-    if (fresh || (newHour && fires().length)) selectCell(fires()[0] ?? view.post);
+    // A branch copies the reviewed decision, including the player's point of interest.
+    if (op === 'branch') selectCell(focusCell);
+    else if (fresh || (newHour && fires().length)) selectCell(fires()[0] ?? view.post);
     else if (op === 'seek' && event) {
       const target =
         event.Close?.[0] ??
@@ -298,6 +372,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
         event.Deploy?.[1] ??
         event.Move?.[1] ??
         event.MovePost ??
+        event.CheckRegister ??
         view.cases[event.Investigate]?.first;
       selectCell(target ?? focusCell);
     } else if (event?.Investigate != null && op === 'order') {
@@ -310,9 +385,19 @@ export function startSession(root, publish, showDialog, report, examples, local 
       selectOrder('Observe');
     } else if ((tab === 'agent' && !newHour) || (tab === 'crew' && !newHour)) chooseTab(tab);
     else selectCell(focusCell);
+    follow = learning && !reviewing() && followUp({ game, view, cells, actions, current, fires, flareChance });
+    const guided = follow && aids && op !== 'auto' && (tab === 'orders' || tab === 'crew');
+    if (guided) {
+      selectCell(follow.target ?? focusCell);
+      order = undefined;
+    }
     render(fresh || newHour || op === 'seek');
+    if (guided) {
+      expand(false);
+      $('panel').scrollTop = $('sheet-body').scrollTop = 0;
+    }
     $('notice').textContent = 'Hour ' + view.hour + '. ' + (last?.text || description(focusCell));
-    if (phaseChanged && !fresh && op !== 'seek') {
+    if (phaseChanged && (!fresh || view.phase !== 'Playing') && op !== 'seek') {
       expand(true);
       $('sheet-body').scrollTop = 0;
       $('panel').focus();
@@ -422,12 +507,28 @@ export function startSession(root, publish, showDialog, report, examples, local 
       }
       if (signal.aborted) return;
       report(null);
-      if (open) $('modal').close();
-      const grant = data.delegateToken;
+      const browsing = op === 'seek' && $('modal').open && $('scrub');
+      const scrubFocus = browsing && document.activeElement?.closest('.scrubber');
+      const fromLog = browsing && document.activeElement?.closest('.decision-log');
+      if (open && !browsing) $('modal').close();
+      const grant = data.delegateToken ?? data.observerToken;
+      const observer = !!data.observerToken;
       delete data.delegateToken;
+      delete data.observerToken;
       adopt(data, op);
+      if (browsing) {
+        journal();
+        if (fromLog) {
+          const log = root.querySelector('.decision-log');
+          log.open = true;
+          const item = log.querySelector('[data-do=seek][data-id="' + game.at + '"]')?.closest('li');
+          const anchor = item?.querySelector('[data-node]') ?? log.querySelector('summary');
+          anchor.focus({ preventScroll: true });
+          anchor.scrollIntoView({ block: 'center' });
+        } else if (scrubFocus) $('scrub').focus({ preventScroll: true });
+      }
       if (grant && (!needsCheck || (await reconcile(true))))
-        showDialog({ kind: 'grant', title: 'Investigator access', grant });
+        showDialog({ kind: 'grant', title: observer ? 'Read-only observer' : 'Investigator access', grant, observer });
     } catch (e) {
       if (signal.aborted || ((op === 'view' || op === 'seek') && epoch !== generation)) return;
       queuedSeek = undefined;
@@ -450,18 +551,34 @@ export function startSession(root, publish, showDialog, report, examples, local 
       }
     }
   }
+  function savedGuide(token) {
+    return sessionStorage.getItem('tell-guide:' + token) ||
+      (token && token === sessionStorage.getItem('tell-first-watch') ? 'glen' : undefined);
+  }
   async function connect() {
     let token;
     if (local) {
       try {
-        token = game?.token ?? (await read({ op: 'list' })).seats[0]?.token;
+        const seats = (await read({ op: 'list' })).seats;
+        const here = game?.token ?? sessionStorage.getItem('tell-solo-seat');
+        token = seats.find((seat) => seat.token === here)?.token ?? seats[0]?.token;
       } catch (error) {
         if (!signal.aborted && !document.hidden) report({ message: error.message });
         return;
       }
     } else token = sessionStorage.getItem('tell-seat');
     const practice = exampleInputs(examples, location.hash);
-    if (practice) history.replaceState(null, '', location.pathname);
+    // Return from an optional story to this tab's lesson, even if a different
+    // tab saved a more recent game. Never put a seat token in a link.
+    const resumeLesson = local && location.hash === '#first-watch';
+    if (resumeLesson) token = sessionStorage.getItem('tell-first-watch') || token;
+    if (local) {
+      learning = practice
+        ? location.hash === '#example=glen' ? 'glen' : practice.opening
+        : savedGuide(token);
+    }
+    if (practice || resumeLesson || (local && location.hash === '#resume'))
+      history.replaceState(null, '', location.pathname);
     if (token && !(local && practice)) return request('view', { token });
     return request('start', practice ?? { pack: 'valley', mode: 'solo', scenario: 'trail' });
   }
@@ -488,6 +605,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       const same =
         live.revision === prior.revision &&
         live.delegation === prior.delegation &&
+        live.observer === prior.observer &&
         live.turn === prior.turn &&
         live.day === prior.day &&
         live.invite === prior.invite;
@@ -561,7 +679,8 @@ export function startSession(root, publish, showDialog, report, examples, local 
       if (
         data.revision !== prior.revision ||
         data.turn !== prior.turn ||
-        data.delegation !== prior.delegation
+        data.delegation !== prior.delegation ||
+        data.observer !== prior.observer
       ) {
         adopt(data, 'view');
       } else if (prior.invite && !data.invite) {
@@ -591,15 +710,18 @@ export function startSession(root, publish, showDialog, report, examples, local 
           ...(seed ? { seed: Number(seed) } : {}),
         });
       } else if (e.target.id === 'join') request('join', { invite: values.get('invite').trim() });
-      else if (e.target.id === 'ballot')
-        request('order', {
-          command: {
-            Ballot: {
-              present: values.get('present') === 'yes',
-              calls: values.getAll('calls').map((c) => c || null),
-            },
-          },
-        });
+      else if (e.target.id === 'ballot') {
+        const ballot = {
+          present: values.get('present') === 'yes',
+          calls: values.getAll('calls').map((c) => c || null),
+        };
+        const command = view.council ? { Testify: { ...ballot, testimony: {
+          subject: view.council.subject,
+          verdict: values.get('verdict'),
+          citations: values.getAll('citations'),
+        } } } : { Ballot: ballot };
+        request('order', { command });
+      }
     },
     { signal },
   );
@@ -610,7 +732,107 @@ export function startSession(root, publish, showDialog, report, examples, local 
       if (!b || b.disabled) return;
       const { do: cmd, id, kind } = b.dataset;
       if (e.detail > 1 && ['commit', 'end', 'advance', 'auto', 'next', 'branch'].includes(cmd)) return;
+      if (cmd === 'full') {
+        if (busy || e.detail > 1) return;
+        learning = false;
+        follow = undefined;
+        if (lesson) selectCell(lesson.target);
+        sessionStorage.removeItem('tell-guide:' + game.token);
+        if (game.token === sessionStorage.getItem('tell-first-watch')) sessionStorage.removeItem('tell-first-watch');
+        render(true);
+        $('panel').focus();
+        return;
+      }
+      if (lesson && !reviewing() && ['route', 'map-route', 'task', 'lesson-order', 'try-again'].includes(cmd)) {
+        if (busy || e.detail > 1) return;
+        if (cmd === 'route' || cmd === 'map-route') {
+          order = lesson.routes.find((route) => route.arg[2] === Number(id));
+          render();
+          return;
+        }
+        if (cmd === 'task') {
+          const task = lesson.tasks?.find((task) => task.id === Number(id));
+          if (task?.action) return request('order', { command: task.action.command });
+          return;
+        }
+        if (cmd === 'lesson-order' && lesson.action) return request('order', { command: lesson.action.command });
+        if (cmd === 'try-again' && lesson.retry != null) return request('branch', { at: lesson.retry });
+      }
       switch (cmd) {
+        case 'journal':
+        case 'forecast':
+          if (!busy) journal(b, id == null ? undefined : +id);
+          return;
+        case 'story-cell': {
+          $('modal').close();
+          if (!lesson) {
+            expand(false);
+            pickCell(+id);
+          }
+          const cell = $('cell-' + id);
+          if (!cell) return;
+          // Draw above case pins, which can cover the normal selection outline.
+          const marker = cell.querySelector('.target').cloneNode();
+          marker.setAttribute('transform', cell.getAttribute('transform'));
+          marker.setAttribute('aria-hidden', 'true');
+          marker.setAttribute('class', 'story-site');
+          $('world').append(marker);
+          setTimeout(() => marker.remove(), 2600);
+          $('notice').textContent = description(+id);
+          return;
+        }
+        case 'snapshot':
+          if (local && !reviewing() && !busy)
+            showDialog({ kind: 'snapshot', title: 'Share a public snapshot', revision: game.revision }, b);
+          return;
+        case 'download':
+          if (local && !reviewing() && !busy) {
+            downloadSnapshot(game);
+            $('modal').close();
+          }
+          return;
+        case 'inquiry':
+          if (!busy && view.council) {
+            journal(b);
+            const claim = $('modal').querySelector('.dispute');
+            claim?.focus({ preventScroll: true });
+            claim?.scrollIntoView({ block: 'start' });
+          }
+          return;
+        case 'register': {
+          const check = actions.find((a) => a.kind === 'CheckRegister');
+          if (busy || readOnly() || !check) return;
+          if ($('modal').open) $('modal').close();
+          selectCell(check.arg);
+          order = check;
+          render(true);
+          expand(true);
+          root.querySelector('.preview')?.focus();
+          return;
+        }
+        case 'show-tip':
+          chooseTab('orders');
+          order = undefined;
+          render();
+          expand(true);
+          $('sheet-body').scrollTop = 0;
+          return $('panel').focus();
+        case 'map-follow':
+        case 'follow': {
+          // Preview in the ordinary controls. Only the normal commit can spend an order.
+          const action = follow?.action;
+          if (busy || !aids || !action || !actions.includes(action)) return;
+          selectCell(follow.target);
+          if (['Deploy', 'Observe', 'Recall'].includes(action.kind)) {
+            unit = action.kind === 'Deploy' ? action.arg[0] : action.arg;
+            chooseTab('crew');
+          }
+          order = action;
+          render(true);
+          expand(true);
+          root.querySelector('.preview')?.focus();
+          return;
+        }
         case 'setup':
           return setup();
         case 'retry':
@@ -628,9 +850,26 @@ export function startSession(root, publish, showDialog, report, examples, local 
         case 'cell':
           return pickCell(+id, true);
         case 'protect':
-          selectCell(+id);
-          selectOrder('Prevent');
+        case 'investigate':
+          if (readOnly() || busy) return;
+          if (lesson) {
+            // Let the dialog restore its opener before focusing the unpaid order.
+            const preview = $('panel').querySelector('[data-do=lesson-order], [data-id="' + id + '"]');
+            $('modal').addEventListener('close', () => preview?.focus(), { once: true });
+            $('modal').close();
+            return;
+          }
+          $('modal').close();
+          if (cmd === 'investigate') {
+            selectCell(view.cases[+id].first);
+            selectedCase = +id;
+            selectOrder('Investigate');
+          } else {
+            selectCell(+id);
+            selectOrder('Prevent');
+          }
           render(true);
+          expand(true);
           $('panel').focus();
           return;
         case 'locate':
@@ -648,9 +887,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
           return surface.zoom(1);
         case 'tab':
           chooseTab(b.dataset.tab);
-          break;
-        case 'forecast':
-          chooseTab('cases');
+          if (aids && follow) order = undefined;
           break;
         case 'unit':
           unit = +id;
@@ -658,10 +895,6 @@ export function startSession(root, publish, showDialog, report, examples, local 
           break;
         case 'pick':
           selectOrder(kind);
-          break;
-        case 'investigate':
-          selectedCase = +id;
-          selectOrder('Investigate');
           break;
         case 'commit':
           return request('order', { command: order.command });
@@ -671,6 +904,9 @@ export function startSession(root, publish, showDialog, report, examples, local 
           return request('auto', { policy });
         case 'delegate':
           return request('delegate');
+        case 'share':
+        case 'unshare':
+          return request(cmd);
         case 'revoke':
           return request('revoke');
         case 'advance':
@@ -683,20 +919,8 @@ export function startSession(root, publish, showDialog, report, examples, local 
         case 'live':
           return connect();
         case 'replay':
-          historyOpen = true;
-          $('journal').scrollIntoView({ block: 'nearest' });
-          return request('seek', { at: 0 });
-        case 'history':
-          if (!historyOpen && $('sheet-toggle').getClientRects().length) expand(false);
-          if (historyOpen && reviewing()) {
-            historyOpen = false;
-            return connect();
-          }
-          historyOpen = !historyOpen;
-          render();
-          restoreFocus(b);
-          if (historyOpen) $('scrub').focus();
-          return;
+          journal(b);
+          return request('seek', { at: Number(id ?? 0) });
         case 'seek':
           return request('seek', { at: +id });
         case 'branch':
@@ -739,7 +963,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
             break;
           case 'policy':
             policy = t.value;
-            return;
+            break;
           case 'scrub':
             return request('seek', { at: n });
           default:
@@ -752,7 +976,12 @@ export function startSession(root, publish, showDialog, report, examples, local 
   root.addEventListener(
     'keydown',
     (e) => {
-      if (!e.target.closest('.site')) return;
+      if (e.target.closest('.village-pin[role=button],.case-mark[role=button]') && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        return;
+      }
+      if (lesson || !e.target.closest('.site')) return;
       const c = cells[focusCell];
       let at;
       if (e.key === 'Home') at = view.post;

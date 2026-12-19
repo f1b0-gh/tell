@@ -6,6 +6,7 @@ use thiserror::Error;
 const CLASSIC: u16 = 2;
 const BALANCED: u16 = 3;
 const VERSION: u16 = 4;
+pub const COUNCIL_VERSION: u16 = 5;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Journal {
@@ -36,6 +37,16 @@ impl Journal {
 pub struct Session<'a> {
     game: Game<'a>,
     journal: Journal,
+    // Rebuilt on replay. One entry per public case, never persisted or hashed.
+    case_times: Vec<CaseTimes>,
+}
+
+/// Revisions at which observations first became available to the player.
+#[derive(Clone, Copy, Default)]
+pub struct CaseTimes {
+    pub seen: usize,
+    pub handled: Option<usize>,
+    pub investigated: Option<usize>,
 }
 #[derive(Debug, Error)]
 pub enum ReplayError {
@@ -74,6 +85,9 @@ impl<'a> Session<'a> {
         };
         Self::start(pack, setup, version, None)
     }
+    pub fn second_arrow(pack: &'a Pack, setup: Setup) -> Result<Self, ReplayError> {
+        Self::start(pack, setup, COUNCIL_VERSION, None)
+    }
     /// Reconstruct the v3 dawn, including for campaigns started under those rules.
     pub fn balanced(pack: &'a Pack, setup: Setup) -> Result<Self, ReplayError> {
         Self::start(pack, setup, BALANCED, None)
@@ -91,16 +105,26 @@ impl<'a> Session<'a> {
             1 if setup.scenario != Scenario::Trail && carry.is_none() => {
                 pack.legacy.clone().ok_or(ReplayError::Pack)?
             }
+            COUNCIL_VERSION
+                if pack.rules().name == "Kessel Glen"
+                    && pack.geometry().size() == 19
+                    && setup.scenario == Scenario::Trail
+                    && carry.is_none()
+                    && pack.new_rules(setup.scenario) == Rules::Strategic =>
+            {
+                pack.digest().to_owned()
+            }
             CLASSIC => pack.digest().to_owned(),
             BALANCED | VERSION if pack.supports_surveys(setup.scenario) => pack.digest().to_owned(),
             _ => return Err(ReplayError::Version),
         };
         let rules = match version {
             BALANCED => Rules::Balanced,
-            VERSION => Rules::Strategic,
+            VERSION | COUNCIL_VERSION => Rules::Strategic,
             _ => Rules::Classic,
         };
         let mut game = Game::with_rules(pack, setup, rules);
+        game.council_enabled = version == COUNCIL_VERSION;
         if let Some(c) = &carry {
             if setup.scenario != Scenario::Trail
                 || !(2..=3).contains(&c.day)
@@ -127,7 +151,12 @@ impl<'a> Session<'a> {
             head: String::new(),
         };
         journal.head = fingerprint(&game, &journal, None)?;
-        Ok(Self { game, journal })
+        let case_times = vec![CaseTimes::default(); game.s.cases.len()];
+        Ok(Self {
+            game,
+            journal,
+            case_times,
+        })
     }
     /// Begin the next day only after a locked, surviving Trail day.
     pub fn successor<'b>(&self, pack: &'b Pack) -> Result<Session<'b>, ReplayError> {
@@ -195,14 +224,35 @@ impl<'a> Session<'a> {
     pub fn journal(&self) -> &Journal {
         &self.journal
     }
+    pub fn case_times(&self) -> &[CaseTimes] {
+        &self.case_times
+    }
     pub fn submit(&mut self, command: Command) -> Result<(), ReplayError> {
         self.append(command).map(|_| ())
     }
     fn append(&mut self, command: Command) -> Result<&Entry, ReplayError> {
         let next = self.game.step(&command)?;
         let after = fingerprint(&next, &self.journal, Some(&command))?;
-        let event = (self.journal.version >= CLASSIC)
-            .then(|| Event::describe(&self.game.view(), &command, &next.view()));
+        let event = (self.journal.version >= CLASSIC).then(|| {
+            let public = next.view();
+            let revision = self.journal.entries.len() + 1;
+            self.case_times.resize(
+                public.cases.len(),
+                CaseTimes {
+                    seen: revision,
+                    ..CaseTimes::default()
+                },
+            );
+            for (case, times) in public.cases.iter().zip(&mut self.case_times) {
+                if case.handled {
+                    times.handled.get_or_insert(revision);
+                }
+                if case.clue.is_some() {
+                    times.investigated.get_or_insert(revision);
+                }
+            }
+            Event::describe(&self.game.view(), &command, &public)
+        });
         self.journal.entries.push(Entry {
             command,
             event,
@@ -286,7 +336,7 @@ impl Session<'_> {
                     }
                     alternatives.fill(None);
                 }
-                Command::Ballot { .. } => break,
+                Command::Ballot { .. } | Command::Testify { .. } => break,
                 Command::Patrol(z) => alternatives[z] = Some(sim.s.visibility[z]),
                 _ => {
                     let p = sim.view().preview(&e.command).ok()?;

@@ -17,12 +17,20 @@ what people understand and whether investigation changes their defence.
 | Then | [Isolate the value of signs](#do-signs-change-defence-beyond-locating-a-flare) while both policies retain warnings. | Which orders changed and whether those changes helped. |
 | Review | [Decide whether D is complete](#decision-on-d). | Qualify the campaign, revise the pilot or collect missing evidence. |
 
+## What each part of the interface should earn
+
+A control should help the player make a decision, understand a consequence, or recover from a mistake. Review each new one against [the existing controls](../README.md#where-to-look). Before adding a view, name the player’s question and what they can do with the answer.
+
+For example, the footprints mark **where** someone walked. The Journal explains **what that supports** and which order revealed it. Orders shows **what investigating will cost**. A copy of the whole case in Orders would make the next move harder to find.
+
+Use the [pilot](playtests/pilot.md#record-and-review) to check where players look first. If two panels answer the same question, keep the answer in one and link directly to it from the other. Keep costs and relevant risks beside any action that spends an order.
+
 ## Where we stand
 
 | Milestone | Available today | What remains |
 |---|---|---|
 | A–C · Foundations | Deterministic rescue and deduction, hidden observations, replay and paired experiments. | Preserve v1–v4 journals. [Legacy parity](baseline.md) remains unclaimed. |
-| **D · Playable Valley** | Solo play, an offline game, a searchable guide, previews and timeline branches. | Establish response safety and observe people using evidence in play. |
+| **D · Playable Valley** | Solo play, an offline game, a searchable guide, previews and branching from the Journal. | Establish response safety and observe people using evidence in play. |
 | E · Complete Valley | A local three-day campaign with four opponent profiles. | Qualify recovery, disclosure and unaided completion before extending the season. |
 | F · Further products | Local co-op, agent seats and experimental packs. | Decide separately on public multiplayer, rankings and standalone variants after solo qualification. |
 

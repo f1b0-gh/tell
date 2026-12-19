@@ -20,7 +20,7 @@ struct LegacyPack<'a> {
     clues: &'a [[u8; 3]; 3],
 }
 pub(crate) fn old_pack(raw: &RawPack) -> Result<Option<String>, serde_json::Error> {
-    if raw.tuning != Tuning::default() {
+    if raw.radius != 6 || raw.tuning != Tuning::default() {
         return Ok(None);
     }
     let old = LegacyPack {

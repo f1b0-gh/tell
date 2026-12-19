@@ -5,6 +5,32 @@ use std::{
 };
 use tell_host::*;
 use tell_sim::{Command::*, formal::trace, *};
+fn geometry_vectors() -> Result<Vec<serde_json::Value>, &'static str> {
+    (1..=6)
+        .map(|radius| {
+            let board = Geometry::new(radius).ok_or("missing geometry")?;
+            let rows: Vec<_> = (0..board.size())
+                .map(|i| {
+                    let name = board.label(i);
+                    let distances: Vec<_> =
+                        (0..board.size()).map(|j| board.distance(i, j)).collect();
+                    let bearings: Vec<_> = (0..board.size())
+                        .map(|j| board.direction(i, j).unwrap_or(6))
+                        .collect();
+                    serde_json::json!([
+                        board.coord(i),
+                        name,
+                        board.cell(&name),
+                        distances,
+                        bearings
+                    ])
+                })
+                .collect();
+            Ok(serde_json::json!([board.center(), rows]))
+        })
+        .collect()
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let argument = std::env::args().nth(1).ok_or("seed count")?;
     let mut out = io::BufWriter::new(io::stdout().lock());
@@ -29,10 +55,38 @@ fn main() -> Result<(), Box<dyn Error>> {
         serde_json::to_writer(
             &mut out,
             &serde_json::json!({
+                "geometry": geometry_vectors()?,
                 "pairs": pairs, "gates": gates, "heat": heat,
                 "landings": landings, "windows": windows, "budgets": budgets,
             }),
         )?;
+        out.flush()?;
+        return Ok(());
+    }
+    if argument == "--small" {
+        for name in ["glen", "ridge"] {
+            let p = builtin(name)?;
+            for seed in [0, 1, 4, 10] {
+                for scenario in [
+                    Scenario::Quiet,
+                    Scenario::Rescue,
+                    Scenario::Mystery,
+                    Scenario::Trail,
+                ] {
+                    for policy in [Policy::Mixed, Policy::Wait] {
+                        let s = play(&p, Setup { seed, scenario }, policy)?;
+                        let id = format!("{name}/{scenario:?}/{policy:?}/{seed}");
+                        let export = if s.journal().version == 4 {
+                            formal::depth_trace
+                        } else {
+                            trace
+                        };
+                        serde_json::to_writer(&mut out, &export(id, &p, s.journal())?)?;
+                        writeln!(out)?;
+                    }
+                }
+            }
+        }
         out.flush()?;
         return Ok(());
     }

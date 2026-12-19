@@ -1,10 +1,12 @@
 import { createSignal, flush, onSettled } from 'solid-js';
 import { Show } from '@solidjs/web';
 import { startSession } from './session.js';
-import { apple, icon, modes, packs, scenarios, wind } from './display.js';
-import { compass, magnifiedCell } from './board.js';
+import { apple, hasTrace, icon, modes, packs, place, siteName, training, wind } from './display.js';
+import { boardBox, magnifiedCell } from './board.js';
 import { openKnowledge } from '@astrokjs/runtime/mobile';
+import { exampleLink } from '@astrokjs/okf/browser';
 import Dialog from './Dialog.jsx';
+import { WatchViews } from './Records.jsx';
 import { panelContent } from './panels.jsx';
 
 function Icon(props) {
@@ -33,6 +35,7 @@ function Header(props) {
       <button class="plain" data-do="help" title="Field guide" aria-label="Field guide">
         <Icon name="book" size={22} />
       </button>
+      <WatchViews />
       <div class="stats">
         <div>
           <Icon name="hour" size={24} />
@@ -45,7 +48,10 @@ function Header(props) {
           <Icon name="wind" size={24} />
           <span>
             <small>Wind</small>
-            <strong>{wind(view().wind)}</strong>
+            <strong class="wind-pair" title="Wind now and next hour">
+              {wind(view().wind)}
+              {playing() && view().hour < 12 && <span><span aria-hidden="true"> → </span><span class="sr">Next wind </span>{wind(view().forecast)}</span>}
+            </strong>
           </span>
         </div>
         <div>
@@ -85,14 +91,19 @@ function Header(props) {
 }
 
 function Atlas(props) {
+  const tip = () => props.screen.panel.follow;
+  const firstDay = () => {
+    const { game, view, aids } = props.screen;
+    return aids && !game.local && game.pack === 'valley' && game.mode === 'solo' &&
+      game.at === 0 && game.revision === 0 && view.scenario === 'Trail';
+  };
   return (
-    <section class="atlas" aria-label="Map and journal">
+    <section class="atlas" aria-label="Tactical map">
       <div id="map-tools">
-        <h1>
-          <Icon name="map" size={22} /> Watch map
-        </h1>
-        <button class="plain incidents" data-do="incidents">
-          <Icon name="fire" /> {props.screen.fireCount} sighted
+        <h1 class="sr">Watch map</h1>
+        <button class={'plain incidents' + (props.screen.fireCount ? ' active' : '')} data-do="incidents"
+          aria-label={'Locate sightings · ' + props.screen.fireCount + (props.screen.fireCount === 1 ? ' current fire' : ' current fires')}>
+          <Icon name="fire" /> {props.screen.fireCount} {props.screen.fireCount === 1 ? 'fire' : 'fires'}<span>in sight</span>
         </button>
         <select aria-label="Map overlay" id="layer" value={props.screen.layer}>
           <option value="terrain">Terrain</option>
@@ -116,31 +127,46 @@ function Atlas(props) {
         <div id="board">
           <svg
             id="world"
-            viewBox="-282 -252 564 504"
+            viewBox={boardBox(props.screen.game.cells)}
             role="group"
             aria-label="Tactical map. Arrow keys move selection. Press Enter for orders."
             innerHTML={props.screen.svg}
           />
         </div>
-        <span class="glyph" innerHTML={compass()} />
-        <div class="next">
-          <small>Next wind</small>
-          <strong>{wind(props.screen.view.forecast)}</strong>
-        </div>
+        <Show when={firstDay()}>
+          <div class="starts" role="group" aria-label="Kessel Glen · Solo">
+            {training.filter((entry) => entry.inputs.pack === 'glen').map(({ id, title, detail }) => (
+              <a class="learn-link" title={detail} {...exampleLink(import.meta.env.BASE_URL + 'solo/', id)}>
+                {title}<span class="sr"> · {detail} in Kessel Glen</span><Icon name="arrow" size={16} />
+              </a>
+            ))}
+          </div>
+        </Show>
+        <Show keyed when={tip()}>
+          {(advice) => (
+            <button class="map-brief" data-do={advice.action ? 'map-follow' : 'show-tip'}>
+              <span>
+                <strong>{advice.title}</strong>
+                <small>{advice.text}</small>
+              </span>
+              <Icon name="arrow" size={18} />
+            </button>
+          )}
+        </Show>
       </div>
-      <Timeline screen={props.screen} />
+      <MapKey screen={props.screen} />
     </section>
   );
 }
 
-function Timeline(props) {
-  const room = () => props.screen.game;
-  const events = () =>
-    room()
-      .events.filter((e) => e.revision <= room().at)
-      .reverse();
+function MapKey(props) {
+  const lastOrder = () => {
+    const { game } = props.screen;
+    const event = game.events.find((e) => e.revision === game.at);
+    return event && event.command !== 'EndHour' && !event.command.Ballot && !event.command.Testify ? event : null;
+  };
   return (
-    <div id="journal">
+    <div id="map-key">
       <div id="key">
         {props.screen.layer === 'risk' && props.screen.aids ? (
           'Red shading shows estimated hostile starts by zone this hour. Includes possible absence and waiting.'
@@ -171,67 +197,8 @@ function Timeline(props) {
         )}
       </div>
 
-      <div class="row spread latest">
-        <span>
-          {events().length ? (
-            <>
-              <b>Hour {events()[0].hour}</b> · {events()[0].text}
-            </>
-          ) : (
-            'Dawn · ' + scenarios[props.screen.view.scenario.toLowerCase()]
-          )}
-        </span>
-        <button data-do="history" aria-expanded={String(props.screen.historyOpen)}>
-          <Icon name="time" size={17} /> Timeline
-        </button>
-      </div>
-      <Show when={props.screen.historyOpen}>
-        <div class="replay">
-          <div class="row">
-            <button
-              data-do="seek"
-              data-id={room().at - 1}
-              aria-label="Previous decision"
-              disabled={!room().at}
-            >
-              <Icon name="back" />
-            </button>
-            <label>
-              Decision {room().at} of {room().revision}
-              <input type="range" id="scrub" min="0" max={room().revision} value={room().at} />
-            </label>
-            <button
-              data-do="seek"
-              data-id={room().at + 1}
-              aria-label="Next decision"
-              disabled={!props.screen.reviewing}
-            >
-              <Icon name="arrow" />
-            </button>
-          </div>
-          <div class="row wrap">
-            {props.screen.reviewing && (
-              <button data-do="live">{room().local ? 'Back to latest' : 'Back to live'}</button>
-            )}
-            {(room().mode === 'solo' || props.screen.completedCoop) &&
-              props.screen.reviewing &&
-              props.screen.view.phase === 'Playing' && (
-                <button class="primary" data-do="branch">
-                  Branch from here
-                </button>
-              )}
-          </div>
-          <div class="events">
-            {events().map((e) => (
-              <button data-do="seek" data-id={e.revision}>
-                <b>
-                  #{e.revision} · H{e.hour}
-                </b>{' '}
-                {e.text}
-              </button>
-            ))}
-          </div>
-        </div>
+      <Show keyed when={lastOrder()}>
+        {(event) => <div class="latest"><b>Last order</b> · {event.text}</div>}
       </Show>
     </div>
   );
@@ -258,23 +225,25 @@ function CommandPost(props) {
     <aside id="panel" tabindex="-1" aria-label="Command post">
       <button id="sheet-toggle" aria-expanded="false" aria-controls="sheet-body">
         <svg class="loupe" viewBox={magnifiedCell(cell())} aria-hidden="true">
-          <use href="#world" x="-282" y="-252" width="564" height="504" />
+          <use href="#board-art" />
         </svg>
         <span class="sheet-title">
           <strong>
-            {cell().label} · {cell().terrain}
+            {siteName(props.screen.game.pack, cell())}
           </strong>
           <small>{summary()}</small>
         </span>
         <span class="sheet-label">
-          <span>{props.screen.view.phase === 'Playing' ? 'Orders' : 'Report'}</span>
+          <span>{props.screen.view.phase === 'Playing'
+            ? props.screen.tab[0].toUpperCase() + props.screen.tab.slice(1)
+            : props.screen.view.phase === 'Ballot' ? 'Vote' : 'Report'}</span>
           <Icon name="down" />
         </span>
       </button>
       <div id="sheet-body">
         <Show when={props.screen.view.phase === 'Playing'}>
-          <nav aria-label="Watch">
-            {['orders', 'cases', 'crew', 'agent'].map((name) => (
+          <nav aria-label="Command post">
+            {['orders', 'crew', 'agent'].map((name) => (
               <button data-do="tab" data-tab={name} aria-pressed={String(props.screen.tab === name)}>
                 <Icon name={name} /> {name[0].toUpperCase() + name.slice(1)}
               </button>
@@ -305,6 +274,80 @@ function CommandPost(props) {
         </div>
       </div>
     </aside>
+  );
+}
+
+function FirstWatch(props) {
+  const { title, step, routes, action, text, retry, tasks, note } = props.screen.lesson;
+  const { game, view } = props.screen;
+  const trace = hasTrace(view.cases[0]) ? ' · Human trace at Pine Wood (D3)' : '';
+  return (
+    <>
+      <header id="head" class="first-head" data-step={game.at}>
+        <span class="brand"><span innerHTML={apple} /> <span class="title">Tell</span></span>
+        <span class="meta">Kessel Glen</span>
+        <WatchViews />
+        <button class="plain" data-do="snapshot" disabled={props.screen.reviewing} aria-label="Share a public snapshot">Share</button>
+        <button class="plain" data-do="full">Skip guide <Icon name="arrow" size={16} /></button>
+      </header>
+      <main class="first-watch">
+        <div class="first-map">
+          <div class="watch-note" aria-live="polite" aria-atomic="true">
+            <strong>{note.heading}</strong>
+            <p>{note.text}</p>
+            {note.estimate && <span>{note.estimate}</span>}
+          </div>
+          <svg id="world" viewBox={boardBox(game.cells)} role="group"
+            aria-label={title + ' · ' + game.cells[props.screen.lesson.target].label + trace}
+            innerHTML={props.screen.svg} />
+        </div>
+        <section id="panel" tabindex="-1" aria-labelledby="task">
+          <div class="lesson-budget" role="status">
+            <span class="pips" aria-hidden="true">
+              {Array.from({ length: view.order_limit }, (_, i) => <i class={i < view.orders ? 'left' : ''} />)}
+            </span>
+            Hour {view.hour} · {view.orders} of {view.order_limit} orders left
+          </div>
+          <div aria-live="polite">
+            <h1 id="task">{title}</h1>
+            <p>{props.screen.reviewing ? 'Earlier decision · Read only' : text}</p>
+          </div>
+          {props.screen.reviewing ? (
+            <button class="primary" data-do="live">Back to latest</button>
+          ) : routes ? (
+            <>
+              <div class="routes">
+                {routes.map((route) => (
+                  <button data-do="route" data-id={route.arg[2]} aria-pressed={String(action === route)}>
+                    <strong>{place(game.pack, game.cells[route.arg[2]])} · {game.cells[route.arg[2]].label}</strong>
+                    <span>{route.preview.injury}% injury risk</span>
+                  </button>
+                ))}
+              </div>
+              <button class="primary" data-do="lesson-order" disabled={!action}>
+                {action ? 'Send crew from ' + game.cells[action.arg[2]].label + ' · 1 order' : 'Choose a route first'}
+              </button>
+            </>
+          ) : step === 2 ? (
+            <button class="primary" data-do="lesson-order">Investigate the fire · 1 order</button>
+          ) : step === 3 ? (
+            <div class="tasks">
+              {tasks.map(({ id, title, benefit, done }) => (
+                <button data-do="task" data-id={id} disabled={done}>
+                  <span><strong>{title}</strong><small>{benefit}</small></span>
+                  <span>{done ? '✓ Done' : '1 order'}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <>
+              <button class="primary" data-do="end">Start hour 2 · Open full controls</button>
+              {retry != null && <button data-do="try-again">Try another plan</button>}
+            </>
+          )}
+        </section>
+      </main>
+    </>
   );
 }
 
@@ -341,8 +384,10 @@ export default function Watch(props) {
           return;
         }
         flush(() => show(value));
-        if (opener) openKnowledge(modal, opener);
-        else modal.showModal();
+        if (!modal.open) {
+          if (opener) openKnowledge(modal, opener);
+          else modal.showModal();
+        }
       },
       report,
       props.examples,
@@ -356,15 +401,20 @@ export default function Watch(props) {
         root = el;
       }}
     >
-      <Show when={!!screen()}>
+      <Show when={screen() && !screen().lesson}>
         <Header screen={screen()} />
       </Show>
       <SessionError error={!error()?.dialog && error()} />
       <Show when={!!screen()} fallback={<p>Opening the watch…</p>}>
-        <main class="watch">
-          <Atlas screen={screen()} />
-          <CommandPost screen={screen()} />
-        </main>
+        <Show keyed when={screen()?.lesson ? screen() : null}>
+          {(state) => <FirstWatch screen={state} />}
+        </Show>
+        <Show when={screen() && !screen().lesson}>
+          <main class="watch">
+            <Atlas screen={screen()} />
+            <CommandPost screen={screen()} />
+          </main>
+        </Show>
       </Show>
       <dialog
         ref={(el) => {

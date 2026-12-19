@@ -37,7 +37,18 @@ def checkTrace (t : Trace) : Except String Nat := do
     s := initial
     extra := some state
   if extra != t.initial_extra then throw "invalid initial depth state"
-  if t.openingOrigin == .Hostile || t.opening >= 127 || s != t.initial then throw "invalid dawn"
+  let size := t.geometry.tiles.length
+  if t.openingOrigin == .Hostile || t.opening >= size then throw "invalid opening"
+  if size != 127 then
+    let some n := [1,2,3,4,5].find? (fun n => (Tell.Hex.board n).length == size)
+      | throw "unsupported board size"
+    if t.geometry.tiles.map (fun p => (p.q,p.r)) != (Tell.Hex.board n).map (Tell.Hex.axial n) then
+      throw "invalid axial layout"
+    let cells := Tell.Hex.board n
+    if t.geometry.tiles.map (·.near) != cells.map (Tell.Hex.neighbors n) then
+      throw "invalid neighbors"
+    s := Tell.Hex.fitDawn t.geometry s t.opening
+  if s != t.initial then throw "invalid dawn"
   let mut count := 0
   if t.events.isEmpty then throw "empty trace"
   for e in t.events do

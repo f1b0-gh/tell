@@ -1,6 +1,6 @@
 ---
 locale: en
-rules_versions: [4]
+rules_versions: [4, 5]
 type: Action
 command: Close
 title: Close

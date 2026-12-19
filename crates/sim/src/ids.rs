@@ -38,6 +38,7 @@ pub(crate) enum Order {
     Prevent(CellId),
     Patrol(ZoneId),
     Investigate(CaseId),
+    CheckRegister,
     MovePost(CellId),
 }
 impl PlayerView<'_> {
@@ -64,8 +65,11 @@ impl PlayerView<'_> {
             Command::Prevent(id) => Order::Prevent(cell(id)?),
             Command::Patrol(z) => Order::Patrol(ZoneId::new(z).ok_or(Target)?),
             Command::Investigate(h) => Order::Investigate(self.case_id(h).ok_or(Target)?),
+            Command::CheckRegister(_) => Order::CheckRegister,
             Command::MovePost(id) => Order::MovePost(cell(id)?),
-            Command::EndHour | Command::Ballot { .. } => return Err(Rejection::Phase),
+            Command::EndHour | Command::Ballot { .. } | Command::Testify { .. } => {
+                return Err(Rejection::Phase);
+            }
         };
         Ok((order, preview))
     }

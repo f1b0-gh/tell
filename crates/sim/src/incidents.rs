@@ -40,7 +40,7 @@ impl Game<'_> {
         let wind = p.data.wind[s.hour as usize - 1];
         let severity = p.data.effective_severity(s.hour, &s.barriers);
         let hits: [_; SIZE] = tell_mechanics::propagation::propagate(
-            |source| match old[source] {
+            |source| match *old.get(source)? {
                 Occupancy::Fire(root, _) => Some(root),
                 _ => None,
             },
@@ -57,7 +57,7 @@ impl Game<'_> {
                     terrain.sensitivity,
                     severity,
                     wind,
-                    direction(source, target),
+                    p.geometry.direction(source, target),
                 );
                 percent_hit(
                     self.dice.roll(Domain::Spread, s.hour, source, target, 100),
@@ -127,7 +127,7 @@ impl Game<'_> {
             .iter()
             .enumerate()
             .filter(|(_, t)| matches!(t, Occupancy::Fire(..)))
-            .map(|(i, _)| distance(s.post, i))
+            .map(|(i, _)| self.pack.geometry.distance(s.post, i))
             .min()
             .unwrap_or(u8::MAX);
         if nearest <= 1 {
@@ -158,7 +158,11 @@ impl Game<'_> {
         for (id, &before) in old.iter().enumerate() {
             if before == Occupancy::Clear
                 && matches!(s.board[id], Occupancy::Fire(..))
-                && self.pack.settlements.iter().any(|&v| distance(v, id) <= 2)
+                && self
+                    .pack
+                    .settlements
+                    .iter()
+                    .any(|&v| self.pack.geometry.distance(v, id) <= 2)
             {
                 s.reports[self.pack.tiles[id].zone] = true;
             }

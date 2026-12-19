@@ -2,6 +2,62 @@
 
 For a shared browser session, [build the frontend](../README.md#play-in-the-browser) and run `npm --prefix web start`. For an API-only session, run `uv run --locked python tools/serve.py`. Choose one launcher per port. Start `uv run --locked python tools/agent.py` as a stdio MCP server in the same checkout. Both accept `--port`. Each adapter process holds a single seat in memory. Give an agent only the protocol connection. A local operator with file access can read the private database.
 
+## Read-only adviser
+
+Run the commands below from the Tell checkout. Build the [Astrok field guide](../README.md#play-in-the-browser) with `npm --prefix web run build` for article lookup and Ladyness. The adviser offers five tools over stdio. It cannot start a game, act, vote, branch or submit beliefs.
+
+### Share a browser position
+
+In the guided opening choose **Share → Download public snapshot**. In the full offline game choose **Agent → Share a public snapshot**. The ballot and debrief also offer this download. Return to the latest decision before exporting. Use the actual downloaded file in your MCP client's launch command.
+
+```sh
+uv run --locked python tools/agent.py --snapshot "$HOME/Downloads/tell-glen-r2.json"
+```
+
+The adapter reads the selected file once. It never opens the browser save or contacts a game server. Download a new snapshot and restart the adapter to follow later decisions. The file contains the public map, sightings, menu, timeline and disclosed relationships. After the ballot it includes the public result. Files are editable, so treat them as practice material. Only open files you trust. Any recipient can keep a copy.
+
+### Follow a live solo game
+
+Start a server with `npm --prefix web start`. Choose **Agent → Grant observer access** on a live solo watch. Give the token only to the local adapter through its environment. In Bash, use the commands below to keep it out of prompts and command history. Add `--port 8860` if you launched the server on that port.
+
+```bash
+read -rs -p 'Observer token ' grant
+TELL_OBSERVER_TOKEN="$grant" uv run --locked python tools/agent.py --observer
+unset grant
+```
+
+Each position request checks the grant in the room database. **Stop sharing for the rest of this game** blocks future reads, including after a restart. Branches start with no observer. Co-op and campaigns cannot issue observer grants. Observation works independently of the optional investigator worker. The two grants cannot be combined in one adapter.
+
+### Ask about a decision
+
+| Tool | Example arguments | Result |
+|---|---|---|
+| `observe` | `{}` | Public map, observations, claim IDs, legal commands and revision |
+| `explain` | `{"article":"actions/close"}` | Versioned Astrok guidance, applicable IDs and current evidence |
+| `explain` | `{"claim":"charge"}` | The named Millford charge once reported, both accounts, and the gate entry only if checked |
+| `explain` | `{"claim":"accusation"}` | Disclosed responses to a claim and the earlier observations and decisions they reference |
+| `compare` | `{"revision":0,"commands":[{"Close":[84,0,72]},{"Close":[84,0,83]}]}` | In the Valley practice opening, H3 gives 10% injury risk and I2 gives 30%. Both previews leave all four orders available. |
+| `review` | `{"hour":1}` | After the ballot, the hour’s decisions, reported effects, expired orders and final outcome. Omit the hour for the entire timeline. |
+| `read_manual` | `{}` | This reference |
+
+Copy two to six different commands from the same observation. A stale revision requires another observation. Comparing `"EndHour"` shows which orders would expire. No future dice rolls are sampled. Article lookup filters the built OKF manifest by language, rules version and pack capabilities. A claim query uses only the disclosed graph at the selected revision.
+
+### Practice with Ladyness
+
+With the [Ladyness](https://github.com/f1b0-gh/ladyness) CLI on `PATH`, add `--ladyness NEW_DIR` to an observer launch. This creates a separate local workspace from one position and exits. Choose a fresh directory for each study.
+
+```sh
+uv run --locked python tools/agent.py --snapshot "$HOME/Downloads/tell-glen-r2.json" --ladyness local/watch-r2
+ladyness workspace --root local/watch-r2 list
+ladyness workspace --root local/watch-r2 serve-mcp
+```
+
+Ladyness retains selected public data and an applicable OKF article through `read_data` and `read_knowledge`. If two approaches to the same target with the same responder have different injury risks, `comparison.json` holds the first such pair. The [Valley lesson](http://127.0.0.1:8859/practice/) is a reproducible example. A completed watch adds `review.json`.
+
+In Alpine Trail, compare snapshots taken after containment and investigation. Tell follows the links from `accusation` in the disclosed graph. Ladyness records that chain in `accusation.json` and creates a draft `finding.md` citing the retained evidence. Footprints do not identify a person. Weather signs can make a natural cause more plausible. Neither observation establishes who supports Tell. The first fire cannot be deliberate under the rules, even before those clues arrive.
+
+This is a local handoff using the Ladyness CLI. The generated profile has no model, credentials or remote tools. Drafts remain unreviewed. A saved study persists after live access is revoked. Share only the intended data with any external model.
+
 ## Delegate investigations
 
 The optional worker uses [`lo-pdp` with its Dogwood feature](https://github.com/f1b0-gh/lo-commons/tree/98f96ff9eacae0f6696897551bcb55a95236d739/crates/lo-pdp). Fetching the [pinned revision](../tools/pdp/Cargo.toml) requires Git read access to the private `f1b0-gh/lo-commons` repository. Set `CARGO_NET_GIT_FETCH_WITH_CLI=true` to use your configured Git credentials if needed. Ordinary play and the main verification workflow work independently of this repository.
@@ -59,10 +115,18 @@ A patrol in any zone or an active lookout gives a single reading at the end of h
 
 ## Ballot and evaluation
 
-In the Ballot phase, send the following command shape. Use exactly one call per observed case. Allowed guesses are `Natural`, `Accidental`, `Hostile` and `null` for unsure.
+In the Ballot phase, use this command when there is no `view.council`. Use exactly one call per observed case. Allowed guesses are `Natural`, `Accidental`, `Hostile` and `null` for unsure.
 
 ```json
 {"Ballot":{"present":true,"calls":["Accidental",null]}}
 ```
+
+When a new solo Kessel Glen Trail day discloses `view.council`, use the public `subject` and the following combined command in the Ballot phase. It locks the verdict and the attribution together.
+
+```json
+{"Testify":{"present":true,"calls":["Accidental",null],"testimony":{"subject":"marta-millford","verdict":"Inquire","citations":["konrad","elsi"]}}}
+```
+
+Choose `Clear`, `Inquire` or `Charge`. Use each disclosed source ID at most once. The empty list is valid. Only cite `register` if you spent an order on the listed `CheckRegister` action during hour three. A witness and an independent record confirming that account support a decisive verdict. A missing register or passage alone leaves the inquiry open. The observer remains read-only. Investigator grants cover only `Investigate`.
 
 Only after lock does the adapter return scores for previous forecasts. Each score is the sum of squared deviations from a one-hot truth in basis points. Divide by 100,000,000 for the Brier score. Lower is better. These self-selected reports are unranked, kept only for this process and cleared on a new seat. Tool replies never include the private seed, journal or bearer token.

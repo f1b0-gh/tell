@@ -50,8 +50,14 @@ pub enum Command {
     Prevent(Cell),
     Patrol(usize),
     Investigate(usize),
+    CheckRegister(Cell),
     MovePost(Cell),
     EndHour,
+    Testify {
+        present: bool,
+        calls: Vec<Option<Origin>>,
+        testimony: crate::Testimony,
+    },
     Ballot {
         present: bool,
         calls: Vec<Option<Origin>>,

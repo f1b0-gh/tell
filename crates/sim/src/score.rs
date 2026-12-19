@@ -18,6 +18,8 @@ pub struct Decision {
 pub type Intent = tell_mechanics::opponent::Intent<Cell>;
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct Outcome {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub council: Option<CouncilResult>,
     pub score: Score,
     pub home: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -67,7 +69,12 @@ impl Game<'_> {
             .filter(|&&id| self.s.board[id] == Occupancy::Lost)
             .count() as u8
     }
-    pub(crate) fn finish(&mut self, present: bool, calls: &[Option<Origin>]) {
+    pub(crate) fn finish(
+        &mut self,
+        present: bool,
+        calls: &[Option<Origin>],
+        council: Option<CouncilResult>,
+    ) {
         let settlements = self.lost_zones();
         let s = &mut self.s;
         let casualties = s.crew.iter().filter(|c| !c.fit).count() as u8;
@@ -93,6 +100,7 @@ impl Game<'_> {
         };
         s.phase = Phase::Revealed;
         s.outcome = Some(Outcome {
+            council,
             score,
             home: s.opponent,
             profile: s.opponent.and(s.trail.as_ref().map(|t| t.profile)),

@@ -326,3 +326,24 @@ fn archived_strategic_day_matches_live_play_and_every_fork() {
     forged.version = 3;
     assert!(replay(&pack, &forged).is_err());
 }
+
+#[test]
+fn archived_council_day_replays_each_prefix_including_the_courier_and_vote() {
+    let source: Journal =
+        serde_json::from_slice(include_bytes!("../../../fixtures/replay/v5.json")).unwrap();
+    let pack = builtin("glen").unwrap();
+    let session = replay(&pack, &source).unwrap();
+    assert_eq!(source.version, 5);
+    assert_eq!(session.view().phase, Phase::Revealed);
+    let finding = |at| session.fork(at).unwrap().view().council.unwrap().finding;
+    assert_eq!(finding(6), None);
+    assert_eq!(finding(7), Some(Finding::Alibi));
+    for (i, entry) in source.entries.iter().enumerate() {
+        let mut branch = session.fork(i).unwrap();
+        branch.submit(entry.command.clone()).unwrap();
+        assert_eq!(branch.journal().head, entry.after);
+    }
+    let mut forged = source;
+    forged.version = 4;
+    assert!(replay(&pack, &forged).is_err());
+}

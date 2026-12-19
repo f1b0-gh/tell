@@ -40,10 +40,12 @@ A participant can change later events. Use their actual debrief to classify the 
 1. Let the player find the current incident and compare responses. Note whether they notice supplies, injury risk, a possible second roll and the order cost. Record the first point of confusion and any request for help.
 2. Before a containment or investigation that can yield a clue, ask “Which order would you take next, where, and why?” Record the exact plan. Ask again once the clue is visible, before any new action. Ask “What, if anything, changed your mind?” Let the player decline to investigate.
 3. Record an actual follow-up order separately from the stated intention. If a warning appears, note whether the player finds the site, understands its deadline and chooses to spend another order on a barrier. Note time pressure, lack of orders, inability to see the target and any change in the board that could explain the choice.
-4. At dusk, leave time for the participant to vote and explore the result. Note spontaneous use of Timeline or branching before prompting. Ask “What do you think happened here?” and “Could the first incident have been an accident even if someone was acting against you later?”
+4. At dusk, leave time for the participant to vote and explore the result. Note spontaneous use of the Journal, replay or branching before prompting. Ask “What do you think happened here?” and “Could the first incident have been an accident even if someone was acting against you later?”
 5. If stuck, ask what they are trying to do. After a second request or a clear impasse, offer one concrete hint and record it as a facilitator rescue. Record where a player chose to stop, even if they did not reach a ballot.
 
 ## Record and review
+
+For the first attempt at a task, note what the player wanted to learn or do, where they looked first and whether they found it. When someone switches between views, record what they gained from the switch. Distinguish a purposeful return to the map to confirm an order from searching several panels for the same clue. Ask about an unexpected choice after the session so the question does not teach the controls.
 
 Keep one row per session with participant code, session number, build, seed, device, input method, aids, final hour, completion, rescues, abandonment reason, casualties, settlements lost, lost value, observed and missed cases, presence call, actual presence, actual hostile activity, explanation in the player’s words and unprompted debrief use.
 

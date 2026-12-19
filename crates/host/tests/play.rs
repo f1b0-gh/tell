@@ -1,6 +1,38 @@
 use std::process::Command;
 use tell_host::*;
 use tell_sim::*;
+
+#[test]
+fn play_every_radius_through_the_ballot() -> Result<(), Box<dyn std::error::Error>> {
+    let template = builtin("glen")?;
+    for radius in 1..=6 {
+        let board = Geometry::new(radius).ok_or("unsupported radius")?;
+        let mut raw = template.rules().clone();
+        raw.radius = radius;
+        raw.map = (0..=2 * radius)
+            .map(|column| "1".repeat(usize::from(2 * radius + 1 - column.abs_diff(radius))))
+            .collect();
+        raw.settlements = std::array::from_fn(|i| board.label(i * (board.size() - 1) / 4));
+        raw.opening = board.label(board.center() + 1);
+        let pack = validate(raw)?;
+        if radius == 1 {
+            assert!(pack.approaches(board.center() + 1).is_empty());
+        }
+        let day = play(
+            &pack,
+            Setup {
+                seed: 1,
+                scenario: Scenario::Trail,
+            },
+            Policy::Mixed,
+        )?;
+        assert!(day.game().result().is_some());
+        assert_eq!(day.view().seen.len(), board.size());
+        assert_eq!(day.view(), replay(&pack, day.journal())?.view());
+    }
+    Ok(())
+}
+
 #[test]
 fn bots_and_replay() -> Result<(), Box<dyn std::error::Error>> {
     for name in ["valley", "test-basin"] {

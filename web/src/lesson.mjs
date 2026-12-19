@@ -58,6 +58,8 @@ async function implementation(root) {
     'Cargo.lock',
     'rust-toolchain.toml',
     'packs/valley/rules.json',
+    'packs/glen/rules.json',
+    'packs/glen/story.md',
     'web/astro.config.mjs',
     'web/package.json',
     'web/package-lock.json',

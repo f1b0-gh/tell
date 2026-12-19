@@ -6,6 +6,8 @@ use tell_sim::*;
 pub struct Forecast {
     pub mismatches: Vec<usize>,
     pub origins: Vec<[u16; 3]>,
+    /// Same public estimate with just the investigation clue withheld.
+    pub without_investigation: Vec<Option<[u16; 3]>>,
     pub present: u16,
     pub signs_only: u16,
     pub absent: u16,
@@ -151,24 +153,31 @@ pub(crate) fn assessment(v: &PlayerView<'_>, informed: bool) -> Forecast {
     let signs_only = sign_presence(v, informed);
     let present = update_watch(v, signs_only);
     let mut mismatches = Vec::new();
+    let mut without_investigation = Vec::with_capacity(v.cases.len());
     let origins: Vec<[u16; 3]> = v
         .cases
         .iter()
         .enumerate()
         .map(|(id, c)| {
             let [n, a, h] = rates(v, id, c.spotted);
-            let [x, y, z] = likelihood(v, c, informed);
             // Estimate a case from the published day prior. The posterior for the day
             // separately aggregates all the revealed clues without reusing this one.
             let prior = if hostile_day(v) { 6667 } else { 0 };
             let base = 10000 * (n + a) + (10000 - prior) * h;
             let prior_weights = [n * base, a * base, h * prior * (n + a)];
-            normalize([
-                x * prior_weights[0],
-                y * prior_weights[1],
-                z * prior_weights[2],
-            ])
-            .unwrap_or_else(|| {
+            let estimate = |case: &CaseView| {
+                let factors = likelihood(v, case, informed);
+                normalize(std::array::from_fn(|i| factors[i] * prior_weights[i]))
+            };
+            without_investigation.push(if informed && c.clue.is_some() {
+                estimate(&CaseView {
+                    clue: None,
+                    ..c.clone()
+                })
+            } else {
+                None
+            });
+            estimate(c).unwrap_or_else(|| {
                 mismatches.push(id);
                 normalize(prior_weights).unwrap_or([5000, 5000, 0])
             })
@@ -217,6 +226,7 @@ pub(crate) fn assessment(v: &PlayerView<'_>, informed: bool) -> Forecast {
         home,
         zone,
         origins,
+        without_investigation,
     }
 }
 

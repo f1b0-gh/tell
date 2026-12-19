@@ -14,12 +14,14 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from observer import OBSERVER, snapshot
 from protocol import INVESTIGATION, REQUEST, unique
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
 READS = {"view", "seek"}
 GRANT_OPS = {"delegate", "revoke"}
+SHARING = {"share", "unshare"}
 DELEGATE = "investigator."
 LIMIT = 16 * 1024
 
@@ -76,6 +78,38 @@ def manage_grant(db, op, rid, public):
     public["delegation"] = (
         "available" if not row else "revoked" if row[1] or op == "revoke" else "granted"
     )
+
+
+def manage_observer(db, op, rid, public):
+    row = db.execute("SELECT token FROM observers WHERE room=?", (rid,)).fetchone()
+    if op == "share":
+        if not row:
+            row = (OBSERVER + secrets.token_urlsafe(32),)
+            db.execute("INSERT INTO observers VALUES(?,?)", (rid, row[0]))
+        if not row[0]:
+            raise Refused("Observer access revoked", 403)
+        public["observerToken"] = row[0]
+    if op == "unshare":
+        if not row:
+            raise Refused("No observer", 403)
+        db.execute("UPDATE observers SET token=NULL WHERE room=?", (rid,))
+        row = (None,)
+    public["observer"] = "available" if not row else "granted" if row[0] else "revoked"
+
+
+def observe(db, engine, data):
+    # Resolve authorization before any receipt lookup, in the same transaction
+    # as the read. An observer never obtains the seat or an earlier reply.
+    if data["op"] != "view":
+        raise Refused("Read-only observer", 403)
+    row = db.execute(
+        "SELECT r.state FROM observers o JOIN rooms r ON o.room=r.id WHERE o.token=?",
+        (data["token"],),
+    ).fetchone()
+    if not row:
+        raise Refused("Unknown observer", 403)
+    _, public = invoke(engine, {"op": "view", "room": json.loads(row[0])})
+    return encode(snapshot(public))
 
 
 def investigate(command):
@@ -202,6 +236,8 @@ def request(db, engine, data, pdp=None):
         raise Refused("Invalid request fields") from error
     op = data["op"]
     token = data.get("token", "")
+    if token.startswith(OBSERVER):
+        return observe(db, engine, data)
     if token.startswith(DELEGATE):
         return delegated(db, engine, pdp, data)
     rid, seat, invite = None, 0, None
@@ -216,7 +252,7 @@ def request(db, engine, data, pdp=None):
         ):
             raise Refused("Use a random UUIDv4 or 16 random bytes as lowercase hex")
         scope = "start:"
-    cache = key is not None and op not in READS and op not in GRANT_OPS
+    cache = key is not None and op not in READS | GRANT_OPS | SHARING
     if cache:
         row = db.execute(
             "SELECT payload,response FROM receipts WHERE scope=? AND key=?",
@@ -258,18 +294,22 @@ def request(db, engine, data, pdp=None):
         revision = len(room["journal"]["entries"])
         if op in GRANT_OPS and (not pdp or room["mode"] != "solo"):
             raise Refused("Delegation unavailable", 403)
-        if op not in READS and op not in ("join", "revoke"):
+        if op in SHARING and room["mode"] != "solo":
+            raise Refused("Only solo games support observers", 403)
+        if op not in READS and op not in ("join", "revoke", "unshare"):
             if data.get("revision") != revision:
                 raise Refused("Day changed. Refresh this seat.", 409)
             if room["mode"] == "coop" and op != "branch" and revision % 2 != seat:
                 raise Refused("Wait for the other seat", 409)
         payload = {k: data[k] for k in ("at", "command", "policy") if k in data}
-        payload.update(op="view" if op == "join" or op in GRANT_OPS else op, room=room)
+        payload.update(
+            op="view" if op == "join" or op in GRANT_OPS | SHARING else op, room=room
+        )
         room, public = invoke(engine, payload)
         if op == "branch":
             rid, token, invite = insert(db, room)
             seat = 0
-        elif op not in READS and op not in GRANT_OPS and op != "join":
+        elif op not in READS | GRANT_OPS | SHARING and op != "join":
             db.execute("UPDATE rooms SET state=? WHERE id=?", (encode(room), rid))
             if op == "next":
                 # Invalidate old revisions even if the new day has the same length.
@@ -280,6 +320,8 @@ def request(db, engine, data, pdp=None):
                 token = new_token
     if pdp and room["mode"] == "solo":
         manage_grant(db, op, rid, public)
+    if room["mode"] == "solo":
+        manage_observer(db, op, rid, public)
     public.update(
         token=token,
         seat=seat,
@@ -403,6 +445,7 @@ def local(db, engine, port, pdp=None):
         CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY,state BLOB,invite TEXT UNIQUE);
         CREATE TABLE IF NOT EXISTS seats(token TEXT PRIMARY KEY,room INTEGER,seat INTEGER,
                                          UNIQUE(room,seat));
+        CREATE TABLE IF NOT EXISTS observers(room INTEGER PRIMARY KEY,token TEXT UNIQUE);
         CREATE TABLE IF NOT EXISTS receipts(scope TEXT,key TEXT,payload BLOB,response BLOB,
                                            PRIMARY KEY(scope,key));
         """)

@@ -14,6 +14,10 @@ uv run --locked python tools/oracle/compare.py --seeds 8
 
 The [comparison runner](../tools/oracle/compare.py) builds the executable. [Check.lean](../lean/Check.lean) lists the theorem dependencies and exercises the fatigue 79/80 and scout endurance 0/1 boundaries. [The verification script](../tools/verify.sh) also checks for proof placeholders. The private oracle input includes hidden facts and should stay out of player responses.
 
+## Smaller boards
+
+The [geometry experiment](small-boards.md#verification) adds separate layout checks, 64 games and four malformed-board controls. The original trace counts below still refer to the full-size maps. The [invariant](../lean/Tell/Invariant.lean) takes the cell count as a parameter. [BoardInvariant](../lean/Tell/BoardInvariant.lean) proves preservation across classic and timed moves and proves that a lost hex stays lost in timed play. [Budget](../lean/Tell/Budget.lean) proves that a player with two orders cannot issue a third ordinary order in the same hour, even when changing the type of action.
+
 ## Direct Rust proofs
 
 On Linux x86-64, install the pinned Lean toolchain as above, plus the nightly used by Charon. The game itself still builds on the stable compiler in `rust-toolchain.toml`.
@@ -31,6 +35,7 @@ tools/verify_rust.sh
 | Production function | What the proof covers |
 |---|---|
 | Core `spend` | For any 8-bit balance and charge, sufficient resources give success and exact subtraction. Insufficient resources give refusal and leave the balance unchanged. |
+| Mechanics `council::warranted` | Clearing requires the disclosed alibi, its witness and the register. Charging requires an independent identification, its witness and the register. A hearing is supported exactly when the register is absent or records passage alone. |
 | Mechanics `response::percent_hit` | For every 32-bit roll and 8-bit chance the result is true exactly when the roll is strictly smaller. This includes equality at zero. |
 | `briefing::opening_intensity`, `opening_chance` | Agrees with the model for every intensity input and each of the three bounded risk draws. |
 | `briefing::reading` | For all hour, flag and roll inputs, returns the model’s optional observation. A missing watch and a negative reading differ. |
@@ -40,7 +45,7 @@ tools/verify_rust.sh
 | `spot::shift_budget` | Every crew count and alert flag returns the model budget, at most four and no more than the fit count. |
 | `evidence::lead` | For partner draws below four the returned array agrees with the model’s sorted pair. With a first zone below five, `Trail.lead_valid` also proves two distinct valid members. |
 
-The [current axiom report](evidence/rust-layers-v4.txt) covers 13 theorems about 11 production functions. The caller still chooses the charge, evidence, exposure, threshold and addressed roll. The tests for [response boundaries and pack composition](../crates/sim/src/tests.rs) exercise those choices. The numeric Ranged and injury formulas remain outside direct proof coverage.
+The [current axiom report](evidence/rust-council-v5.txt) covers 16 theorems about 12 production functions. The council proof takes only a disclosed finding, the verdict and three citation flags. The game tests check the source IDs, disclosure times, costs, story activation and actual attribution. The caller still chooses the charge, evidence, exposure, threshold and addressed roll. The tests for [response boundaries and pack composition](../crates/sim/src/tests.rs) exercise those choices. The numeric Ranged and injury formulas remain outside direct proof coverage.
 
 For the layer split, changing only the production `percent_hit` comparison from `<` to `<=` in an isolated copy failed the translation check. Regenerating the altered translation and compiling both translated modules succeeded. Checking `Refinement.lean` then failed at `Tell.Rust.percent_hit` with the unsolved equivalence `roll ≤ chance ↔ roll < chance`. The unmodified sources passed regeneration and all 13 checks.
 

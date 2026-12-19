@@ -1,13 +1,16 @@
-"""One local, unranked Tell seat over newline-delimited MCP stdio."""
+"""One local Tell seat or read-only observer over newline-delimited MCP stdio."""
 
 import argparse
 import http.client
 import json
 import os
 import secrets
+import subprocess
 import sys
 from pathlib import Path
 
+import adviser
+import observer
 from protocol import Act, Beliefs, DelegatedAct, Empty, Join, NewGame, unique
 from pydantic import TypeAdapter, ValidationError
 
@@ -37,11 +40,27 @@ def brier(weights, correct):
     return sum((p - (10000 if i == correct else 0)) ** 2 for i, p in enumerate(weights))
 
 
-class Seat:
-    def __init__(self, port, delegate=None):
+def api(port, op, **data):
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=25)
+    try:
+        conn.request(
+            "POST",
+            "/api",
+            json.dumps(dict(op=op, **data)),
+            {"Content-Type": "application/json"},
+        )
+        res = conn.getresponse()
+        body = json.loads(res.read())
+        if res.status != 200:
+            raise ValueError(body.get("error", "Request failed"))
+        return body
+    finally:
+        conn.close()
+
+
+class Tools:
+    def __init__(self, port, tools):
         self.port = port
-        self.token = delegate
-        tools = TOOLS if delegate is None else INVESTIGATOR_TOOLS
         self.inputs = {name: TypeAdapter(model) for name, (model, _) in tools.items()}
         self.tools = [
             {
@@ -51,6 +70,38 @@ class Seat:
             }
             for name, (_, description) in tools.items()
         ]
+
+    def call(self, name, args):
+        if not isinstance(name, str) or name not in self.inputs:
+            raise ValueError("Unknown tool")
+        try:
+            args = self.inputs[name].validate_python(args)
+        except ValidationError as error:
+            raise ValueError("Invalid tool arguments") from error
+        if name == "read_manual":
+            return MANUAL.read_text(encoding="utf-8")
+        return self.execute(name, args)
+
+
+class Observer(Tools):
+    def __init__(self, port, token, snapshot):
+        super().__init__(port, {**adviser.TOOLS, "read_manual": TOOLS["read_manual"]})
+        self.token = token
+        self.snapshot = snapshot
+
+    def position(self):
+        if self.snapshot is not None:
+            return self.snapshot
+        return observer.validate(api(self.port, "view", token=self.token))
+
+    def execute(self, name, args):
+        return adviser.QUESTIONS[name](self.position(), **args)
+
+
+class Seat(Tools):
+    def __init__(self, port, delegate=None):
+        super().__init__(port, TOOLS if delegate is None else INVESTIGATOR_TOOLS)
+        self.token = delegate
         self.reports = {}
 
     def public(self, op, **data):
@@ -60,20 +111,7 @@ class Seat:
             data["token"] = self.token
         if op != "view":
             data.setdefault("requestId", secrets.token_hex(16))
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=25)
-        try:
-            conn.request(
-                "POST",
-                "/api",
-                json.dumps(dict(op=op, **data)),
-                {"Content-Type": "application/json"},
-            )
-            res = conn.getresponse()
-            body = json.loads(res.read())
-            if res.status != 200:
-                raise ValueError(body.get("error", "Request failed"))
-        finally:
-            conn.close()
+        body = api(self.port, op, **data)
         self.token = body.pop("token", self.token)
         for field in ("invite", "forecast", "insights"):
             body.pop(field, None)
@@ -113,15 +151,7 @@ class Seat:
             )
         return scores
 
-    def call(self, name, args):
-        if not isinstance(name, str) or name not in self.inputs:
-            raise ValueError("Unknown tool")
-        try:
-            args = self.inputs[name].validate_python(args)
-        except ValidationError as error:
-            raise ValueError("Invalid tool arguments") from error
-        if name == "read_manual":
-            return MANUAL.read_text(encoding="utf-8")
+    def execute(self, name, args):
         if name == "report_beliefs":
             view = self.public("view")
             rev = args["revision"]
@@ -197,11 +227,56 @@ def respond(seat, msg):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8859)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--observer", action="store_true", help="Require TELL_OBSERVER_TOKEN"
+    )
+    mode.add_argument(
+        "--snapshot", type=Path, help="Open a public solo snapshot offline"
+    )
+    parser.add_argument(
+        "--ladyness",
+        type=Path,
+        metavar="NEW_DIR",
+        help="Save a model-free Ladyness practice study and exit",
+    )
     args = parser.parse_args()
     token = os.environ.pop("TELL_INVESTIGATOR_TOKEN", None)
+    grant = os.environ.pop("TELL_OBSERVER_TOKEN", None)
+    if (args.snapshot and grant is not None) or (
+        token is not None and (args.observer or grant is not None or args.snapshot)
+    ):
+        parser.error("Choose one role")
     if token is not None and not token.startswith("investigator."):
         parser.error("Expected an investigator grant")
-    seat = Seat(args.port, delegate=token)
+    if args.observer or grant is not None:
+        if not grant or not grant.startswith(observer.OBSERVER):
+            parser.error("Expected TELL_OBSERVER_TOKEN")
+        seat = Observer(args.port, grant, None)
+    elif args.snapshot:
+        try:
+            seat = Observer(args.port, None, observer.load_snapshot(args.snapshot))
+        except (OSError, ValueError, RecursionError):
+            parser.error("Invalid public solo snapshot")
+    else:
+        seat = Seat(args.port, delegate=token)
+    if args.ladyness:
+        if not isinstance(seat, Observer):
+            parser.error("Ladyness requires a snapshot or read-only observer")
+        from ladyness_study import create
+
+        try:
+            print(json.dumps(create(args.ladyness, seat.position())))
+        except FileExistsError:
+            parser.error("Choose a new Ladyness directory")
+        except (
+            ValueError,
+            OSError,
+            subprocess.SubprocessError,
+            http.client.HTTPException,
+        ) as error:
+            parser.error(str(error))
+        return
     stream = sys.stdin.buffer
     while line := stream.readline(65537):
         try:

@@ -6,6 +6,8 @@ use std::io::{self, Read};
 use tell_host::*;
 use tell_sim::*;
 use thiserror::Error;
+#[path = "table/story.rs"]
+mod story;
 
 #[derive(Debug, Error)]
 enum Failure {
@@ -80,24 +82,31 @@ fn begin(req: &Request) -> Result<Room, Failure> {
         seed: req.seed.ok_or(Failure::Invalid)?,
         scenario,
     };
+    let pack = builtin(name)?;
+    let session = if name == "glen" && mode == "solo" && scenario == Scenario::Trail {
+        Session::second_arrow(&pack, setup)?
+    } else {
+        Session::new(&pack, setup)?
+    };
     Ok(Room {
         mode: mode.into(),
         pack: name.into(),
         previous: vec![],
         scores: vec![],
-        journal: Session::new(&builtin(name)?, setup)?.journal().clone(),
+        journal: session.journal().clone(),
     })
 }
 
 fn quiet(v: &PlayerView<'_>) -> bool {
     v.phase == Phase::Playing
+        && !v.council.is_some_and(|case| case.register_open(v.hour))
         && !v.listening()
         && !v.cases.iter().any(|c| {
             c.warning
                 .is_some_and(|w| w.due >= v.hour && !v.barriers[w.cell])
         })
         && !v.reports.iter().any(|b| *b)
-        && !(0..SIZE).any(|id| matches!(v.current(id), Some(Occupancy::Fire(..))))
+        && !(0..v.pack.cells().len()).any(|id| matches!(v.current(id), Some(Occupancy::Fire(..))))
         && !(0..v.cases.len()).any(|i| v.check(&Command::Investigate(i)).is_ok())
 }
 fn advance(s: &mut Session<'_>) -> Result<(), Failure> {
@@ -117,7 +126,7 @@ fn advance(s: &mut Session<'_>) -> Result<(), Failure> {
                 .iter()
                 .zip(v.units)
                 .any(|(a, b)| a.position != b.position)
-            || (0..SIZE).any(|id| {
+            || (0..v.pack.cells().len()).any(|id| {
                 next.current(id) == Some(Occupancy::Lost) && v.current(id) != Some(Occupancy::Lost)
             })
         {
@@ -128,7 +137,7 @@ fn advance(s: &mut Session<'_>) -> Result<(), Failure> {
 }
 
 fn debrief(out: &Outcome, v: &PlayerView<'_>, s: &Session<'_>) -> Vec<String> {
-    let mut notes: Vec<_> = flare_report(out).collect();
+    let mut notes: Vec<_> = flare_report(out, v.pack.geometry()).collect();
     for (i, c) in v.cases.iter().enumerate() {
         if let Some([a, b]) = c.lead {
             let cause = out.roots[out.observed[i]].origin;
@@ -144,7 +153,10 @@ fn debrief(out: &Outcome, v: &PlayerView<'_>, s: &Session<'_>) -> Vec<String> {
         for e in s.patrol_effects().unwrap_or_default() {
             let alternative = match e.alternative {
                 Intent::Strike(id) => {
-                    format!("Without that patrol the same draw targeted {}.", label(id))
+                    format!(
+                        "Without that patrol the same draw targeted {}.",
+                        v.pack.geometry().label(id)
+                    )
                 }
                 Intent::Deterred => "The opponent still had no target.".into(),
                 _ => "No attack was attempted that hour.".into(),
@@ -175,6 +187,9 @@ fn debrief(out: &Outcome, v: &PlayerView<'_>, s: &Session<'_>) -> Vec<String> {
 
 /// Reconstruct each previous day and its successor from the first setup.
 fn verify_history(room: &Room) -> Result<Vec<Outcome>, Failure> {
+    if room.journal.version == COUNCIL_VERSION && (room.mode != "solo" || room.pack != "glen") {
+        return Err(Failure::Invalid);
+    }
     if room.mode != "campaign" {
         if !room.previous.is_empty() {
             return Err(Failure::Invalid);
@@ -241,10 +256,10 @@ fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value,
         .iter()
         .enumerate()
         .map(|(id, t)| {
-            let (q, r) = coord(id).unwrap_or_default();
+            let (q, r) = p.geometry().coord(id).unwrap_or_default();
             let g = &p.rules().terrain[t.terrain];
             json!({
-                "label": label(id), "q": q, "r": r, "zone": t.zone, "terrain": g.name,
+                "label": p.geometry().label(id), "q": q, "r": r, "zone": t.zone, "terrain": g.name,
                 "terrainId": t.terrain, "value": g.value, "sensitivity": g.sensitivity,
                 "access": g.access, "near": t.near, "links": t.links,
                 "settlement": p.settlements().contains(&id)
@@ -277,7 +292,26 @@ fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value,
         })
         .collect();
     let can_advance = quiet(&v) && room.mode != "coop";
+    let causes = s.game().result().filter(|_| !sealed).map(|out| {
+        out.observed
+            .iter()
+            .filter_map(|&i| out.roots.get(i).map(|r| r.origin))
+            .collect::<Vec<_>>()
+    });
+    let entries = &s.journal().entries;
+    let story = story::project(
+        &room.pack,
+        &v,
+        s.case_times(),
+        entries
+            .iter()
+            .enumerate()
+            .filter_map(|(i, e)| Some((i + 1, &e.command, e.event.as_ref()?))),
+        causes.as_deref(),
+        entries.len(),
+    );
     Ok(json!({
+        "story": story,
         "mode": room.mode, "pack": room.pack, "day": day, "days": if campaign {3} else {1},
         "history": history, "view": v, "forecast": f, "events": events,
         "severity": p.rules().effective_severity(v.hour, &v.barriers),
@@ -362,6 +396,104 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn run(req: Value) -> Result<Value, Failure> {
+        process(serde_json::from_value(req)?)
+    }
+    fn order(state: &Value, command: Value) -> Result<Value, Failure> {
+        run(json!({"op":"order","room":state["room"],"command":command}))
+    }
+
+    #[test]
+    fn council_uses_only_disclosed_sources_and_replays_the_decision() {
+        let start = json!({"op":"start","pack":"glen","seed":6});
+        let mut game = run(start.clone()).unwrap();
+        let check = json!({"CheckRegister":13});
+        assert!(game["public"]["view"]["council"].is_null());
+        assert!(order(&game, check.clone()).is_err());
+        for command in [
+            json!({"Close":[14,0,9]}),
+            json!({"Patrol":4}),
+            json!("EndHour"),
+        ] {
+            game = order(&game, command).unwrap();
+        }
+        let charge = &game["public"]["view"]["council"];
+        assert_eq!(charge["subject"], "marta-millford");
+        assert_eq!(charge["case"], 1);
+        assert!(charge["finding"].is_null());
+        assert!(order(&game, check.clone()).is_err());
+        for command in [
+            json!({"Ranged":9}),
+            json!({"Investigate":1}),
+            json!("EndHour"),
+        ] {
+            game = order(&game, command).unwrap();
+        }
+        assert_eq!(game["public"]["view"]["cases"][1]["clue"], "Trace");
+        assert_eq!(game["public"]["canAdvance"], false);
+        assert!(order(&game, json!({"CheckRegister":9})).is_err());
+        let before = game.clone();
+        game = order(&before, check.clone()).unwrap();
+        assert_eq!(
+            game["public"]["view"]["orders"].as_u64().unwrap() + 1,
+            before["public"]["view"]["orders"]
+        );
+        assert_eq!(game["public"]["view"]["council"]["finding"], "Alibi");
+        assert!(order(&game, check.clone()).is_err());
+        let fork = run(json!({"op":"branch","room":game["room"],"at":6})).unwrap();
+        assert_eq!(fork, before);
+        let mut missed = order(&fork, json!("EndHour")).unwrap();
+        assert!(order(&missed, check).is_err());
+        for path in [&mut missed, &mut game] {
+            while path["public"]["view"]["phase"] == "Playing" {
+                *path = order(path, json!("EndHour")).unwrap();
+            }
+            assert!(path["public"]["outcome"].is_null());
+        }
+        let vote = |path: &Value, verdict: &str, citations: Value| {
+            let count = path["public"]["view"]["cases"].as_array().unwrap().len();
+            order(
+                path,
+                json!({"Testify":{"present":true,"calls":vec![None::<Origin>;count],
+                "testimony":{"subject":"marta-millford","verdict":verdict,"citations":citations}}}),
+            )
+        };
+        let sources = json!(["elsi", "register"]);
+        assert!(vote(&missed, "Clear", sources.clone()).is_err());
+        assert!(vote(&game, "Clear", json!(["elsi", "elsi"])).is_err());
+        assert!(vote(&game, "Clear", json!(["invented"])).is_err());
+        let holding = vote(&missed, "Inquire", json!([])).unwrap();
+        assert_eq!(holding["public"]["outcome"]["council"]["warranted"], true);
+        let lucky = vote(&missed, "Clear", json!(["elsi"])).unwrap();
+        let clear = vote(&game, "Clear", sources).unwrap();
+        let convict = vote(&game, "Charge", json!(["konrad"])).unwrap();
+        for (result, justified, accurate, consequence) in [
+            (&lucky, false, true, "Released"),
+            (&clear, true, true, "Released"),
+            (&convict, false, false, "Tribunal"),
+        ] {
+            let record = &result["public"]["outcome"]["council"];
+            assert_eq!(record["warranted"], justified);
+            assert_eq!(record["accurate"], accurate);
+            assert_eq!(record["consequence"], consequence);
+            assert_eq!(
+                run(json!({"op":"view","room":result["room"]})).unwrap(),
+                *result
+            );
+        }
+        assert_eq!(
+            clear["public"]["outcome"]["score"],
+            convict["public"]["outcome"]["score"]
+        );
+        let early = run(json!({"op":"seek","room":clear["room"],"at":2})).unwrap();
+        assert!(!early["public"].to_string().contains("Marta"));
+        assert!(!early["public"].to_string().contains("marta-millford"));
+        for mode in ["campaign", "coop"] {
+            let fresh = run(json!({"op":"start","mode":mode,"pack":"glen","seed":6})).unwrap();
+            assert_eq!(fresh["public"]["rulesVersion"], 4);
+        }
+    }
 
     #[test]
     fn climate_is_the_only_new_name_and_legacy_rooms_resume() {

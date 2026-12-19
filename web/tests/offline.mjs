@@ -115,12 +115,13 @@ try {
   await page.evaluate(() => sessionStorage.setItem('tell-seat', 'live-seat-untouched'));
   // Lose the first response after IndexedDB has committed. The UI must retry
   // with the same bytes and find its receipt even in a replacement worker.
-  await page.addInitScript(() => {
+  const dropOnce = (revision) => {
+    window.dropReply = revision;
     window.Worker = class extends Worker {
       constructor(...args) {
         super(...args);
         this.addEventListener('message', (event) => {
-          if (!window.dropReply || !event.data.ok || JSON.parse(event.data.body)?.value?.revision !== 1)
+          if (!window.dropReply || !event.data.ok || JSON.parse(event.data.body)?.value?.revision !== window.dropReply)
             return;
           window.dropReply = false;
           event.stopImmediatePropagation();
@@ -128,7 +129,8 @@ try {
         });
       }
     };
-  });
+  };
+  await page.addInitScript(dropOnce, null);
   const step = (p, n) => p.locator('#head[data-step="' + n + '"]').waitFor({ timeout: 10000 });
   await page.goto(root + 'solo/#example=valley-opening');
   await step(page, 0);
@@ -144,7 +146,7 @@ try {
   await page.selectOption('#stage', '72');
   assert.match(await page.locator('.preview').innerText(), /10% injury risk/);
   await page.evaluate(() => {
-    window.dropReply = true;
+    window.dropReply = 1;
   });
   await page.locator('[data-do=commit]').tap();
   await page.locator('[data-do=retry]').tap({ timeout: 10000 });
@@ -156,7 +158,7 @@ try {
   await other.close();
   await page.reload();
   await step(page, 1);
-  await page.locator('[data-do=history]').tap();
+  await page.locator('[data-do=journal]').tap();
   await page.getByLabel('Previous decision').tap();
   await step(page, 0);
   await page.locator('[data-do=branch]').tap();
@@ -173,6 +175,8 @@ try {
       { op: 'join' },
       { op: 'start', mode: 'coop', seed: 4 },
       { op: 'start', mode: 'campaign', seed: 4 },
+      { op: 'start', mode: 'solo', pack: 'glen', scenario: 'trail', seed: 1, opening: 'watchtower' },
+      { op: 'start', mode: 'solo', pack: 'glen', scenario: 'trail', seed: 6, opening: 'unknown' },
       { op: 'delegate' },
       { op: 'view', token: 'live-seat-untouched' },
     ]) {
@@ -188,7 +192,19 @@ try {
     worker.terminate();
     return answers;
   }, workerURL);
-  assert.deepEqual(denied, Array(5).fill('rejected'));
+  assert.deepEqual(denied, Array(7).fill('rejected'));
+  // Interrupt delivery after the whole opening was saved. Retrying must read
+  // its single receipt, leaving no partial days or duplicate orders.
+  const investigation = await context.newPage();
+  await investigation.addInitScript(dropOnce, 3);
+  await investigation.goto(root + 'solo/#example=investigate');
+  await investigation.locator('[data-do=retry]').tap({ timeout: 10000 });
+  await step(investigation, 3);
+  await investigation.locator('#head [data-do=setup]').tap();
+  assert.equal(await investigation.locator('[data-do=resume]').count(), 3);
+  await investigation.close();
+  await page.reload();
+  await step(page, 1);
   await context.setOffline(false);
   await rm(extra);
   await writeFile(policy, approved);
@@ -231,6 +247,10 @@ try {
   assert.deepEqual(commands, []);
   await context.setOffline(true);
   await page.getByText('Play solo offline').tap();
+  // A new tab after the upgrade opens the most recent game on this device.
+  await step(page, 3);
+  await page.locator('#head [data-do=setup]').tap();
+  await page.locator('[data-do=resume]').nth(1).tap();
   await step(page, 1);
   await page.locator('#head [data-do=setup]').tap();
   await page.selectOption('[name=pack]', 'climate');

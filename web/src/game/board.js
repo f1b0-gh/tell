@@ -1,9 +1,17 @@
-import { esc, join, pct, units } from './display.js';
+import { clues, esc, hasTrace, join, pct, place, siteName, units } from './display.js';
+import { inSight } from './follow-up.js';
 
 // Public topography. The seven terrain stamps stay visible through the fog.
 // Sighting rings, units and incidents are drawn over them in a separate layer.
 const hex = 'M0 -24 20.785 -12V12L0 24 -20.785 12V-12Z';
 const pos = ({ q, r }) => [+(24 * Math.sqrt(3) * (q + r / 2)).toFixed(2), 36 * r];
+// Keep the same aspect as the zoom surface while fitting the actual hexagon.
+export const boardAspect = 564 / 504;
+export function boardBox(cells) {
+  const height = 36 * (1 + Math.max(...cells.map((c) => c.r)));
+  const width = height * boardAspect;
+  return [-width, -height, width * 2, height * 2].join(' ');
+}
 export function magnifiedCell(cell) {
   const [x,y]=pos(cell);
   return [x-27,y-27,54,54].join(' ');
@@ -50,12 +58,109 @@ const defs = `<defs>
     <g id="node${n}" fill="none" stroke="#283c66" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">${network[n]}</g>`,
   )}
 </defs>`;
-export const compass = () => `<svg class="compass" viewBox="-35 -38 70 72" aria-hidden="true">
-  <circle r="24" stroke="currentColor" stroke-opacity=".35" fill="none"/>
-  <path d="M-29 0h58M0-26v55m-18-47 36 36m0-36-36 36" stroke="currentColor" opacity=".32"/>
-  <text text-anchor="middle" y="-27" fill="currentColor" font-size="12">N</text>
-  <path d="M0-23 5 0 0 23-5 0Z" fill="currentColor"/><path d="M0 0V-23L-5 0Z" fill="var(--accent)"/>
-  <circle r="3" fill="var(--paper)"/></svg>`;
+
+// Route leaders through the four empty corners of the 19-hex map. Keep them
+// outside board-art so the mobile magnifier only shows the selected tile.
+const villages = {
+  D2: [-88, -88, 'M-88 -77 V-102 H-10 L21 -84 V-57'],
+  E2: [88, -88, 'M88 -77 V-52 L78 -44'],
+  A4: [-88, 88, 'M-88 77 V52 L-78 44'],
+  B5: [88, 88, 'M88 98 V103 H0 V92'],
+};
+const pinActions = {
+  Deploy: 'Send scout', Observe: 'Observe', Prevent: 'Build barrier', Patrol: 'Patrol',
+  CheckRegister: 'Register', Recall: 'Recall', Ranged: 'Ranged', Close: 'Close', Investigate: 'Investigate',
+};
+
+// A pair of boot soles with separate heels. Keep the shape readable without colour.
+const sole = 'M-3.1 1C-5-5-3-8 .4-8Q4-8 3.2-3L2.4 1Z M-2.8 2.6H2.5V5Q0 7-2.8 5Z';
+const prints = `<g fill="#402a14">
+  <path transform="translate(-4 2) rotate(-17)" d="${sole}"/>
+  <path transform="translate(4 -2) rotate(17) scale(-1 1)" d="${sole}"/>
+</g>`;
+
+function caseMarks({ game, view, cells, focusCell }, lesson) {
+  // Cases can share a site. Keep one link to the journal and preserve an
+  // earlier trace even after an investigation has supplied another sign.
+  const sites = new Map();
+  for (const incident of view.cases) {
+    const { first, weak, clue } = incident;
+    if ((!weak && !clue) || view.seen[first]?.state.Fire) continue;
+    if (!sites.has(first) || hasTrace(incident)) sites.set(first, incident);
+  }
+  return join([...sites], ([first, incident]) => {
+    const cell = cells[first];
+    const [x, y] = pos(cell);
+    const trace = hasTrace(incident);
+    const sign = trace ? 'Human trace' : clues[incident.clue || incident.weak];
+    const label = esc(sign + ' · ' + siteName(game.pack, cell));
+    const attrs = `data-do="forecast" data-id="${view.cases.indexOf(incident)}" role="button" tabindex="0" aria-label="Open journal · ${label}"`;
+    if (lesson && trace) {
+      // The north-east corner is free after the opening route choice.
+      const callout = cell.label === 'D3' && lesson.step > 1
+        ? `<path class="trace-leader" d="M19 -11 L48 -28 V-74"/>
+           <g transform="translate(48 -87)" class="trace-label">
+             <rect x="-30" y="-13" width="60" height="26" rx="4"/>
+             <text y="-1.5">Human trace</text><text y="8">${esc(place(game.pack, cell))}</text>
+           </g>` : '';
+      return `<g class="case-mark human-trace" transform="translate(${x} ${y})" ${attrs}>
+        <title>${label}</title>${callout}
+        <path class="trace-hex" d="${hex}" transform="scale(.94)"/>
+        <g transform="translate(0 -5) scale(1.35)">${prints}</g>
+        <text class="trace-site" y="15">${esc(cell.label)}</text>
+      </g>`;
+    }
+    // Keep the coordinate below the tower or village readable.
+    const occupied = first === view.post || cell.settlement;
+    const offset = occupied ? -3 : first === focusCell || lesson?.target === first ? 13 : 7;
+    return `<g transform="translate(${x + (occupied ? 11 : 0)} ${y + offset})" class="case-mark${trace ? ' human-trace' : ''}" ${attrs}>
+      <title>${label}</title>
+      <circle r="${trace ? 10 : 8}" fill="${trace ? '#ffda78' : '#fffbf1'}" stroke="#674619"/>
+      ${trace ? prints : '<circle cx="-1" cy="-1" r="3.3" fill="none" stroke="#674619" stroke-width="1.5"/><path d="M1 1l4 4" stroke="#674619" stroke-width="2"/>'}
+    </g>`;
+  });
+}
+
+function glenOverlay({ game, view, cells, current, alertAt, follow, focusCell }, lesson) {
+  const alert = view.cases[0]?.warning;
+  const mill = alert && cells[alert.cell].label === 'A4' && alertAt(alert.cell);
+  const trail = mill && cells[view.cases[0].first].label === 'D3'
+    ? '<path class="embers" d="M29 12 Q4 45 -44 30" aria-hidden="true"/>' : '';
+  const cases = caseMarks({ game, view, cells, focusCell }, lesson);
+  return trail + cases + join(cells, (c, i) => {
+    const pin = villages[c.label];
+    if (!pin) return '';
+    const task = lesson?.tasks?.find((t) => t.id === i);
+    if (lesson && !task && !(lesson.step === 1 && c.label === 'E2')) return '';
+    const [x, y, d] = pin;
+    const next = follow?.target === i && follow.action;
+    const gate = view.council?.gate === i && !view.council.finding && view.phase === 'Playing';
+    const available = gate && view.hour === view.council.deadline && view.orders > 0;
+    const scout = view.units.findIndex((u) => u.position.At === i);
+    const status = [];
+    if (current(i) && view.seen[i].state.Fire) status.push('Fire');
+    else if (current(i) && view.seen[i].state === 'Lost') status.push('Lost');
+    else if (mill && i === alert.cell) status.push(mill.chance + '% risk');
+    else if (view.barriers[i]) status.push('Barrier');
+    if (view.watched[c.zone]) status.push('Patrol');
+    if (scout >= 0) status.push(units[scout]);
+    const reading = status[0] || (current(i) ? 'Clear' : view.seen[i] ? 'Last seen H' + view.seen[i].hour : 'Unseen');
+    const caption = available ? 'Register →' : gate && view.hour < view.council.deadline ? 'Log · hour ' + view.council.deadline
+      : next ? pinActions[next.kind] + ' →' : lesson?.step === 1 ? 'Downwind'
+      : task && !task.done && c.label !== 'A4' ? (c.label === 'B5' ? 'No scout' : 'No patrol') : reading;
+    const label = place(game.pack, c);
+    const attrs = available ? `role="button" tabindex="0" data-do="register" data-id="${i}" aria-label="Preview gate register at North Gate · 1 order"`
+      : lesson ? 'aria-hidden="true"' :
+      `role="button" tabindex="0" data-do="${next ? 'map-follow' : 'locate'}" data-id="${i}"
+       aria-label="${esc(next ? 'Preview ' + pinActions[next.kind] + ' at ' + label : 'Find ' + label + ' · ' + caption)}"`;
+    return `<path class="leader${available || next ? ' suggested' : ''}" d="${d}" aria-hidden="true"/>
+      <g class="village-pin${available || next ? ' suggested' : task?.done ? ' covered' : ''}" transform="translate(${x} ${y})" ${attrs}>
+        <rect class="pin-hit" x="-31" y="-17" width="62" height="34" fill="transparent"/>
+        <rect class="pin-face" x="-30" y="-11" width="60" height="22" rx="4"/>
+        <text y="-1.1">${esc(label)}</text><text class="pin-status" y="7.5">${esc(caption)}</text>
+      </g>`;
+  });
+}
 
 // All geometry and sightings come from the public projection for this revision.
 export function boardSvg({
@@ -69,8 +174,11 @@ export function boardSvg({
   focusCell,
   description,
   zoneName,
+  alertAt,
   alertDue,
-}) {
+  follow,
+}, lesson) {
+  const suggestion = follow?.action;
   function terrain(i) {
     const c = cells[i],
       [x, y] = pos(c);
@@ -78,12 +186,15 @@ export function boardSvg({
     const watching = order?.kind === 'Patrol' && order.arg === c.zone;
     const forecast = layer === 'risk' && aids;
     const overlay = forecast ? game.forecast.zone[c.zone] / 1000 : 0;
+    const coverage = suggestion?.kind === 'Patrol' ? c.zone === suggestion.arg :
+      suggestion?.kind === 'Observe' && inSight(cells, view, suggestion.arg, i);
     return `<g transform="translate(${x} ${y})">
       <path d="${hex}" class="tile t${t}"/>
       <use href="#${game.pack === 'network' ? 'node' : 'stamp'}${t}" opacity="${c.settlement ? 1 : 0.79}" transform="scale(${((i % 3) - 1) * 0.08 + 1} 1)" />
       ${forecast ? `<path d="${hex}" fill="#b52412" opacity="${Math.min(0.84, overlay)}"/>` : ''}
       ${view.watched[c.zone] || watching ? `<path d="${hex}" fill="url(#patrolled)"/>` : ''}
       ${current(i) ? `<path d="${hex}" class="seen"/>` : ''}
+      ${coverage ? `<path d="${hex}" class="proposed"/>` : ''}
     </g>`;
   }
   function link(c, j) {
@@ -106,15 +217,21 @@ export function boardSvg({
     const old = seen && !current(i),
       lost = seen?.state === 'Lost';
     const occupants = units.flatMap((_, n) => (view.units[n].position.At === i ? ['01L'[n]] : []));
-    const selected = focusCell === i;
+    const route = lesson?.routes?.some((choice) => choice.arg[2] === i);
+    const task = lesson?.tasks?.find((task) => task.id === i);
+    const selected = (lesson ? lesson.target : focusCell) === i;
     const staged = order?.kind === 'Close' && order.arg[2] === i;
     const target = ['Deploy', 'Move'].includes(order?.kind) && order.arg[1] === i;
     const z = layer === 'zones';
     const base = i === view.post;
-    const code = layer === 'labels' || selected || c.settlement || base;
-    return `<g class="site ${selected ? 'selected' : ''}" transform="translate(${x} ${y})"
-      id="cell-${i}" role="button" aria-label="${esc(description(i))}" aria-pressed="${selected}"
-      tabindex="${selected ? '0' : '-1'}" data-do="cell" data-id="${i}">
+    const code = lesson ? route || task || selected : layer === 'labels' || selected || c.settlement || base;
+    const attrs = lesson
+      ? 'aria-hidden="true"' + (route ? ` data-do="map-route" data-id="${i}"` : '')
+      : `role="button" aria-label="${esc(description(i))}" aria-pressed="${selected}"
+       tabindex="${selected ? '0' : '-1'}" data-do="cell" data-id="${i}"`;
+    const style = (route ? (staged ? 'staged' : 'route') : selected ? 'selected' : '') +
+      (suggestion && follow.target === i ? ' suggested' : '');
+    return `<g class="site ${style}" transform="translate(${x} ${y})" id="cell-${i}" ${attrs}>
       <title>${esc(description(i))}</title>
       ${base ? '<circle r="19" fill="#fff3db"/><use href="#tower"/>' : ''}
       ${lost ? `<path d="${hex}" fill="#382a23"/><path d="m-7-7 14 14m0-14-14 14" stroke="#f8eaca" stroke-width="3"/>` : ''}
@@ -126,21 +243,25 @@ export function boardSvg({
           : ''
       }
       ${code && !z ? badge(c.label, fire || base ? 13 : c.settlement ? 14 : 0, 25, selected ? 'active' : '') : ''}
-      ${old ? badge('◷' + seen.hour, -12, 24, 'muted') : ''}
+      ${old && !lesson && !occupants.length ? badge('◷' + seen.hour, -12, 24, 'muted') : ''}
       ${z ? badge(zoneName(c.zone), 0, 24, 'z' + c.zone) : ''}
       ${layer === 'risk' && aids && c.settlement ? badge(pct(game.forecast.zone[c.zone]), 0, 44) : ''}
       ${occupants.length ? badge(occupants.join(' '), -14, 30, 'unit') : ''}
-      ${alertDue(i) ? badge('!' + alertDue(i), occupants.length ? 1 : -13, 24, 'active') : ''}
-      ${staged || target ? badge(staged ? 'FROM' : 'TO', 0, 38, 'unit') : ''}
+      ${!lesson && alertDue(i) ? badge('!' + alertDue(i), occupants.length || old ? 1 : -13, 24, 'active') : ''}
+      ${!lesson && (staged || target) ? badge(staged ? 'FROM' : 'TO', 0, 38, 'unit') : ''}
       <path d="${hex}" class="target"/>
     </g>`;
   }
 
   return (
     defs +
+    '<g id="board-art">' +
     join(cells, (_, i) => terrain(i)) +
     join(cells, (c, i) => join(c.links, (j) => (i < j ? link(c, j) : ''))) +
     join(cells, (_, i) => (i !== focusCell ? marker(i) : '')) +
-    marker(focusCell)
+    marker(focusCell) +
+    '</g>' +
+    (game.pack === 'glen' && layer === 'terrain'
+      ? glenOverlay({ game, view, cells, current, alertAt, follow, focusCell }, lesson) : '')
   );
 }

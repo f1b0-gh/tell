@@ -78,7 +78,9 @@ impl Game<'_> {
                                 1 + u8::from(self.pack.settlements.contains(&id))
                                     + u8::from(attention > 0)
                             }
-                            Profile::Infiltrated => 1 + u8::from(distance(s.post, id) <= 2),
+                            Profile::Infiltrated => {
+                                1 + u8::from(self.pack.geometry.distance(s.post, id) <= 2)
+                            }
                             _ => 1,
                         };
                         if memory.profile == Profile::Opportunist {
@@ -137,16 +139,16 @@ impl Pack {
     /// An opponent can see the post, settlements and constructed defences.
     /// A barrier reduces the targeting bonus but cannot stop a direct strike.
     pub fn target_factor(&self, id: Cell, post: Cell, barriers: &[bool]) -> u8 {
-        if post >= SIZE || id >= SIZE {
+        if post >= self.geometry.size() || id >= self.geometry.size() {
             return 1;
         }
         tell_mechanics::opponent::priority(
-            distance(id, post) <= 1,
+            self.geometry.distance(id, post) <= 1,
             barriers.get(id) != Some(&false),
             self.settlements.contains(&id),
             self.settlements
                 .iter()
-                .any(|&v| distance(id, v) == 1 && barriers.get(v) == Some(&false)),
+                .any(|&v| self.geometry.distance(id, v) == 1 && barriers.get(v) == Some(&false)),
         )
     }
 }

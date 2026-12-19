@@ -4,8 +4,10 @@ pub use tuning::*;
 mod map;
 pub use map::*;
 
+mod council;
 #[cfg(test)]
 mod tests;
+pub use council::*;
 mod types;
 pub use types::*;
 mod rng;

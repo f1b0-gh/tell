@@ -1,6 +1,6 @@
 # Tell gameplay layers
 
-The same simulation serves Valley, Test Basin, Wildfire, Network, Frontier and Climate. A pack describes a setting. A play mode selects Quiet, Rescue, Mystery or Trail. A journal pins the rules used for that particular game.
+The same simulation serves Valley, Kessel Glen, Ridge Pass, Test Basin, Wildfire, Network, Frontier and Climate. A pack describes a setting. A play mode selects Quiet, Rescue, Mystery or Trail. A journal pins the rules used for that particular game.
 
 | Layer | Responsibility | What it receives |
 |---|---|---|
@@ -18,6 +18,12 @@ For [solo delegation](agent.md#delegate-investigations), the local server authen
 2. The [checked order](../crates/sim/src/ids.rs) carries that exposure into the [state change](../crates/sim/src/orders.rs). The core debits the order and kit on a candidate state. A rejection leaves the original state and journal untouched.
 3. [End of hour](../crates/sim/src/incidents.rs) resolves independent starts, delayed landings and one hop of spread before safety. The exposure rule used for the preview also determines the contact and shift thresholds. All contacts resolve first. Only fit responders with an eligible shift face the second roll. A scout recalled after commitment cannot remove the cover already recorded.
 4. The scenario assigns draw domains and addresses. The [core sampler](../crates/core/src/dice.rs) derives each roll independently. A successful response or injury requires a roll strictly below the threshold.
+
+## Follow a council decision
+
+In [The Second Arrow](small-boards.md#the-second-arrow), the [simulation](../crates/sim/src/council.rs) exposes the accusation when the watch reports a separate fire at the Watchtower in hour two. The [host](../crates/host/src/bin/table/story.rs) selects paragraphs from the [scene](../packs/glen/story.md) and links them to the decision that revealed each account. The Journal, ballot and read-only adviser see that public history. The complete scene contains alternate endings and stays outside the searchable guide.
+
+The gate check spends one order. The [judgment rule](../crates/mechanics/src/council.rs) takes the disclosed entry, verdict and citation flags. The game checks those IDs before accepting a combined ballot. Only after lock does it compare the recommendation with the actual cause and actor. The safety score remains independent. A branch reconstructs these observations from the selected prefix.
 
 ## Browser and field guide
 
@@ -45,6 +51,8 @@ order or grants access to a room.
 
 ## Compose a pack
 
+The optional `radius` selects a [hexagonal board](small-boards.md) from 1 through 6. The default is 6. Use `pack.geometry()` for addresses, adjacency and distances. A cell number only has meaning within its pack.
+
 The [tuning block](../crates/sim/src/tuning.rs) supports these independent choices. The two optional fields preserve existing behavior and pack digests when omitted.
 
 | Field | Choices | Effect |
@@ -55,7 +63,7 @@ The [tuning block](../crates/sim/src/tuning.rs) supports these independent choic
 
 For example, set `spread` to `"Links"`, `exposure` to `"Contact"` and `timed_surveys` to `true` to try link propagation with wind-independent response safety and a v4 investigation. This also selects the v4 order budget, stock, barriers, starts, briefing and watch. Replaying a classic journal still selects classic rules. A changed pack digest prevents silent substitution.
 
-All six existing packs keep their v4-era behavior. The shared scenario still defines the hex board, crews, fire states, twelve-hour day and ballot. A different game can reuse the core and individual mechanics without adopting that scenario. For instance, the propagation test uses a four-node directed graph with no terrain, crews or wind.
+The six original packs keep their v4-era behavior. The shared scenario still defines the hex board, crews, fire states, twelve-hour day and ballot. A different game can reuse the core and individual mechanics without adopting that scenario. For instance, the propagation test uses a four-node directed graph with no terrain, crews or wind.
 
 ## Verification
 

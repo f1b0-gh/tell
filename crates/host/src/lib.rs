@@ -1,5 +1,5 @@
 use std::{io::Read, path::Path};
-use tell_sim::{Outcome, Pack, PackError, SpotResult, label, validate};
+use tell_sim::{Geometry, Outcome, Pack, PackError, SpotResult, validate};
 use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum LoadError {
@@ -29,6 +29,8 @@ pub fn load_pack(path: &Path) -> Result<Pack, LoadError> {
 }
 pub fn builtin(name: &str) -> Result<Pack, LoadError> {
     match name {
+        "glen" => decode(include_bytes!("../../../packs/glen/rules.json")),
+        "ridge" => decode(include_bytes!("../../../packs/ridge/rules.json")),
         "valley" => decode(include_bytes!("../../../packs/valley/rules.json")),
         "test-basin" => decode(include_bytes!("../../../packs/test-basin/rules.json")),
         "wildfire" => decode(include_bytes!("../../../packs/wildfire/rules.json")),
@@ -60,8 +62,8 @@ pub fn campaign_sealed(day: usize, survived: Option<bool>) -> bool {
 }
 
 /// Only call after the day or campaign has been unsealed.
-pub fn flare_report(out: &Outcome) -> impl Iterator<Item = String> + '_ {
-    out.spots.iter().map(|spot| {
+pub fn flare_report(out: &Outcome, geometry: Geometry) -> impl Iterator<Item = String> + '_ {
+    out.spots.iter().map(move |spot| {
         let case = out
             .observed
             .iter()
@@ -76,7 +78,7 @@ pub fn flare_report(out: &Outcome) -> impl Iterator<Item = String> + '_ {
         format!(
             "{case} · hour {} at {} · {effect}.",
             spot.warning.due,
-            label(spot.warning.cell)
+            geometry.label(spot.warning.cell)
         )
     })
 }

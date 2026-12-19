@@ -84,7 +84,7 @@ fn record(out: &mut impl Write, name: &str, pack: &Pack, setup: Setup, bot: &str
         seed: setup.seed,
         policy: bot,
     };
-    let settlements = pack.rules().settlements.each_ref().map(|name| cell(name));
+    let settlements = pack.settlements();
     let mut game = Game::new(pack, setup);
     let mut exposed = 0;
     let mut first_settlement_loss = None;
@@ -197,7 +197,6 @@ fn record(out: &mut impl Write, name: &str, pack: &Pack, setup: Setup, bot: &str
             let next = game.view();
             if settlements
                 .iter()
-                .flatten()
                 .any(|&i| next.current(i) == Some(Occupancy::Lost))
             {
                 first_settlement_loss = Some(v.hour);

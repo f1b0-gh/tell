@@ -30,7 +30,9 @@ pub fn spot_vectors() -> (Vec<SpotResult>, Vec<bool>, Vec<u8>) {
 /// Enumerate every primary zone and partner draw, in stable order.
 pub fn lead_vectors() -> Vec<[usize; 2]> {
     (0..ZONES)
-        .flat_map(|first| (0..ZONES - 1).map(move |draw| crate::orders::lead(first, draw)))
+        .flat_map(|first| {
+            (0..ZONES - 1).map(move |draw| tell_mechanics::evidence::lead(first, draw))
+        })
         .collect()
 }
 
@@ -354,7 +356,7 @@ impl Game<'_> {
                     }
                 }
             }
-            if self.spotting {
+            if self.rules.timed() {
                 total = env
                     .opponent_view()
                     .weights
@@ -411,7 +413,7 @@ pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> 
 pub fn depth_trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> {
     if !matches!(j.version, 3 | 4)
         || j.carried()
-        || !Game::spotting(pack, j.setup)
+        || !pack.supports_surveys(j.setup.scenario)
         || pack.rules().tuning != Tuning::default()
     {
         return Err(TraceError::UnsupportedRules);
@@ -426,8 +428,8 @@ fn export(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> {
         opening_origin: game.s.roots[0].origin,
         id,
         initial: game.snapshot(),
-        day: game.spotting.then(|| game.depth_day(j.version)),
-        initial_extra: game.spotting.then(|| game.depth_extra()),
+        day: game.rules.timed().then(|| game.depth_day(j.version)),
+        initial_extra: game.rules.timed().then(|| game.depth_extra()),
         events: vec![],
         geometry: Geometry {
             tiles: pack
@@ -453,7 +455,7 @@ fn export(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> {
     };
     for (index, e) in j.entries.iter().enumerate() {
         let draws = game.oracle_draws(&e.command);
-        let rolls = game.spotting.then(|| game.depth_rolls());
+        let rolls = game.rules.timed().then(|| game.depth_rolls());
         let choices = game.view().legal_actions();
         let probes = game.probes(index)?;
         game = game.step(&e.command).map_err(ReplayError::from)?;
@@ -464,7 +466,7 @@ fn export(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> {
             draws,
             after: game.snapshot(),
             rolls,
-            extra: game.spotting.then(|| game.depth_extra()),
+            extra: game.rules.timed().then(|| game.depth_extra()),
         });
     }
     if let Some(outcome) = game.result() {

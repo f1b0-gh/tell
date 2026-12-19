@@ -5,7 +5,6 @@ use thiserror::Error;
 
 pub type Cell = usize;
 pub const SIZE: usize = 127;
-pub const HOURS: u8 = 12;
 pub const ZONES: usize = 5;
 pub const CENTER: Cell = 63;
 pub const DIRECTIONS: [(i8, i8); 6] = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)];

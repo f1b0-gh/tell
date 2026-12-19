@@ -19,8 +19,8 @@ if [[ -z ${AENEAS_PACKAGES:-} ]]; then
     packages=$PWD/.lake/packages
     backend=$packages/aeneas/backends/lean
     if [[ ! -f $backend/.lake/build/lib/lean/Aeneas.olean ]]; then
-        mapfile -t imports < <(grep -rhE '^(public |meta |public meta )?import Mathlib' \
-            "$backend"/Aeneas* --include='*.lean' | sed -E 's/.*import (Mathlib[^ ]*).*/\1/' | sort -u)
+        mapfile -t imports < <(grep -rhE '^(public |meta |public meta )?import (Mathlib|Batteries)' \
+            "$backend"/Aeneas* --include='*.lean' | sed -E 's/.*import ((Mathlib|Batteries)[^ ]*).*/\1/' | sort -u)
         (( ${#imports[@]} > 0 ))
         lake exe cache get "${imports[@]}"
         lake build Aeneas
@@ -46,7 +46,8 @@ print(":".join(paths))
 PY
 )
 export LEAN_PATH="$scratch:$root/.lake/build/lib/lean:$paths"
-lean -o "$scratch/TellSim.olean" TellSim.lean
+lean -o "$scratch/TellCore.olean" TellCore.lean
+lean -o "$scratch/TellMechanics.olean" TellMechanics.lean
 lean -o "$scratch/Refinement.olean" Refinement.lean
 lean Check.lean | tee "$scratch/axioms"
 if grep -q 'sorryAx' "$scratch/axioms"; then

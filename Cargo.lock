@@ -168,6 +168,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tell-core"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "tell-host"
 version = "0.1.0"
 dependencies = [
@@ -179,12 +188,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tell-mechanics"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tell-core",
+]
+
+[[package]]
 name = "tell-sim"
 version = "0.1.0"
 dependencies = [
- "blake3",
  "serde",
  "serde_json",
+ "tell-core",
+ "tell-mechanics",
  "thiserror",
 ]
 

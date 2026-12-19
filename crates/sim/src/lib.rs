@@ -9,6 +9,8 @@ mod tests;
 mod types;
 pub use types::*;
 mod rng;
+mod rules;
+use rules::Rules;
 mod state;
 pub use state::Game;
 mod view;
@@ -19,10 +21,21 @@ mod spot;
 pub use spot::*;
 mod incidents;
 mod orders;
-pub use incidents::spread_chance;
+pub use tell_core::choose;
+pub use tell_mechanics::{
+    HOURS,
+    briefing::{DETECTION, FALSE_ALARM},
+    propagation::spread_chance,
+    response::{Exposure, ExposureRule, ranged_chance, risk},
+    spot::{BARRIER_LIMIT, ORDER_LIMIT, RANGED_STOCK, SPOT_CHANCE, START_MULTIPLIER, SpotResult},
+};
+use tell_mechanics::{
+    response::percent_hit,
+    spot::{landing, scheduled, shift_budget},
+};
 mod opponent;
 use opponent::Memory;
-pub use opponent::{Profile, choose};
+pub use opponent::Profile;
 mod score;
 pub use score::*;
 mod journal;

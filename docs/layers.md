@@ -1,0 +1,38 @@
+# Tell gameplay layers
+
+The same simulation serves Valley, Test Basin, Wildfire, Network, Frontier and Climate. A pack describes a setting. A play mode selects Quiet, Rescue, Mystery or Trail. A journal pins the rules used for that particular game.
+
+| Layer | Responsibility | What it receives |
+|---|---|---|
+| [Deterministic core](../crates/core/src/lib.rs) | Apply a change to an isolated candidate, spend a resource, read a current observation, draw by address, select a weighted item and [verify replay entries](../crates/core/src/journal.rs). | Values, callbacks and numeric draw addresses. The caller defines the state, commands and events. |
+| [Reusable mechanics](../crates/mechanics/src/lib.rs) | Resolve [response odds and exposure](../crates/mechanics/src/response.rs), [one-hop propagation and climate](../crates/mechanics/src/propagation.rs), [delayed landings](../crates/mechanics/src/spot.rs), [watch readings](../crates/mechanics/src/briefing.rs), [leads](../crates/mechanics/src/evidence.rs) and [opponent decisions](../crates/mechanics/src/opponent.rs). | Explicit inputs such as a roll, two wind readings or a sequence of weighted targets. The caller supplies graph edges and eligible sources. |
+| [Scenario simulation](../crates/sim/src/lib.rs) and [packs](../packs) | Validate data, choose [day rules](../crates/sim/src/rules.rs), maintain hidden truth, order phases, compute legal player views, carry a campaign and encode the journal. | Validated pack, mode, seed, version and submitted commands. |
+
+[The host](../crates/host/src/lib.rs) loads packs, runs policies and projects authorized results for the browser, terminal and agent. It uses the pinned [libara](../vendor/README.md) for forecasts and loss arithmetic. The lower layers have no dependency on the host. Run `python3 tools/check_layers.py` to check the Cargo dependencies.
+
+## Follow a Close order
+
+1. [PlayerView](../crates/sim/src/view.rs) checks the sighting, target, approach, kit and responder. Its evaluation returns the preview and an exposure containing level, direction and cover. Only the preview goes to the client.
+2. The [checked order](../crates/sim/src/ids.rs) carries that exposure into the [state change](../crates/sim/src/orders.rs). The core debits the order and kit on a candidate state. A rejection leaves the original state and journal untouched.
+3. [End of hour](../crates/sim/src/incidents.rs) resolves independent starts, delayed landings and one hop of spread before safety. The exposure rule used for the preview also determines the contact and shift thresholds. All contacts resolve first. Only fit responders with an eligible shift face the second roll. A scout recalled after commitment cannot remove the cover already recorded.
+4. The scenario assigns draw domains and addresses. The [core sampler](../crates/core/src/dice.rs) derives each roll independently. A successful response or injury requires a roll strictly below the threshold.
+
+## Compose a pack
+
+The [tuning block](../crates/sim/src/tuning.rs) supports these independent choices. The two optional fields preserve existing behavior and pack digests when omitted.
+
+| Field | Choices | Effect |
+|---|---|---|
+| `spread` | `Wind`, `Climate`, `Links`, `None` | Wind uses directional odds. Climate adds warming and mitigation. Links transmit only across declared links. None disables transmission. |
+| `exposure` | `Wind` (default), `Contact`, `None` | Wind uses direction and a possible shift. Contact uses level and cover alone. None makes Close safe from contact and shifts. Threats to the post still apply. |
+| `timed_surveys` | `true`, `false` or omitted | Enables or disables the timed rules for new Mystery and Trail games. Omission retains the original default for Wind and Climate. Quiet and Rescue always use classic rules. |
+
+For example, set `spread` to `"Links"`, `exposure` to `"Contact"` and `timed_surveys` to `true` to try link propagation with wind-independent response safety and a v4 investigation. This also selects the v4 order budget, stock, barriers, starts, briefing and watch. Replaying a classic journal still selects classic rules. A changed pack digest prevents silent substitution.
+
+All six existing packs keep their v4-era behavior. The shared scenario still defines the hex board, crews, fire states, twelve-hour day and ballot. A different game can reuse the core and individual mechanics without adopting that scenario. For instance, the propagation test uses a four-node directed graph with no terrain, crews or wind.
+
+## Verification
+
+`tools/verify.sh` checks the dependency graph, tests, model comparisons and historical journals. `tools/verify_rust.sh` translates production code from both lower layers. See [proof coverage](formal-v2.md) for the exact claims and the distinction between direct proofs, replay comparisons and tests. Custom tuning combinations need their own checks. The day oracle explicitly rejects unsupported tuning.
+
+To check the split against revision `4ffd2e5fed27`, we ran the Mixed policy from dawn through reveal in all six packs and all four modes. We used seed 3 for Quiet, Rescue and Mystery and seed 4 for Trail. Across 24 days, all 1,237 comparisons of the player view and private room, including the journal, matched after updating only the old pack identifier to `climate`.

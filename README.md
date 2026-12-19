@@ -110,6 +110,7 @@ npm --prefix web run test:e2e
 
 ## Evidence and design
 
+- [Gameplay layers and pack configuration](docs/layers.md)
 - [Roadmap after v4](docs/roadmap.md) and [next implementation plan for response safety](docs/superpowers/plans/2026-12-19-response-safety.md)
 - [Current implementation and limits](docs/current.md) and [formal coverage](docs/formal-v2.md)
 - [Strategic depth and 52,000 games](docs/strategy.md)

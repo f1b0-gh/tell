@@ -3,9 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONDONTWRITEBYTECODE=1
+python3 tools/check_layers.py
 python3 tools/check_libara.py
 cargo fmt --all --check
-cargo clippy --locked -p tell-sim -p tell-host --features formal --lib --bins --no-deps -- -D warnings
+cargo clippy --locked -p tell-core -p tell-mechanics -p tell-sim -p tell-host --features formal --lib --bins --no-deps -- -D warnings
 cargo test --locked --workspace --features formal
 cargo test --locked --offline --manifest-path vendor/libara/Cargo.toml
 python3 tools/check_decision.py

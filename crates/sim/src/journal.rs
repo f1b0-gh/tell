@@ -26,14 +26,7 @@ struct Carry {
     home: Option<usize>,
     fatigue: [u8; 4],
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Entry {
-    pub command: Command,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub event: Option<Event>,
-    pub after: String,
-}
+pub type Entry = tell_core::Entry<Command, Event>;
 #[cfg(feature = "formal")]
 impl Journal {
     pub(crate) fn carried(&self) -> bool {
@@ -68,18 +61,16 @@ fn fingerprint(
 ) -> Result<String, serde_json::Error> {
     let input = (journal.version, &journal.pack, &journal.head, cmd, &game.s);
     if journal.version == 1 {
-        return Ok(blake3::hash(&serde_json::to_vec(&input)?)
-            .to_hex()
-            .to_string());
+        return tell_core::legacy_digest(&input);
     }
     codec::digest(&(input, &journal.carry))
 }
 impl<'a> Session<'a> {
     pub fn new(pack: &'a Pack, setup: Setup) -> Result<Self, ReplayError> {
-        let version = if Game::spotting(pack, setup) {
-            VERSION
-        } else {
-            CLASSIC
+        let version = match pack.new_rules(setup.scenario) {
+            Rules::Classic => CLASSIC,
+            Rules::Balanced => BALANCED,
+            Rules::Strategic => VERSION,
         };
         Self::start(pack, setup, version, None)
     }
@@ -101,13 +92,13 @@ impl<'a> Session<'a> {
                 pack.legacy.clone().ok_or(ReplayError::Pack)?
             }
             CLASSIC => pack.digest().to_owned(),
-            BALANCED | VERSION if Game::spotting(pack, setup) => pack.digest().to_owned(),
+            BALANCED | VERSION if pack.supports_surveys(setup.scenario) => pack.digest().to_owned(),
             _ => return Err(ReplayError::Version),
         };
         let rules = match version {
-            BALANCED => state::Rules::Balanced,
-            VERSION => state::Rules::Strategic,
-            _ => state::Rules::Classic,
+            BALANCED => Rules::Balanced,
+            VERSION => Rules::Strategic,
+            _ => Rules::Classic,
         };
         let mut game = Game::with_rules(pack, setup, rules);
         if let Some(c) = &carry {
@@ -205,6 +196,9 @@ impl<'a> Session<'a> {
         &self.journal
     }
     pub fn submit(&mut self, command: Command) -> Result<(), ReplayError> {
+        self.append(command).map(|_| ())
+    }
+    fn append(&mut self, command: Command) -> Result<&Entry, ReplayError> {
         let next = self.game.step(&command)?;
         let after = fingerprint(&next, &self.journal, Some(&command))?;
         let event = (self.journal.version >= CLASSIC)
@@ -216,7 +210,7 @@ impl<'a> Session<'a> {
         });
         self.journal.head = after;
         self.game = next;
-        Ok(())
+        self.journal.entries.last().ok_or(ReplayError::Head)
     }
 }
 pub fn replay<'a>(pack: &'a Pack, j: &Journal) -> Result<Session<'a>, ReplayError> {
@@ -227,14 +221,8 @@ pub fn replay<'a>(pack: &'a Pack, j: &Journal) -> Result<Session<'a>, ReplayErro
     if j.pack != session.journal.pack {
         return Err(ReplayError::Pack);
     }
-    for (i, entry) in j.entries.iter().enumerate() {
-        session
-            .submit(entry.command.clone())
-            .map_err(|_| ReplayError::Step(i))?;
-        if entry.after != session.journal.head || entry.event != session.journal.entries[i].event {
-            return Err(ReplayError::Step(i));
-        }
-    }
+    tell_core::verify_entries(&mut session, &j.entries, Session::append)
+        .map_err(ReplayError::Step)?;
     if j.head != session.journal.head {
         return Err(ReplayError::Head);
     }

@@ -1,20 +1,4 @@
 use crate::{rng::Domain, state::State, *};
-pub fn spread_chance(
-    sensitivity: u8,
-    severity: u8,
-    [wind, strength]: [u8; 2],
-    dir: Option<u8>,
-) -> u8 {
-    let mut value = 10 * (i16::from(sensitivity) + i16::from(severity));
-    if strength > 0 {
-        if dir == Some(wind) {
-            value += 15 * i16::from(strength)
-        } else if dir == Some((wind % 6 + 3) % 6) {
-            value -= 10
-        }
-    }
-    value.clamp(0, 100) as u8
-}
 impl Game<'_> {
     pub(crate) fn starts(&mut self) {
         let hour = self.s.hour;
@@ -22,7 +6,7 @@ impl Game<'_> {
             return;
         }
         let strength = self.pack.data.wind[hour as usize - 1][1];
-        let (natural, accident) = self.pack.data.tuning.incident_rates(self.spotting);
+        let (natural, accident) = self.pack.data.tuning.incident_rates(self.rules.timed());
         for origin in [Origin::Natural, Origin::Accidental] {
             for (id, t) in self.pack.tiles.iter().enumerate() {
                 if self.s.board[id] != Occupancy::Clear {
@@ -55,18 +39,18 @@ impl Game<'_> {
         let p = self.pack;
         let wind = p.data.wind[s.hour as usize - 1];
         let severity = p.data.effective_severity(s.hour, &s.barriers);
-        let mut hits = [None; SIZE];
-        for (source, &occ) in old.iter().enumerate() {
-            let Occupancy::Fire(root, _) = occ else {
-                continue;
-            };
-            let tile = &p.tiles[source];
-            let mut targets = tile.near.clone();
-            targets.extend_from_slice(&tile.links);
-            targets.sort_unstable();
-            for target in targets {
+        let hits: [_; SIZE] = tell_mechanics::propagation::propagate(
+            |source| match old[source] {
+                Occupancy::Fire(root, _) => Some(root),
+                _ => None,
+            },
+            |source| {
+                let t = &p.tiles[source];
+                t.near.iter().chain(&t.links).copied()
+            },
+            |source, target| {
                 if s.board[target] != Occupancy::Clear || s.barriers[target] {
-                    continue;
+                    return false;
                 }
                 let terrain = &p.data.terrain[p.tiles[target].terrain];
                 let chance = p.data.tuning.spread_chance(
@@ -75,12 +59,12 @@ impl Game<'_> {
                     wind,
                     direction(source, target),
                 );
-                if self.dice.roll(Domain::Spread, s.hour, source, target, 100) < u32::from(chance) {
-                    // Sources visit in cell order. First success wins, regardless of adjacency storage.
-                    hits[target].get_or_insert(root);
-                }
-            }
-        }
+                percent_hit(
+                    self.dice.roll(Domain::Spread, s.hour, source, target, 100),
+                    chance,
+                )
+            },
+        );
         for (id, &occ) in old.iter().enumerate() {
             if let Some(root) = hits[id] {
                 s.board[id] = Occupancy::Fire(root, 1);
@@ -101,19 +85,25 @@ impl Game<'_> {
         let s = &mut self.s;
         let wind = self.pack.data.wind[s.hour as usize - 1];
         let next = self.pack.data.wind[s.hour as usize];
-        for (domain, w) in [(Domain::Contact, wind), (Domain::Shift, next)] {
-            for (role, exposure) in s.exposures.iter().enumerate() {
-                let Some(e) = exposure else { continue };
+        let exposure = self.pack.data.tuning.exposure;
+        let risks = s
+            .exposures
+            .map(|e| e.map(|e| exposure.chances(e, wind, next)));
+        for domain in [Domain::Contact, Domain::Shift] {
+            for (role, risk) in risks.iter().enumerate() {
+                let Some((contact, shift)) = *risk else {
+                    continue;
+                };
                 if !s.crew[role].fit {
                     continue;
                 }
-                if matches!(domain, Domain::Shift)
-                    && (wind[0] == next[0] || !downwind(next, e.direction))
-                {
-                    continue;
-                }
-                let chance = risk(e.level, w, e.direction, e.cover);
-                if self.dice.roll(domain, s.hour, role, 0, 100) < u32::from(chance) {
+                let chance = if matches!(domain, Domain::Shift) {
+                    let Some(chance) = shift else { continue };
+                    chance
+                } else {
+                    contact
+                };
+                if percent_hit(self.dice.roll(domain, s.hour, role, 0, 100), chance) {
                     s.crew[role].fit = false;
                 }
             }
@@ -157,11 +147,7 @@ impl Game<'_> {
             return;
         }
         s.hour += 1;
-        s.orders = if self.spotting {
-            shift_budget(fit, nearest <= 2)
-        } else {
-            1 + fit - u8::from(nearest <= 2)
-        };
+        s.orders = self.rules.next_budget(fit, nearest <= 2);
         s.watched.fill(false);
         s.barriers_built = 0;
         for n in &mut s.visibility {

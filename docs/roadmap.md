@@ -2,7 +2,13 @@
 
 **Next milestone · Make the first response trustworthy.** Prove the odds that players see, measure when Close is worth committing a crew member, and watch first-time players decide. Keep the v4 rules fixed for this work. The next decision is whether to change the policy, the interface, or the rules.
 
-The [implementation status](current.md) describes the game at `2be9155a6255`. This roadmap updates the delivery order in the [original plan](superpowers/plans/2026-12-19-tell.md#delivery-order). The proposed checks below are future work.
+The [implementation status](current.md) and [gameplay layers](layers.md) describe what is in place. This roadmap updates the delivery order in the [original plan](superpowers/plans/2026-12-19-tell.md#delivery-order).
+
+## Where a change belongs
+
+- **Core.** Keep state changes, spending, observations, addressed draws and replay independent of maps and modes. Prove a primitive against its input and output contract once.
+- **Mechanics.** Share response, detection, targeting and propagation rules. Verify each rule on its explicit inputs, including the boundary cases. Exercise combinations independently of the setting.
+- **Scenarios.** Each pack selects rules and supplies data. Verify the construction of inputs, disclosures, resolution order and replay at this layer. Keep Valley as the human pilot. Regress all six packs, including Climate, before a release.
 
 ## Where we stand
 
@@ -19,11 +25,11 @@ Start with the [response safety implementation plan](superpowers/plans/2026-12-1
 
 ### 1. Prove the response calculations
 
-The [direct Rust checks](formal-v2.md#direct-rust-proofs) cover nine functions. The current [176-day comparison](evidence/oracle-v4.txt) also checks injuries, but Rust supplies the exposures. An error shared by exposure creation and trace export could survive that comparison.
+The [direct Rust checks](formal-v2.md#direct-rust-proofs) include spending and the shared percent comparison. Changing strict comparison to include equality failed the proof after regeneration. The current [176-day comparison](evidence/oracle-v4.txt) also checks injuries, but Rust supplies the exposures. An error shared by exposure creation and trace export could survive that comparison.
 
-- Translate the production Ranged chance, wind exposure, Close injury risk, shift eligibility and percent-roll comparison with Charon and Aeneas. Prove successful return and agreement with the Lean model on legal inputs.
-- Check the entire path from preview to committed exposure to resolution. Cover movement after commitment, an exhausted scout, a changed wind and a roll exactly at the threshold. Distinguish exposure creation tests from direct proofs.
-- Finish when regeneration, proofs, the trace comparison and v1–v4 replays all pass. Demonstrate that changing a Rust comparison fails the proof after regeneration. Publish the exact scope and assumptions. Any changed historical result requires investigation before a balance experiment.
+- Translate the production Ranged chance, wind exposure, Close injury risk, and shift eligibility with Charon and Aeneas. Prove successful return and agreement with the Lean model on legal inputs.
+- Keep the preview, commitment and resolution regressions for scout recall, exhaustion, changing wind and threshold equality. Extend the direct proof to the composition of contact and shift. Track the caller assumptions separately.
+- Finish when regeneration, proofs, the trace comparison and v1–v4 replays all pass. Repeat the negative control on the Ranged formula. Publish the exact scope and assumptions. Any changed historical result requires investigation before a balance experiment.
 
 ### 2. Find out what a Close order costs
 
@@ -63,7 +69,7 @@ Record the human results, evidence for each tactical claim, unresolved risks and
 ## Then · Qualify solo play before expanding E
 
 1. **Three-day release candidate.** Compare uninterrupted play with restart after each ballot and a retry during day rotation. Check defeat, final reveal, stale saves and rollback. Preserve hidden home and attention, crew fatigue and the exact replay head. Verify that responses, summaries and history reveal no private attribution before the final ballot. Include Valley and Test Basin. Observe a new player completing the campaign without developer commands.
-2. **Next direct proofs.** Prioritize [attack selection](../crates/sim/src/opponent.rs) at zero and cumulative weight boundaries, then start and flare precedence over spread, then campaign disclosure. For each, connect the actual Rust function to Lean and retain a failing mutation. Test callers and storage independently. The longer-term target is one translated end-of-hour transition that agrees with Lean given the same state and addressed draws. Track outstanding assumptions in [proof coverage](formal-v2.md).
+2. **Next direct proofs.** Prioritize [attack selection](../crates/mechanics/src/opponent.rs) at zero and cumulative weight boundaries, then start and flare precedence over spread, then campaign disclosure. For each, connect the actual Rust function to Lean and retain a failing mutation. Test callers and storage independently. The longer-term target is one translated end-of-hour transition that agrees with Lean given the same state and addressed draws. Track outstanding assumptions in [proof coverage](formal-v2.md).
 3. **Full season decision.** Use observed campaign decisions to choose the first addition from [T13](superpowers/plans/2026-12-19-tell.md#t13--deliver-in-four-playable-increments). Trial a consequential daily accusation, delayed liaison and additional incident types separately. Extend beyond three days only after carry, recovery and disclosure pass and extra days create new decisions. The long season, full role system and player manual remain open.
 
 ## Evidence and release rules

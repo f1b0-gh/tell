@@ -34,7 +34,7 @@ pub(crate) enum Order {
     Resupply(UnitId),
     Observe(UnitId),
     Ranged(CellId),
-    Close(CellId, RoleId, CellId),
+    Close(CellId, RoleId, Exposure),
     Prevent(CellId),
     Patrol(ZoneId),
     Investigate(CaseId),
@@ -46,7 +46,7 @@ impl PlayerView<'_> {
     }
     pub(crate) fn order(&self, cmd: &Command) -> Result<(Order, Preview), Rejection> {
         use Rejection::{Target, Unit};
-        let preview = self.preview(cmd)?;
+        let (preview, exposure) = self.evaluate(cmd)?;
         let cell = |i| CellId::new(i).ok_or(Target);
         let unit = |u| UnitId::new(u).ok_or(Unit);
         let order = match *cmd {
@@ -56,10 +56,10 @@ impl PlayerView<'_> {
             Command::Resupply(u) => Order::Resupply(unit(u)?),
             Command::Observe(u) => Order::Observe(unit(u)?),
             Command::Ranged(id) => Order::Ranged(cell(id)?),
-            Command::Close(id, r, stage) => Order::Close(
+            Command::Close(id, r, _) => Order::Close(
                 cell(id)?,
                 RoleId::new(r).ok_or(Rejection::Resource)?,
-                cell(stage)?,
+                exposure.ok_or(Target)?,
             ),
             Command::Prevent(id) => Order::Prevent(cell(id)?),
             Command::Patrol(z) => Order::Patrol(ZoneId::new(z).ok_or(Target)?),

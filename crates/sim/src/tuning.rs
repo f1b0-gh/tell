@@ -1,4 +1,9 @@
+use crate::ExposureRule;
 use serde::{Deserialize, Serialize};
+
+fn default_exposure(rule: &ExposureRule) -> bool {
+    *rule == ExposureRule::Wind
+}
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Spread {
@@ -24,6 +29,11 @@ pub struct Tuning {
     pub patrol: u8,
     pub fatigue: u8,
     pub spread: Spread,
+    /// Omission keeps historical pack digests and mode selection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timed_surveys: Option<bool>,
+    #[serde(default, skip_serializing_if = "default_exposure")]
+    pub exposure: ExposureRule,
     pub readiness: [u8; 4],
     pub home: [u8; 4],
 }
@@ -39,6 +49,8 @@ impl Default for Tuning {
             patrol: 8,
             fatigue: 5,
             spread: Spread::Wind,
+            timed_surveys: None,
+            exposure: ExposureRule::Wind,
             readiness: [4, 3, 4, 4],
             home: [3, 5, 5, 3],
         }
@@ -87,10 +99,10 @@ impl crate::RawPack {
         if self.tuning.spread != Spread::Climate {
             return self.severity;
         }
-        let warming = hour.saturating_sub(1) / 4;
-        let mitigation = barriers.iter().filter(|&&b| b).count().min(8) as u8 / 4;
-        self.severity
-            .saturating_add(warming.saturating_sub(mitigation))
-            .min(3)
+        tell_mechanics::propagation::climate_severity(
+            self.severity,
+            hour,
+            barriers.iter().filter(|&&b| b).count(),
+        )
     }
 }

@@ -24,21 +24,27 @@ rustup toolchain install nightly-2026-11-25 --profile minimal \
 tools/verify_rust.sh
 ```
 
-[The translation script](../tools/translate.sh) checks the SHA-256 of the [matched release](https://github.com/AeneasVerif/aeneas/releases/tag/nightly-2026.12.17-ab0f217) and its extracted tools. Charon reads the production `tell-sim` Cargo library with the locked dependencies. Its entry points select the actual functions called by the game. Aeneas produces [TellSim.lean](../lean/rust/TellSim.lean). A byte difference fails verification, including changed source locations. After an intentional change use `tools/translate.sh --write`, inspect the generated diff, update the proofs and run the check again. Keep the generated file unedited.
+[The translation script](../tools/translate.sh) checks the SHA-256 of the [matched release](https://github.com/AeneasVerif/aeneas/releases/tag/nightly-2026.12.17-ab0f217) and its extracted tools. Charon reads the production `tell-core` and `tell-mechanics` libraries with locked dependencies. Its entry points select the actual functions called by the game. Aeneas produces [TellCore.lean](../lean/rust/TellCore.lean) and [TellMechanics.lean](../lean/rust/TellMechanics.lean). A byte difference fails verification, including changed source locations. After an intentional change use `tools/translate.sh --write`, inspect the generated diff, update the proofs and run the check again. Keep the generated files unedited.
 
 [The proof script](../tools/verify_rust.sh) builds the model and checks [Refinement.lean](../lean/rust/Refinement.lean) against the generated functions with the [pinned backend](../lean/rust/lake-manifest.json). Its first run needs network access and enough space for Mathlib. For local reuse, `AENEAS_BIN` may point to a directory with the four pinned tool files. `AENEAS_PACKAGES` may point to an existing Lake packages directory with matching checked-out revisions and built libraries. The script checks the hashes and revisions. CI has a dedicated job for this check.
 
 | Production function | What the proof covers |
 |---|---|
+| Core `spend` | For any 8-bit balance and charge, sufficient resources give success and exact subtraction. Insufficient resources give refusal and leave the balance unchanged. |
+| Mechanics `response::percent_hit` | For every 32-bit roll and 8-bit chance the result is true exactly when the roll is strictly smaller. This includes equality at zero. |
 | `briefing::opening_intensity`, `opening_chance` | Agrees with the model for every intensity input and each of the three bounded risk draws. |
 | `briefing::reading` | For all hour, flag and roll inputs, returns the model’s optional observation. A missing watch and a negative reading differ. |
 | `opponent::priority` | All combinations of proximity, protection, settlement and approach flags give the model multiplier. The geometry producing those flags is separate. |
 | `spot::landing` | For every 32-bit roll, 8-bit chance, occupancy and barrier flag, all four results agree. A protected site cannot flare. |
 | `spot::due`, `scheduled` | For starts through hour 12, the deadline and schedule agree without overflow. The caller supplies the opening flag. |
 | `spot::shift_budget` | Every crew count and alert flag returns the model budget, at most four and no more than the fit count. |
-| `orders::lead` | For partner draws below four the returned array agrees with the model’s sorted pair. With a first zone below five, `Trail.lead_valid` also proves two distinct valid members. |
+| `evidence::lead` | For partner draws below four the returned array agrees with the model’s sorted pair. With a first zone below five, `Trail.lead_valid` also proves two distinct valid members. |
 
-The [recorded axiom check](evidence/rust-v4.txt) covers all eleven theorems. In an isolated negative control, changing the landing comparison in Rust from `>=` to `>` first caused a translation difference. After regenerating the altered translation, the landing proof itself failed at the threshold.
+The [current axiom report](evidence/rust-layers-v4.txt) covers 13 theorems about 11 production functions. The caller still chooses the charge, evidence, exposure, threshold and addressed roll. The tests for [response boundaries and pack composition](../crates/sim/src/tests.rs) exercise those choices. The numeric Ranged and injury formulas remain outside direct proof coverage.
+
+For the layer split, changing only the production `percent_hit` comparison from `<` to `<=` in an isolated copy failed the translation check. Regenerating the altered translation and compiling both translated modules succeeded. Checking `Refinement.lean` then failed at `Tell.Rust.percent_hit` with the unsolved equivalence `roll ≤ chance ↔ roll < chance`. The unmodified sources passed regeneration and all 13 checks.
+
+The [original v4 axiom report](evidence/rust-v4.txt) covers the eleven theorems from before the layer split. In an isolated negative control, changing the landing comparison in Rust from `>=` to `>` first caused a translation difference. After regenerating the altered translation, the landing proof itself failed at the threshold.
 
 The success conditions exclude a Rust arithmetic failure in the translated computations under the stated assumptions. They rely on the translation, Aeneas library models and Lean's kernel. This is a source-level check of nine functions. It does not certify the Rust compiler, the executable, the random number generator, the calling code, or a full `Game::step`.
 

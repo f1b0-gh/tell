@@ -4,19 +4,12 @@ use crate::{
 };
 use serde::Serialize;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Rules {
-    Classic,
-    Balanced,
-    Strategic,
-}
-
 #[derive(Clone)]
 pub struct Game<'a> {
     pub(crate) pack: &'a Pack,
     pub(crate) s: State,
     pub(crate) dice: Dice,
-    pub(crate) spotting: bool,
+    pub(crate) rules: Rules,
 }
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct State {
@@ -56,18 +49,9 @@ pub(crate) struct State {
 
 impl<'a> Game<'a> {
     pub fn new(pack: &'a Pack, setup: Setup) -> Self {
-        Self::with_rules(
-            pack,
-            setup,
-            if Self::spotting(pack, setup) {
-                Rules::Strategic
-            } else {
-                Rules::Classic
-            },
-        )
+        Self::with_rules(pack, setup, pack.new_rules(setup.scenario))
     }
     pub(crate) fn with_rules(pack: &'a Pack, setup: Setup, rules: Rules) -> Self {
-        let spotting = rules != Rules::Classic;
         let dice = Dice::new(setup.seed);
         let opponent = (matches!(setup.scenario, Scenario::Mystery | Scenario::Trail)
             && dice.roll(Domain::Presence, 0, 0, 0, 3) != 0)
@@ -76,9 +60,9 @@ impl<'a> Game<'a> {
             setup,
             phase: Phase::Playing,
             hour: 1,
-            orders: if spotting { ORDER_LIMIT } else { 5 },
+            orders: rules.order_limit(),
             post: CENTER,
-            ranged: if spotting { RANGED_STOCK } else { 8 },
+            ranged: rules.ranged_stock(),
             close: 4,
             units: [Unit {
                 position: Position::Base,
@@ -124,7 +108,7 @@ impl<'a> Game<'a> {
             pack,
             s,
             dice,
-            spotting,
+            rules,
         }
     }
     pub fn result(&self) -> Option<&Outcome> {
@@ -132,17 +116,26 @@ impl<'a> Game<'a> {
     }
     pub fn step(&self, cmd: &Command) -> Result<Self, Rejection> {
         let view = self.view();
-        view.check(cmd)?;
-        let mut next = self.clone();
         match cmd {
-            Command::EndHour => next.end_hour(),
-            Command::Ballot { present, calls } => next.finish(*present, calls),
+            Command::EndHour => {
+                view.check(cmd)?;
+                tell_core::transition(self, |next| {
+                    next.end_hour();
+                    Ok(())
+                })
+            }
+            Command::Ballot { present, calls } => {
+                view.check(cmd)?;
+                tell_core::transition(self, |next| {
+                    next.finish(*present, calls);
+                    Ok(())
+                })
+            }
             _ => {
                 let (order, preview) = view.order(cmd)?;
-                next.apply(order, preview)?;
+                tell_core::transition(self, |next| next.apply(order, preview))
             }
         }
-        Ok(next)
     }
 }
 impl State {
@@ -218,14 +211,14 @@ impl Game<'_> {
         if !(1..=12).contains(&b.hour)
             || b.hour < a.hour
             || b.hour > a.hour + 1
-            || b.orders > if self.spotting { ORDER_LIMIT } else { 5 }
+            || b.orders > self.rules.order_limit()
             || b.visibility.iter().any(|&v| v > 31)
         {
             return Err("clock or budget");
         }
         let built = match cmd {
             Command::EndHour if b.phase == Phase::Playing => 0,
-            Command::Prevent(_) if self.spotting => a.barriers_built + 1,
+            Command::Prevent(_) if self.rules.timed() => a.barriers_built + 1,
             _ => a.barriers_built,
         };
         if b.barriers_built != built || built > BARRIER_LIMIT || !b.spots.starts_with(&a.spots) {

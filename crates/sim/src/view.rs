@@ -42,11 +42,12 @@ impl<'p> Game<'p> {
             briefing: s.briefing.clone(),
             phase: s.phase,
             hour: s.hour,
-            order_limit: if self.spotting { ORDER_LIMIT } else { 5 },
+            order_limit: self.rules.order_limit(),
             barriers_left: self
-                .spotting
+                .rules
+                .timed()
                 .then_some(BARRIER_LIMIT.saturating_sub(s.barriers_built)),
-            spot_chance: if self.spotting { SPOT_CHANCE } else { 0 },
+            spot_chance: self.rules.spot_chance(),
             orders: s.orders,
             post: s.post,
             wind: self.pack.data.wind[s.hour as usize - 1],
@@ -66,10 +67,7 @@ impl<'p> Game<'p> {
 }
 impl PlayerView<'_> {
     pub fn current(&self, id: Cell) -> Option<Occupancy> {
-        self.seen
-            .get(id)?
-            .filter(|s| s.hour == self.hour)
-            .map(|s| s.state)
+        self.seen.get(id)?.and_then(|s| s.at(self.hour))
     }
     pub fn check(&self, cmd: &Command) -> Result<(), R> {
         match (self.phase, cmd) {
@@ -87,6 +85,12 @@ impl PlayerView<'_> {
         }
     }
     pub fn preview(&self, cmd: &Command) -> Result<Preview, R> {
+        self.evaluate(cmd).map(|(preview, _)| preview)
+    }
+
+    /// The checked order carries the same exposure used for the public odds.
+    pub(crate) fn evaluate(&self, cmd: &Command) -> Result<(Preview, Option<Exposure>), R> {
+        let mut commitment = None;
         if self.phase != Phase::Playing {
             return Err(R::Phase);
         }
@@ -157,10 +161,20 @@ impl PlayerView<'_> {
                         return Err(R::Resource);
                     }
                     let cover = self.units.iter().any(|u| u.active() == Some(id));
-                    out.injury = Some(risk(level, self.wind, dir, cover));
-                    if self.wind[0] != self.forecast[0] && downwind(self.forecast, dir) {
-                        out.shift = Some(risk(level, self.forecast, dir, cover));
-                    }
+                    let exposure = Exposure {
+                        level,
+                        direction: dir,
+                        cover,
+                    };
+                    let (contact, shift) =
+                        self.pack
+                            .data
+                            .tuning
+                            .exposure
+                            .chances(exposure, self.wind, self.forecast);
+                    commitment = Some(exposure);
+                    out.injury = Some(contact);
+                    out.shift = shift;
                     out.signal = 5;
                 } else {
                     if self.ranged == 0 {
@@ -191,7 +205,7 @@ impl PlayerView<'_> {
                 }
                 out.signal = self.pack.data.tuning.patrol;
                 out.zone = z;
-                return Ok(out);
+                return Ok((out, None));
             }
             Investigate(handle) => {
                 if !self.crew[3].fit {
@@ -220,7 +234,7 @@ impl PlayerView<'_> {
             _ => return Err(R::Phase),
         };
         out.zone = self.pack.tiles.get(at).ok_or(R::Target)?.zone;
-        Ok(out)
+        Ok((out, commitment))
     }
     /// The ballot is parameterized by the observed case list and is submitted separately.
     pub fn legal_actions(&self) -> Vec<Command> {

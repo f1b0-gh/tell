@@ -15,14 +15,7 @@ pub struct Decision {
     pub weights: Vec<(Cell, u8)>,
     pub draw: Option<u32>,
 }
-#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
-pub enum Intent {
-    Absent,
-    Cooldown,
-    Waiting,
-    Deterred,
-    Strike(Cell),
-}
+pub type Intent = tell_mechanics::opponent::Intent<Cell>;
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct Outcome {
     pub score: Score,

@@ -2,25 +2,12 @@
 //! fixed at ignition. Neither paying for it nor clearing a cell rerolls it.
 use crate::{rng::Domain, *};
 use serde::Serialize;
-
-pub const START_MULTIPLIER: u16 = 3;
-pub const SPOT_CHANCE: u8 = 35;
-pub const RANGED_STOCK: u8 = 4;
-pub const ORDER_LIMIT: u8 = 4;
-pub const BARRIER_LIMIT: u8 = 2;
+use tell_mechanics::spot::due;
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 pub struct Warning {
     pub cell: Cell,
     pub due: u8,
-}
-
-#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
-pub enum SpotResult {
-    Cold,
-    Occupied,
-    Blocked,
-    Flared,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
@@ -30,41 +17,12 @@ pub struct Spot {
     pub result: SpotResult,
 }
 
-pub(crate) fn shift_budget(fit: u8, alert: bool) -> u8 {
-    ORDER_LIMIT.min(fit).saturating_sub(u8::from(alert))
-}
-
-fn due(dawn: bool, hour: u8) -> u8 {
-    if dawn { 2 } else { hour + 2 }
-}
-
-pub(crate) fn scheduled(dawn: bool, start: u8, hour: u8) -> bool {
-    hour < HOURS && due(dawn, start) == hour
-}
-
-pub(crate) fn landing(roll: u32, chance: u8, clear: bool, barrier: bool) -> SpotResult {
-    if roll >= u32::from(chance) {
-        SpotResult::Cold
-    } else if !clear {
-        SpotResult::Occupied
-    } else if barrier {
-        SpotResult::Blocked
-    } else {
-        SpotResult::Flared
-    }
-}
-
 impl Game<'_> {
-    pub(crate) fn spotting(pack: &Pack, setup: Setup) -> bool {
-        matches!(setup.scenario, Scenario::Trail | Scenario::Mystery)
-            && matches!(pack.data.tuning.spread, Spread::Wind | Spread::Climate)
-    }
-
     // The survey checks three sites from the three-hex ring, without ordering
     // them by the private cause. The paid sign identifies one of the three.
     pub(crate) fn survey(&self, index: usize) -> Option<([Cell; 3], Warning)> {
         let due = due(index == 0, self.s.roots[index].hour);
-        if !self.spotting || due >= HOURS || self.s.hour > due {
+        if !self.rules.timed() || due >= HOURS || self.s.hour > due {
             return None;
         }
         let root = self.s.roots[index];
@@ -93,7 +51,7 @@ impl Game<'_> {
     }
 
     pub(crate) fn resolve_spots(&mut self) {
-        if !self.spotting || self.s.hour >= HOURS {
+        if !self.rules.timed() || self.s.hour >= HOURS {
             return;
         }
         // Independent starts reserve their cells first. Older roots win

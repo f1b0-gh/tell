@@ -3,11 +3,7 @@ use crate::{
     rng::Domain,
     *,
 };
-
-pub(crate) fn lead(first: usize, draw: usize) -> [usize; 2] {
-    let second = draw + usize::from(draw >= first);
-    [first.min(second), first.max(second)]
-}
+use tell_mechanics::evidence::lead;
 
 fn clue(row: [u8; 3], n: u32) -> Clue {
     if n < u32::from(row[0]) {
@@ -37,6 +33,7 @@ impl Game<'_> {
             None
         };
         let s = &mut self.s;
+        tell_core::spend(&mut s.orders, 1).ok_or(Rejection::Budget)?;
         let specialist = match cmd {
             Deploy(u, id) | Move(u, id) => {
                 let u = u.index();
@@ -72,24 +69,19 @@ impl Game<'_> {
                 let Occupancy::Fire(root, level) = s.board[id] else {
                     return Err(Rejection::Target);
                 };
-                let (remaining, role) = if let Close(_, r, stage) = cmd {
+                let (remaining, role) = if let Close(_, r, exposure) = cmd {
                     let r = r.index();
-                    let direction = direction(id, stage.index()).ok_or(Rejection::Target)?;
-                    s.close -= 1;
+                    tell_core::spend(&mut s.close, 1).ok_or(Rejection::Resource)?;
                     s.crew[r].committed = true;
-                    s.exposures[r] = Some(Exposure {
-                        level,
-                        direction,
-                        cover: s.units.iter().any(|u| u.active() == Some(id)),
-                    });
+                    s.exposures[r] = Some(exposure);
                     (level - 1, r)
                 } else {
                     let chance = p.success.ok_or(Rejection::Target)?;
-                    let success =
-                        self.dice
-                            .roll(Domain::Response, s.hour, id, s.ranged as usize, 100)
-                            < u32::from(chance);
-                    s.ranged -= 1;
+                    let roll = self
+                        .dice
+                        .roll(Domain::Response, s.hour, id, s.ranged as usize, 100);
+                    let success = percent_hit(roll, chance);
+                    tell_core::spend(&mut s.ranged, 1).ok_or(Rejection::Resource)?;
                     (if success { 0 } else { level }, 2)
                 };
                 if remaining == 0 {
@@ -121,7 +113,7 @@ impl Game<'_> {
             Prevent(id) => {
                 let id = id.index();
                 s.barriers[id] = true;
-                s.barriers_built += u8::from(self.spotting);
+                s.barriers_built += u8::from(self.rules.timed());
                 2
             }
             Patrol(z) => {
@@ -175,7 +167,6 @@ impl Game<'_> {
                     }
                 }
                 s.observe(id, 1);
-                s.orders -= 1;
                 return Ok(());
             }
         };
@@ -189,7 +180,6 @@ impl Game<'_> {
         };
         s.crew[role].fatigue = (s.crew[role].fatigue + self.pack.data.tuning.fatigue).min(100);
         s.visibility[p.zone] = (s.visibility[p.zone] + p.signal).min(31);
-        s.orders -= 1;
         Ok(())
     }
 }

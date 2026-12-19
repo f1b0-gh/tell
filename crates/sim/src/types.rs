@@ -82,11 +82,7 @@ pub enum Occupancy {
     Fire(usize, u8),
     Lost,
 }
-#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
-pub struct Sighting {
-    pub hour: u8,
-    pub state: Occupancy,
-}
+pub type Sighting = tell_core::Observation<Occupancy>;
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct CaseView {
     pub first: Cell,
@@ -127,30 +123,10 @@ impl Unit {
     }
 }
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
-pub struct Exposure {
-    pub level: u8,
-    pub direction: u8,
-    pub cover: bool,
-}
-#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 pub struct Preview {
     pub signal: u8,
     pub zone: usize,
     pub success: Option<u8>,
     pub injury: Option<u8>,
     pub shift: Option<u8>,
-}
-pub fn ranged_chance(rested: bool, level: u8, disruption: u8) -> u8 {
-    (60i16 + 15 * i16::from(rested)
-        - 10 * i16::from(disruption)
-        - 15 * i16::from(level.saturating_sub(1)))
-    .clamp(0, 100) as u8
-}
-pub(crate) fn downwind([wind, s]: [u8; 2], dir: u8) -> bool {
-    s > 0 && matches!(wind.abs_diff(dir), 0 | 1 | 5)
-}
-pub fn risk(level: u8, wind: [u8; 2], dir: u8, cover: bool) -> u8 {
-    let strength = if downwind(wind, dir) { wind[1] } else { 0 };
-    (10 * (i16::from(level.saturating_sub(1)) + i16::from(strength) - i16::from(cover)))
-        .clamp(0, 100) as u8
 }

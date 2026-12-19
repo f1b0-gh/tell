@@ -30,17 +30,6 @@ impl Memory {
     }
 }
 
-/// A half-open interval per positive weight. Out-of-range draws cannot select a cell.
-pub fn choose(weights: &[u8], mut draw: u32) -> Option<usize> {
-    for (i, &w) in weights.iter().enumerate() {
-        if draw < u32::from(w) {
-            return Some(i);
-        }
-        draw -= u32::from(w);
-    }
-    None
-}
-
 pub(crate) struct OpponentView {
     pub hour: u8,
     pub present: bool,
@@ -49,21 +38,15 @@ pub(crate) struct OpponentView {
 }
 impl OpponentView {
     pub fn decide(self, ready: bool, draw: Option<u32>) -> Decision {
-        let action = if !self.present {
-            Intent::Absent
-        } else if self.cooldown {
-            Intent::Cooldown
-        } else if !ready {
-            Intent::Waiting
-        } else {
-            let values: Vec<_> = self.weights.iter().map(|&(_, w)| w).collect();
-            draw.and_then(|n| choose(&values, n))
-                .map(|idx| Intent::Strike(self.weights[idx].0))
-                .unwrap_or(Intent::Deterred)
-        };
         Decision {
             hour: self.hour,
-            action,
+            action: tell_mechanics::opponent::decide(
+                self.present,
+                self.cooldown,
+                ready,
+                draw,
+                &self.weights,
+            ),
             weights: self.weights,
             draw,
         }
@@ -157,7 +140,7 @@ impl Pack {
         if post >= SIZE || id >= SIZE {
             return 1;
         }
-        priority(
+        tell_mechanics::opponent::priority(
             distance(id, post) <= 1,
             barriers.get(id) != Some(&false),
             self.settlements.contains(&id),
@@ -165,19 +148,5 @@ impl Pack {
                 .iter()
                 .any(|&v| distance(id, v) == 1 && barriers.get(v) == Some(&false)),
         )
-    }
-}
-
-fn priority(near_post: bool, guarded: bool, settlement: bool, approach: bool) -> u8 {
-    if near_post {
-        if guarded { 3 } else { 12 }
-    } else if guarded {
-        1
-    } else if settlement {
-        6
-    } else if approach {
-        2
-    } else {
-        1
     }
 }

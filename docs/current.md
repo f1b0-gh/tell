@@ -31,7 +31,7 @@ After the ballot, the debrief reruns the hour without each patrol in turn. It ho
 
 ## Packs
 
-Each [pack](../packs) supplies geometry, terrain, wind, evidence rates and a validated version 2 tuning block. Physical movement, observation, scoring, equipment and the twelve-hour clock are shared. The variants are small experiments with the same incident rules.
+The [gameplay layers](layers.md) separate deterministic operations, reusable mechanics and the scenario simulation. Each [pack](../packs) supplies geometry, terrain, wind, evidence rates and a validated version 2 tuning block. Physical movement, observation, scoring, equipment and the twelve-hour clock are shared. The variants are small experiments with the same incident rules.
 
 | Pack | Scenario difference |
 |---|---|
@@ -41,6 +41,8 @@ Each [pack](../packs) supplies geometry, terrain, wind, evidence rates and a val
 | [network](../packs/network/rules.json) | Night Shift spreads along explicit links at 75%. Physical neighbours alone cannot transmit. |
 | [frontier](../packs/frontier/rules.json) | Northwatch has independent starts and no spreading edges. Untreated cells still age. |
 | [climate](../packs/climate/rules.json) | Equinox increases spread severity in hours 5 and 9. Each four completed barriers offset one increase. Severity stays between the pack baseline and 3. |
+
+Use `climate` for the Equinox map in the CLI and agent. Existing browser rooms migrate to this identifier on load. The map data and journal digest are unchanged. Archived studies keep the names recorded at the time.
 
 ## Replay and shared sessions
 
@@ -55,10 +57,10 @@ Each [pack](../packs) supplies geometry, terrain, wind, evidence rates and a val
 
 Run [the verification script](../tools/verify.sh) for production Clippy, Rust tests, Python checks, the Lean model, four golden replays, live loopback service tests and a short simulation run. See [the proof boundary](formal-v2.md) for what the model and [direct Rust proofs](formal-v2.md#direct-rust-proofs) establish and what relies on sampled Rust traces. The separate finite checks cover two-zone leads, disclosure, climate, flare outcomes, deadlines and order budgets. Full Rust transitions, campaign carry, browser rendering and SQLite remain outside the direct proofs.
 
-The release build passed 73 Rust workspace tests. All 11 upstream library tests passed. [The oracle results](evidence/oracle-v4.txt) cover 64 classic days and 112 days under timed rules. [Eleven direct checks](evidence/rust-v4.txt) connect nine translated Rust functions to the model. The independent random vectors and all eleven selected mutations passed.
+After the [layer split](layers.md), 79 release-mode Rust workspace tests and all 11 upstream library tests passed. The [oracle results](evidence/oracle-v4.txt) cover 64 classic days and 112 days under timed rules. The [direct checks](formal-v2.md#direct-rust-proofs) now cover [13 theorems](evidence/rust-layers-v4.txt) about eleven production functions. The independent generator reproduced 160 random draw vectors, including 22 vectors that required retries. The mutation suite detected all twelve changes.
 
 To verify a local library checkout as well, run `python3 tools/check_libara.py ../libara`. The comparison checks the upstream Rust sources, tests and lock file. The sibling checkout has since added sources. The pinned 0.1.0 package remains the dependency and can be verified independently with `python3 tools/check_libara.py`.
 
-The [push workflow](../.github/workflows/check.yml) also runs the independent draw generator and Chrome suite. Its native matrix tests the same journals on Linux and macOS, with x86-64 and ARM64 runners. The [nightly workflow](../.github/workflows/nightly.yml) schedules five adversarial policies on 5,000 seeds per pack, 150,000 games total, plus eleven [mutations](../tools/mutations.py). The scheduled matrix has yet to run on GitHub. Local verification used Linux x86-64 and Chrome 156. The browser suite exercised a paid survey, protection, an early campaign defeat, a three-day survival, and a partner joining without changing the selected tab.
+The [push workflow](../.github/workflows/check.yml) also runs the independent draw generator and Chrome suite. Its native matrix tests the same journals on Linux and macOS, with x86-64 and ARM64 runners. The [nightly workflow](../.github/workflows/nightly.yml) schedules five adversarial policies on 5,000 seeds per pack, 150,000 games total, plus twelve [mutations](../tools/mutations.py). The scheduled matrix has yet to run on GitHub. Local verification used Linux x86-64 and Chrome 156. The browser suite exercised a paid survey, protection, an early campaign defeat, a three-day survival, and a partner joining without changing the selected tab.
 
 Longer seasons, delayed liaison, more incident types, ranked or asymmetric multiplayer, signed competitive records and full variant-specific rules remain separate release work. The current roles, three-day carry, co-op and agent reports are local prototypes. The technical tests leave open whether people can play without help or benefit from the same tactics.

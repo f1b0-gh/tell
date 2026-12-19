@@ -23,21 +23,35 @@ if [[ -z ${AENEAS_BIN:-} ]]; then
 fi
 tools=$(cd "$tools" && pwd)
 (cd "$tools" && sha256sum --check "$root/lean/rust/toolchain.sha256")
-roots=(
-    spot::landing spot::scheduled spot::shift_budget orders::lead
-    opponent::priority briefing::reading briefing::opening_chance briefing::opening_intensity
-)
-args=()
-for symbol in "${roots[@]}"; do args+=(--start-from "crate::$symbol"); done
-(
-    cd crates/sim
-    export CARGO_TARGET_DIR="${CHARON_TARGET_DIR:-$scratch/target}"
-    "$tools/charon" cargo --preset=aeneas --sysroot default "${args[@]}" \
-        --dest-file "$scratch/tell_sim.llbc" -- --locked --lib
-)
-"$tools/aeneas" -backend lean -sequential -no-progress-bar -dest "$scratch" "$scratch/tell_sim.llbc"
-if [[ $mode == --write ]]; then
-    cp "$scratch/TellSim.lean" lean/rust/TellSim.lean
-else
-    diff -u lean/rust/TellSim.lean "$scratch/TellSim.lean"
-fi
+translate_crate() {
+    local package=$1 module=$2
+    shift 2
+    local symbol llbc="$scratch/$module.llbc"
+    local -a args=()
+    for symbol in "$@"; do args+=(--start-from "crate::$symbol"); done
+    (
+        cd "crates/$package"
+        export CARGO_TARGET_DIR="${CHARON_TARGET_DIR:-$scratch/target}"
+        "$tools/charon" cargo --preset=aeneas --sysroot default "${args[@]}" \
+            --dest-file "$llbc" -- --locked --lib
+    )
+    "$tools/aeneas" -backend lean -sequential -no-progress-bar -dest "$scratch" "$llbc"
+    if grep -Eq '^[[:space:]]*(axiom|opaque)\b' "$scratch/$module.lean"; then
+        echo "Unsupported definition in $module.lean" >&2
+        exit 1
+    fi
+}
+
+translate_crate core TellCore spend
+translate_crate mechanics TellMechanics \
+    spot::landing spot::scheduled spot::shift_budget evidence::lead \
+    response::percent_hit opponent::priority briefing::reading \
+    briefing::opening_chance briefing::opening_intensity
+
+for module in TellCore TellMechanics; do
+    if [[ $mode == --write ]]; then
+        cp "$scratch/$module.lean" "lean/rust/$module.lean"
+    else
+        diff -u "lean/rust/$module.lean" "$scratch/$module.lean"
+    fi
+done

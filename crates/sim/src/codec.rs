@@ -3,13 +3,7 @@
 use crate::*;
 use serde::Serialize;
 
-pub(crate) fn digest(value: &impl Serialize) -> Result<String, serde_json::Error> {
-    let mut tree = serde_json::to_value(value)?;
-    tree.sort_all_objects();
-    Ok(blake3::hash(&serde_json::to_vec(&tree)?)
-        .to_hex()
-        .to_string())
-}
+pub(crate) use tell_core::digest;
 
 #[derive(Serialize)]
 struct LegacyPack<'a> {
@@ -42,31 +36,5 @@ pub(crate) fn old_pack(raw: &RawPack) -> Result<Option<String>, serde_json::Erro
         wind: &raw.wind,
         clues: &raw.clues,
     };
-    Ok(Some(
-        blake3::hash(&serde_json::to_vec(&old)?)
-            .to_hex()
-            .to_string(),
-    ))
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn nested_field_order_is_irrelevant() {
-        #[derive(Serialize)]
-        struct A {
-            z: u8,
-            a: u8,
-        }
-        #[derive(Serialize)]
-        struct B {
-            a: u8,
-            z: u8,
-        }
-        assert_eq!(
-            digest(&[A { z: 1, a: 2 }]).unwrap(),
-            digest(&[B { a: 2, z: 1 }]).unwrap()
-        );
-        assert_ne!(digest(&[1, 2]).unwrap(), digest(&[2, 1]).unwrap());
-    }
+    tell_core::legacy_digest(&old).map(Some)
 }

@@ -578,3 +578,112 @@ fn watch_history_is_immutable_and_requires_monitoring() {
         Err("invalid briefing")
     );
 }
+
+#[test]
+fn response_boundaries() {
+    use tell_mechanics::response::shift_risk;
+    assert!(percent_hit(44, 45));
+    assert!(!percent_hit(45, 45));
+    assert_eq!(ranged_chance(false, 3, 3), 0);
+    assert_eq!(ranged_chance(true, 1, 0), 75);
+    assert_eq!(risk(3, [5, 3], 0, true), 40);
+    assert_eq!(shift_risk(1, [0, 1], [5, 1], 0, true), Some(0));
+    assert_eq!(shift_risk(2, [0, 1], [0, 2], 0, false), None);
+    assert_eq!(shift_risk(2, [0, 1], [5, 0], 0, false), None);
+}
+
+#[test]
+fn response_rolls_use_preview_and_committed_cover() {
+    let p = valley();
+    let mut g = day(&p);
+    let id = p.opening;
+    g.s.board[id] = Occupancy::Fire(0, 2);
+    g.s.see(id);
+    g.s.crew[2].fatigue = 80;
+    assert_eq!(g.view().preview(&Ranged(id)).unwrap().success, Some(45));
+    for (seed, roll, expected) in [(9, 44, Occupancy::Clear), (10, 45, Occupancy::Fire(0, 2))] {
+        g.dice = rng::Dice::new(seed);
+        assert_eq!(
+            g.dice
+                .roll(rng::Domain::Response, 1, id, g.s.ranged as usize, 100),
+            roll
+        );
+        let n = g.step(&Ranged(id)).unwrap();
+        assert_eq!(n.s.ranged, 7);
+        assert_eq!(n.s.board[id], expected);
+    }
+    g.s.hour = 2;
+    g.s.see(id);
+    let cmd = Close(id, 1, cell("J3").unwrap());
+    g.s.units[0].position = Position::At(id);
+    for (endurance, injury, shift) in [(0, 20, 30), (8, 10, 20)] {
+        g.s.units[0].endurance = endurance;
+        let v = g.view().preview(&cmd).unwrap();
+        assert_eq!((v.injury, v.shift), (Some(injury), Some(shift)));
+    }
+    g.dice = rng::Dice::new(196);
+    assert_eq!(g.dice.roll(rng::Domain::Contact, 2, 1, 0, 100), 43);
+    assert_eq!(g.dice.roll(rng::Domain::Shift, 2, 1, 0, 100), 20);
+    let (ids::Order::Close(_, _, exposure), preview) = g.view().order(&cmd).unwrap() else {
+        panic!("expected a checked Close order")
+    };
+    assert_eq!(
+        p.rules().tuning.exposure.chances(exposure, [5, 1], [0, 2]),
+        (preview.injury.unwrap(), preview.shift)
+    );
+    let n = g.step(&cmd).unwrap().step(&Recall(0)).unwrap();
+    assert_eq!(n.s.exposures[1], Some(exposure));
+    assert!(exposure.cover);
+    let n = n.step(&EndHour).unwrap();
+    assert!(n.s.crew[1].fit);
+    assert_eq!(n.s.board[id], Occupancy::Fire(0, 1));
+}
+
+#[test]
+fn mechanics_can_vary_independently_of_pack_name_and_spread() {
+    let mut raw = valley().rules().clone();
+    raw.name = "Unrelated test pack".into();
+    raw.tuning.spread = Spread::Links;
+    let setup = Setup {
+        seed: 3,
+        scenario: Scenario::Trail,
+    };
+    let classic = validate(raw.clone()).unwrap();
+    assert_eq!(Session::new(&classic, setup).unwrap().journal().version, 2);
+    raw.tuning.timed_surveys = Some(true);
+    let timed = validate(raw.clone()).unwrap();
+    let session = Session::new(&timed, setup).unwrap();
+    assert_eq!(session.journal().version, 4);
+    assert_eq!(session.view(), Game::new(&timed, setup).view());
+    assert_eq!(
+        Session::classic(&timed, setup).unwrap().view().order_limit,
+        5
+    );
+    assert_eq!(timed.rules().tuning.spread_chance(3, 3, [5, 1], None), 75);
+    assert_eq!(timed.rules().tuning.spread_chance(3, 3, [5, 1], Some(0)), 0);
+    raw.tuning.exposure = ExposureRule::Contact;
+    let contact = validate(raw.clone()).unwrap();
+    assert!(matches!(
+        replay(&contact, session.journal()),
+        Err(ReplayError::Pack)
+    ));
+    raw.tuning.exposure = ExposureRule::None;
+    let safe = validate(raw).unwrap();
+    for (pack, chances, fit) in [
+        (&timed, (20, Some(30)), false),
+        (&contact, (10, None), true),
+        (&safe, (0, None), true),
+    ] {
+        let mut g = day(pack);
+        let id = pack.opening;
+        g.s.hour = 2;
+        g.s.board[id] = Occupancy::Fire(0, 2);
+        g.s.see(id);
+        g.dice = rng::Dice::new(196);
+        let command = Close(id, 1, cell("J3").unwrap());
+        let preview = g.view().preview(&command).unwrap();
+        assert_eq!((preview.injury.unwrap(), preview.shift), chances);
+        let done = g.step(&command).unwrap().step(&EndHour).unwrap();
+        assert_eq!(done.s.crew[1].fit, fit);
+    }
+}

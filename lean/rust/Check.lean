@@ -1,4 +1,5 @@
 import Refinement
+#print axioms Tell.Rust.spend
 #print axioms Tell.Rust.landing
 #print axioms Tell.Rust.protected_never_flares
 #print axioms Tell.Rust.intensity
@@ -10,3 +11,4 @@ import Refinement
 #print axioms Tell.Rust.due
 #print axioms Tell.Rust.scheduled
 #print axioms Tell.Rust.lead
+#print axioms Tell.Rust.percent_hit

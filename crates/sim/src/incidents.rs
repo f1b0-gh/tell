@@ -31,11 +31,14 @@ impl Game<'_> {
                 let (domain, rate) = match origin {
                     Origin::Natural => (
                         Domain::Natural,
-                        2 * u32::from(ground.sensitivity + strength),
+                        u32::from(self.pack.data.tuning.natural)
+                            * u32::from(ground.sensitivity + strength),
                     ),
-                    Origin::Accidental if ground.access != 0 && (3..=9).contains(&hour) => {
-                        (Domain::Accident, if self.s.barriers[id] { 6 } else { 12 })
-                    }
+                    Origin::Accidental if ground.access != 0 && (3..=9).contains(&hour) => (
+                        Domain::Accident,
+                        u32::from(self.pack.data.tuning.accident)
+                            / if self.s.barriers[id] { 2 } else { 1 },
+                    ),
                     _ => continue,
                 };
                 if self.dice.roll(domain, hour, id, 0, 10000) < rate {
@@ -43,7 +46,7 @@ impl Game<'_> {
                 }
             }
         }
-        if self.s.setup.scenario == Scenario::Mystery {
+        if matches!(self.s.setup.scenario, Scenario::Mystery | Scenario::Trail) {
             self.attack();
         }
     }
@@ -66,7 +69,7 @@ impl Game<'_> {
                     continue;
                 }
                 let terrain = &p.data.terrain[p.tiles[target].terrain];
-                let chance = spread_chance(
+                let chance = p.data.tuning.spread_chance(
                     terrain.sensitivity,
                     p.data.severity,
                     wind,
@@ -156,7 +159,7 @@ impl Game<'_> {
         s.orders = 1 + fit - u8::from(nearest <= 2);
         s.watched.fill(false);
         for n in &mut s.visibility {
-            *n = n.saturating_sub(4);
+            *n = n.saturating_sub(self.pack.data.tuning.decay);
         }
         s.tick_units();
         s.reports.fill(false);

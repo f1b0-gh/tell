@@ -1,4 +1,6 @@
 //! Deterministic, clock-free Tell rules. Only PlayerView is a player-facing snapshot.
+mod tuning;
+pub use tuning::*;
 mod map;
 pub use map::*;
 
@@ -15,7 +17,8 @@ mod incidents;
 mod orders;
 pub use incidents::spread_chance;
 mod opponent;
-pub use opponent::choose;
+use opponent::Memory;
+pub use opponent::{Profile, choose};
 mod score;
 pub use score::*;
 mod journal;
@@ -26,3 +29,9 @@ pub mod formal;
 
 mod audit;
 pub use audit::Audit;
+
+mod codec;
+mod event;
+pub use event::Event;
+mod ids;
+pub use ids::{CaseId, CellId, RoleId, UnitId, ZoneId};

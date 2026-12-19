@@ -34,6 +34,8 @@ pub(crate) struct State {
     pub seen: Vec<Option<Sighting>>,
     pub opponent: Option<usize>,
     pub cooldown: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trail: Option<Memory>,
     pub decisions: Vec<Decision>,
     pub outcome: Option<Outcome>,
 }
@@ -41,7 +43,7 @@ pub(crate) struct State {
 impl<'a> Game<'a> {
     pub fn new(pack: &'a Pack, setup: Setup) -> Self {
         let dice = Dice::new(setup.seed);
-        let opponent = (setup.scenario == Scenario::Mystery
+        let opponent = (matches!(setup.scenario, Scenario::Mystery | Scenario::Trail)
             && dice.roll(Domain::Presence, 0, 0, 0, 3) != 0)
             .then(|| dice.roll(Domain::Home, 0, 0, 0, ZONES as u32) as usize);
         let mut s = State {
@@ -74,6 +76,7 @@ impl<'a> Game<'a> {
             seen: vec![None; SIZE],
             opponent,
             cooldown: false,
+            trail: (setup.scenario == Scenario::Trail).then(|| Memory::new(&dice)),
             decisions: vec![],
             outcome: None,
         };
@@ -97,7 +100,10 @@ impl<'a> Game<'a> {
         match cmd {
             Command::EndHour => next.end_hour(),
             Command::Ballot { present, calls } => next.finish(*present, calls),
-            _ => next.apply(cmd, view.preview(cmd)?)?,
+            _ => {
+                let (order, preview) = view.order(cmd)?;
+                next.apply(order, preview)?;
+            }
         }
         Ok(next)
     }
@@ -126,6 +132,8 @@ impl State {
                             spotted: self.hour,
                             handled: false,
                             clue: None,
+                            weak: None,
+                            lead: None,
                         });
                         self.cases.len() - 1
                     });
@@ -162,7 +170,11 @@ impl Game<'_> {
     /// Trace checks for harnesses. The error is private and is never part of a view.
     pub fn verify_next(&self, next: &Self, cmd: &Command) -> Result<(), &'static str> {
         let (a, b) = (&self.s, &next.s);
-        if a.setup != b.setup || a.opponent != b.opponent || !b.roots.starts_with(&a.roots) {
+        if a.trail.as_ref().map(|t| t.profile) != b.trail.as_ref().map(|t| t.profile)
+            || a.setup != b.setup
+            || a.opponent != b.opponent
+            || !b.roots.starts_with(&a.roots)
+        {
             return Err("hidden cause changed");
         }
         if !(1..=12).contains(&b.hour)

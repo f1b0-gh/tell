@@ -176,7 +176,7 @@ impl PlayerView<'_> {
                 if self.watched.get(z) != Some(&false) {
                     return Err(R::Target);
                 }
-                out.signal = 8;
+                out.signal = self.pack.data.tuning.patrol;
                 out.zone = z;
                 return Ok(out);
             }

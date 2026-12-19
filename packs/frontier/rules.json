@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "name": "Northwatch",
+  "severity": 0,
+  "disruption": 0,
+  "terrain": [
+    {
+      "name": "Grove",
+      "sensitivity": 2,
+      "access": 1,
+      "value": 1,
+      "traversable": true
+    },
+    {
+      "name": "Clearing",
+      "sensitivity": 1,
+      "access": 1,
+      "value": 1,
+      "traversable": true
+    },
+    {
+      "name": "Depot",
+      "sensitivity": 2,
+      "access": 2,
+      "value": 2,
+      "traversable": true
+    },
+    {
+      "name": "Trail",
+      "sensitivity": 1,
+      "access": 3,
+      "value": 1,
+      "traversable": true
+    },
+    {
+      "name": "Outpost",
+      "sensitivity": 1,
+      "access": 3,
+      "value": 3,
+      "traversable": true
+    },
+    {
+      "name": "Ridge",
+      "sensitivity": 0,
+      "access": 1,
+      "value": 0,
+      "traversable": true
+    },
+    {
+      "name": "Canyon",
+      "sensitivity": 0,
+      "access": 0,
+      "value": 0,
+      "traversable": false
+    }
+  ],
+  "map": [
+    "6122262",
+    "63120526",
+    "213241016",
+    "2503220126",
+    "25103400056",
+    "222003220252",
+    "6220024333336",
+    "610220302456",
+    "65002132222",
+    "6210423256",
+    "120102321",
+    "25155536",
+    "1622666"
+  ],
+  "settlements": [
+    "G7",
+    "E8",
+    "J5",
+    "H10",
+    "C9"
+  ],
+  "links": [
+    [
+      "A9",
+      "K1"
+    ]
+  ],
+  "opening": "I3",
+  "wind": [
+    [
+      5,
+      2
+    ],
+    [
+      5,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      0
+    ],
+    [
+      3,
+      1
+    ],
+    [
+      4,
+      2
+    ],
+    [
+      5,
+      3
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      5,
+      1
+    ],
+    [
+      5,
+      2
+    ],
+    [
+      4,
+      1
+    ]
+  ],
+  "clues": [
+    [
+      60,
+      30,
+      10
+    ],
+    [
+      20,
+      60,
+      20
+    ],
+    [
+      10,
+      20,
+      70
+    ]
+  ],
+  "tuning": {
+    "version": 2,
+    "weak": [
+      [
+        46,
+        33,
+        21
+      ],
+      [
+        25,
+        50,
+        25
+      ],
+      [
+        20,
+        25,
+        55
+      ]
+    ],
+    "natural": 4,
+    "accident": 15,
+    "decay": 4,
+    "patrol": 8,
+    "fatigue": 5,
+    "spread": "None",
+    "readiness": [
+      4,
+      3,
+      4,
+      4
+    ],
+    "home": [
+      3,
+      5,
+      5,
+      3
+    ]
+  }
+}

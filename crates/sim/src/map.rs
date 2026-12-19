@@ -1,3 +1,4 @@
+use crate::Tuning;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 use thiserror::Error;
@@ -71,6 +72,8 @@ pub struct RawPack {
     pub opening: String,
     pub wind: [[u8; 2]; 13],
     pub clues: [[u8; 3]; 3],
+    #[serde(default)]
+    pub tuning: Tuning,
 }
 #[derive(Clone, Debug)]
 pub struct Tile {
@@ -87,8 +90,12 @@ pub struct Pack {
     pub(crate) opening: Cell,
     pub(crate) connected: [[bool; ZONES]; ZONES],
     digest: String,
+    pub(crate) legacy: Option<String>,
 }
 impl Pack {
+    pub fn settlements(&self) -> &[Cell; ZONES] {
+        &self.settlements
+    }
     pub fn connected_zones(&self, home: usize, zone: usize) -> bool {
         self.connected
             .get(home)
@@ -122,6 +129,9 @@ pub enum PackError {
 
 pub fn validate(mut raw: RawPack) -> Result<Pack, PackError> {
     use PackError::Field;
+    if !raw.tuning.valid() {
+        return Err(Field("tuning"));
+    }
     if raw.schema != 1 {
         return Err(Field("schema"));
     }
@@ -230,9 +240,8 @@ pub fn validate(mut raw: RawPack) -> Result<Pack, PackError> {
     }) {
         return Err(Field("terrain.access"));
     }
-    let digest = blake3::hash(&serde_json::to_vec(&raw)?)
-        .to_hex()
-        .to_string();
+    let digest = crate::codec::digest(&raw)?;
+    let legacy = crate::codec::old_pack(&raw)?;
     Ok(Pack {
         data: raw,
         tiles,
@@ -240,5 +249,6 @@ pub fn validate(mut raw: RawPack) -> Result<Pack, PackError> {
         opening,
         connected,
         digest,
+        legacy,
     })
 }

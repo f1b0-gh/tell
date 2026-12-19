@@ -1,22 +1,35 @@
-//! Private practice journal. Do not send this to a player in a hosted game.
+//! Private practice journal. Only Event and PlayerView may be released mid-game.
 use crate::*;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-const VERSION: u16 = 1;
+const VERSION: u16 = 2;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Journal {
     pub version: u16,
     pub pack: String,
     pub setup: Setup,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    carry: Option<Carry>,
     pub entries: Vec<Entry>,
     pub head: String,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Carry {
+    previous: String,
+    day: u8,
+    memory: Memory,
+    home: Option<usize>,
+    fatigue: [u8; 4],
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Entry {
     pub command: Command,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<Event>,
     pub after: String,
 }
 pub struct Session<'a> {
@@ -29,6 +42,8 @@ pub enum ReplayError {
     Version,
     #[error("scenario pack mismatch")]
     Pack,
+    #[error("invalid season transition")]
+    Season,
     #[error("replay diverged at command {0} (zero based)")]
     Step(usize),
     #[error("journal head mismatch")]
@@ -40,26 +55,104 @@ pub enum ReplayError {
 }
 fn fingerprint(
     game: &Game<'_>,
-    prev: &str,
+    journal: &Journal,
     cmd: Option<&Command>,
 ) -> Result<String, serde_json::Error> {
-    let bytes = serde_json::to_vec(&(VERSION, game.pack.digest(), prev, cmd, &game.s))?;
-    Ok(blake3::hash(&bytes).to_hex().to_string())
+    let input = (journal.version, &journal.pack, &journal.head, cmd, &game.s);
+    if journal.version == 1 {
+        return Ok(blake3::hash(&serde_json::to_vec(&input)?)
+            .to_hex()
+            .to_string());
+    }
+    codec::digest(&(input, &journal.carry))
 }
 impl<'a> Session<'a> {
     pub fn new(pack: &'a Pack, setup: Setup) -> Result<Self, ReplayError> {
-        let game = Game::new(pack, setup);
-        let head = fingerprint(&game, "", None)?;
-        Ok(Self {
-            game,
-            journal: Journal {
-                version: VERSION,
-                pack: pack.digest().to_owned(),
-                setup,
-                entries: vec![],
-                head,
-            },
-        })
+        Self::start(pack, setup, VERSION, None)
+    }
+    fn start(
+        pack: &'a Pack,
+        setup: Setup,
+        version: u16,
+        carry: Option<Carry>,
+    ) -> Result<Self, ReplayError> {
+        let id = match version {
+            1 if setup.scenario != Scenario::Trail && carry.is_none() => {
+                pack.legacy.clone().ok_or(ReplayError::Pack)?
+            }
+            VERSION => pack.digest().to_owned(),
+            _ => return Err(ReplayError::Version),
+        };
+        let mut game = Game::new(pack, setup);
+        if let Some(c) = &carry {
+            if setup.scenario != Scenario::Trail
+                || !(2..=3).contains(&c.day)
+                || c.home.is_some_and(|h| h >= ZONES)
+                || c.memory.attention.iter().any(|&a| a > 3)
+                || c.fatigue.iter().any(|&n| n > 100)
+                || c.previous.len() != 64
+                || !c.previous.bytes().all(|b| b.is_ascii_hexdigit())
+            {
+                return Err(ReplayError::Season);
+            }
+            game.s.opponent = c.home;
+            game.s.trail = Some(c.memory.clone());
+            for (crew, f) in game.s.crew.iter_mut().zip(c.fatigue) {
+                crew.fatigue = f;
+            }
+        }
+        let mut journal = Journal {
+            version,
+            pack: id,
+            setup,
+            carry,
+            entries: vec![],
+            head: String::new(),
+        };
+        journal.head = fingerprint(&game, &journal, None)?;
+        Ok(Self { game, journal })
+    }
+    /// Begin the next day only after a locked, surviving Trail day.
+    pub fn successor<'b>(&self, pack: &'b Pack) -> Result<Session<'b>, ReplayError> {
+        let s = &self.game.s;
+        let day = self.journal.carry.as_ref().map_or(2, |c| c.day + 1);
+        if day > 3 || !self.game.result().is_some_and(|o| o.score.survived) {
+            return Err(ReplayError::Season);
+        }
+        let memory = s.trail.clone().ok_or(ReplayError::Season)?;
+        let fatigue = s.crew.map(|c| {
+            if c.fit {
+                c.fatigue.saturating_sub(40)
+            } else {
+                80
+            }
+        });
+        let carry = Carry {
+            previous: self.journal.head.clone(),
+            day,
+            memory,
+            home: s.opponent,
+            fatigue,
+        };
+        // The next weather and event streams do not depend on previous orders.
+        let setup = Setup {
+            seed: s.setup.seed.wrapping_add(0x9e3779b97f4a7c15),
+            scenario: Scenario::Trail,
+        };
+        Session::start(pack, setup, VERSION, Some(carry))
+    }
+    /// An independent playable prefix. The source session remains unchanged.
+    pub fn fork(&self, revision: usize) -> Result<Self, ReplayError> {
+        let j = &self.journal;
+        let entries = j
+            .entries
+            .get(..revision)
+            .ok_or(ReplayError::Step(revision))?;
+        let mut fork = Self::start(self.game.pack, j.setup, j.version, j.carry.clone())?;
+        for entry in entries {
+            fork.submit(entry.command.clone())?;
+        }
+        Ok(fork)
     }
     pub fn view(&self) -> PlayerView<'a> {
         self.game.view()
@@ -72,9 +165,12 @@ impl<'a> Session<'a> {
     }
     pub fn submit(&mut self, command: Command) -> Result<(), ReplayError> {
         let next = self.game.step(&command)?;
-        let after = fingerprint(&next, &self.journal.head, Some(&command))?;
+        let after = fingerprint(&next, &self.journal, Some(&command))?;
+        let event = (self.journal.version == VERSION)
+            .then(|| Event::describe(&self.game.view(), &command, &next.view()));
         self.journal.entries.push(Entry {
             command,
+            event,
             after: after.clone(),
         });
         self.journal.head = after;
@@ -83,18 +179,18 @@ impl<'a> Session<'a> {
     }
 }
 pub fn replay<'a>(pack: &'a Pack, j: &Journal) -> Result<Session<'a>, ReplayError> {
-    if j.version != VERSION {
+    if j.version == VERSION && pack.legacy.as_ref() == Some(&j.pack) {
         return Err(ReplayError::Version);
     }
-    if j.pack != pack.digest() {
+    let mut session = Session::start(pack, j.setup, j.version, j.carry.clone())?;
+    if j.pack != session.journal.pack {
         return Err(ReplayError::Pack);
     }
-    let mut session = Session::new(pack, j.setup)?;
     for (i, entry) in j.entries.iter().enumerate() {
         session
             .submit(entry.command.clone())
             .map_err(|_| ReplayError::Step(i))?;
-        if entry.after != session.journal.head {
+        if entry.after != session.journal.head || entry.event != session.journal.entries[i].event {
             return Err(ReplayError::Step(i));
         }
     }

@@ -27,6 +27,8 @@ pub enum Intent {
 pub struct Outcome {
     pub score: Score,
     pub home: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<Profile>,
     pub roots: Vec<Root>,
     pub decisions: Vec<Decision>,
     pub observed: Vec<usize>,
@@ -98,6 +100,7 @@ impl Game<'_> {
         s.outcome = Some(Outcome {
             score,
             home: s.opponent,
+            profile: s.opponent.and(s.trail.as_ref().map(|t| t.profile)),
             roots: s.roots.clone(),
             decisions: s.decisions.clone(),
             observed: s.handles.clone(),

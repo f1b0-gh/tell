@@ -31,6 +31,10 @@ pub fn builtin(name: &str) -> Result<Pack, LoadError> {
     match name {
         "valley" => decode(include_bytes!("../../../packs/valley/rules.json")),
         "test-basin" => decode(include_bytes!("../../../packs/test-basin/rules.json")),
+        "wildfire" => decode(include_bytes!("../../../packs/wildfire/rules.json")),
+        "network" => decode(include_bytes!("../../../packs/network/rules.json")),
+        "frontier" => decode(include_bytes!("../../../packs/frontier/rules.json")),
+        "planet" => decode(include_bytes!("../../../packs/planet/rules.json")),
         _ => Err(LoadError::Unknown(name.into())),
     }
 }
@@ -39,10 +43,11 @@ pub use bots::*;
 
 pub fn scenario(s: &str) -> Result<tell_sim::Scenario, &'static str> {
     match s {
+        "trail" => Ok(tell_sim::Scenario::Trail),
         "quiet" => Ok(tell_sim::Scenario::Quiet),
         "rescue" => Ok(tell_sim::Scenario::Rescue),
         "mystery" => Ok(tell_sim::Scenario::Mystery),
-        _ => Err("scenario must be quiet, rescue or mystery"),
+        _ => Err("scenario must be quiet, rescue, mystery or trail"),
     }
 }
 mod forecast;

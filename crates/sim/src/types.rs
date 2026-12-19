@@ -10,6 +10,8 @@ pub enum Scenario {
     Rescue,
     /// The presence of an opportunist is hidden.
     Mystery,
+    /// Two independent clues and one persistent opponent profile, or none.
+    Trail,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -91,6 +93,10 @@ pub struct CaseView {
     pub spotted: u8,
     pub handled: bool,
     pub clue: Option<Clue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weak: Option<Clue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lead: Option<[usize; 2]>,
 }
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 pub struct Crew {

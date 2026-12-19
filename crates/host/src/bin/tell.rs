@@ -7,10 +7,10 @@ use tell_host::*;
 use tell_sim::{Command::*, *};
 
 const HELP: &str = "Tell  ·  defend a valley for twelve hours
-  tell play [--pack valley|test-basin] [--scenario mystery|rescue|quiet] [--seed 19]
+  tell play [--pack valley|test-basin|wildfire|network|frontier|planet] [--scenario trail|mystery|rescue|quiet] [--seed 19]
             [--policy wait|response|mixed|blind] [--save PATH]
   tell inspect --cell I3
-  tell replay FILE [--pack valley|test-basin]
+  tell replay FILE [--pack valley|test-basin|wildfire|network|frontier|planet]
   tell resume FILE [--save NEW_PATH]
 A journal contains private truth. Keep it local until play is over.";
 const ORDERS: &str = "Use cell names like I3. Scouts 0,1 and lookout 2. Roles 0..3. Zones 0..4.
@@ -169,6 +169,12 @@ fn status(v: &PlayerView<'_>) {
     }
     for (h, c) in v.cases.iter().enumerate() {
         print!("Case {h}  {} at hour {}  ", label(c.first), c.spotted);
+        if let Some(weak) = c.weak {
+            print!("Initial sign {weak:?}  ");
+        }
+        if let Some([a, b]) = c.lead {
+            print!("Possible home zones if hostile {a} and {b}  ");
+        }
         if let Some(clue) = c.clue {
             println!("Clue {clue:?}");
         } else if c.handled {
@@ -181,7 +187,7 @@ fn status(v: &PlayerView<'_>) {
 fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
     println!("{ORDERS}");
     match s.view().scenario {
-        Scenario::Mystery => {
+        Scenario::Mystery | Scenario::Trail => {
             println!(
                 "One third of days have no opponent. The opening incident is natural or accidental. Later starts can be hostile."
             )

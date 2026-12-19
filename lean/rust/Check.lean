@@ -12,3 +12,6 @@ import Refinement
 #print axioms Tell.Rust.scheduled
 #print axioms Tell.Rust.lead
 #print axioms Tell.Rust.percent_hit
+#print axioms Tell.Rust.charge_supported
+#print axioms Tell.Rust.clearance_supported
+#print axioms Tell.Rust.hearing_supported

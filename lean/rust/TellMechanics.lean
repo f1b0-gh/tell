@@ -53,7 +53,7 @@ def briefing.opening_intensity (roll : Std.U32) : Result Std.U8 := do
   else ok 1#u8
 
 /-- [tell_mechanics::HOURS]
-    Source: 'crates/mechanics/src/lib.rs', lines 9:0-9:25
+    Source: 'crates/mechanics/src/lib.rs', lines 10:0-10:25
     Visibility: public -/
 @[global_simps, irreducible] def HOURS : Std.U8 := 12#u8
 
@@ -86,6 +86,70 @@ def briefing.reading
         let i ← lift (core.convert.num.FromU32U8.from threshold)
         ok (some (roll < i))
       else ok none
+
+/-- [tell_mechanics::council::Finding]
+    Source: 'crates/mechanics/src/council.rs', lines 5:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive council.Finding where
+| Alibi : council.Finding
+| Identification : council.Finding
+| Passage : council.Finding
+
+/-- [tell_mechanics::council::Verdict]
+    Source: 'crates/mechanics/src/council.rs', lines 12:0-16:1
+    Visibility: public -/
+@[discriminant isize]
+inductive council.Verdict where
+| Clear : council.Verdict
+| Inquire : council.Verdict
+| Charge : council.Verdict
+
+/-- [tell_mechanics::council::warranted]:
+    Source: 'crates/mechanics/src/council.rs', lines 20:0-34:1
+    Visibility: public -/
+def council.warranted
+  (finding : Option council.Finding) (verdict : council.Verdict)
+  (eyewitness : Bool) (alibi : Bool) (register : Bool) :
+  Result Bool
+  := do
+  match verdict with
+  | council.Verdict.Clear =>
+    let b ←
+      match finding with
+      | none => ok false
+      | some f =>
+        match f with
+        | council.Finding.Alibi => ok true
+        | council.Finding.Identification => ok false
+        | council.Finding.Passage => ok false
+    if b
+    then if alibi
+         then ok register
+         else ok false
+    else ok false
+  | council.Verdict.Inquire =>
+    match finding with
+    | none => ok true
+    | some f =>
+      match f with
+      | council.Finding.Alibi => ok false
+      | council.Finding.Identification => ok false
+      | council.Finding.Passage => ok true
+  | council.Verdict.Charge =>
+    let b ←
+      match finding with
+      | none => ok false
+      | some f =>
+        match f with
+        | council.Finding.Alibi => ok false
+        | council.Finding.Identification => ok true
+        | council.Finding.Passage => ok false
+    if b
+    then if eyewitness
+         then ok register
+         else ok false
+    else ok false
 
 /-- [tell_mechanics::evidence::lead]:
     Source: 'crates/mechanics/src/evidence.rs', lines 1:0-4:1

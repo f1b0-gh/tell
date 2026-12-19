@@ -45,7 +45,7 @@ translate_crate() {
 translate_crate core TellCore spend
 translate_crate mechanics TellMechanics \
     spot::landing spot::scheduled spot::shift_budget evidence::lead \
-    response::percent_hit opponent::priority briefing::reading \
+    council::warranted response::percent_hit opponent::priority briefing::reading \
     briefing::opening_chance briefing::opening_intensity
 
 for module in TellCore TellMechanics; do

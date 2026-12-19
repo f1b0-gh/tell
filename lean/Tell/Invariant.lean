@@ -105,13 +105,30 @@ theorem step_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (step s i) := by
   · exact h
   · exact action_inv _ _ h
 
+theorem dawn_inv (opening : Nat) : Inv (dawn opening) := by
+  constructor
+  · simp [dawn]
+  · simp [dawn]
+  · simp [dawn]
+  · simp [dawn]
+  · simp [dawn]
+  · simp [dawn]
+  · simp [dawn]
+  · intro x hx
+    obtain ⟨j, _, rfl⟩ := List.mem_map.mp hx
+    split <;> omega
+  · simp [dawn]
+  · intro x hx
+    simp [dawn] at hx
+    omega
+
 inductive Reachable : Snapshot → Prop
-  | init (s : Snapshot) (valid : Inv s) : Reachable s
+  | init (opening : Nat) : Reachable (dawn opening)
   | next {s : Snapshot} (prior : Reachable s) (i : Input) : Reachable (step s i)
 
 theorem reachable_inv {s : Snapshot} (h : Reachable s) : Inv s := by
   induction h with
-  | init s valid => exact valid
+  | init opening => exact dawn_inv opening
   | next _ i ih => exact step_inv _ i ih
 
 theorem resources_monotone (s : Snapshot) (i : Input) :
@@ -167,5 +184,56 @@ theorem choose_eligible (signal : List Nat) (draw id : Nat) (cs : List Candidate
 theorem no_orders (s : Snapshot) (i : Input) (a : s.phase = 0)
     (b : s.orders = 0) (c : i.kind ≠ "EndHour") : step s i = s := by
   simp [step, a, b, c]
+
+end Tell
+
+namespace Tell
+theorem update_preserves_loss (f : Nat → Nat → Nat) (idx j : Nat) (xs : List Nat)
+    (h : xs[j]? = some 4) : (update f idx xs)[j]? = some 4 := by
+  induction xs generalizing idx j with
+  | nil => simp at h
+  | cons x xs ih =>
+    cases j with
+    | zero =>
+      simp at h
+      simp [update, h]
+    | succ j =>
+      simp [update]
+      exact ih (idx+1) j (by simpa using h)
+
+theorem lost_stays_lost (s : Snapshot) (i : Input) (j : Nat)
+    (h : s.cells[j]? = some 4) : (step s i).cells[j]? = some 4 := by
+  unfold step
+  split
+  · exact h
+  split
+  · exact h
+  split
+  · exact update_preserves_loss _ _ _ _ h
+  split
+  · exact h
+  · exact update_preserves_loss _ _ _ _ h
+
+theorem end_progress (s : Snapshot) (i : Input) (h : Inv s) (p : s.phase = 0) :
+    remaining (endHour s i) < remaining s := by
+  have t := h.turn
+  have f := h.fit
+  simp only [remaining, p, ite_true, endHour]
+  split <;> simp_all only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq,
+    not_or, Nat.one_ne_zero, ↓reduceIte] <;> omega
+
+theorem progress (s : Snapshot) (i : Input) (h : Inv s) (a : admissible s i) :
+    remaining (step s i) < remaining s := by
+  rcases a with ⟨p, k, affordable⟩ | ⟨p,k⟩
+  · by_cases hour : i.kind = "EndHour"
+    · have eq : step s i = endHour s i := by simp [step, p, hour]
+      rw [eq]
+      exact end_progress s i h p
+    · have budget : s.orders ≠ 0 := Nat.ne_of_gt (affordable.resolve_right hour)
+      simp [step, remaining, action, p, k, hour, budget]
+      omega
+  · simp [step, p, k, remaining]
+
+theorem day_bound (opening : Nat) : remaining (dawn opening) = 73 := by rfl
 
 end Tell

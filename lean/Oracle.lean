@@ -5,16 +5,19 @@ structure Event where
   after : Snapshot
   deriving FromJson
 structure Trace where
+  opening : Nat
   initial : Snapshot
   events : List Event
   deriving FromJson
 
 def checkTrace (t : Trace) : Except String Nat := do
   let mut s := t.initial
+  if t.opening >= 127 || s != dawn t.opening then throw "invalid dawn"
   let mut count := 0
   if t.events.isEmpty then throw "empty trace"
   for e in t.events do
     let actual := step s e.input
+    if remaining actual >= remaining s then throw s!"no progress on command {count}"
     if actual != e.after then
       throw s!"command {count} {e.input.kind} differs\nexpected {toJson e.after}\ncomputed {toJson actual}"
     s := actual

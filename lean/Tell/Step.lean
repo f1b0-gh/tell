@@ -166,3 +166,22 @@ def step (s : Snapshot) (i : Input) : Snapshot :=
   else action s i
 
 end Tell
+
+namespace Tell
+
+def dawn (opening : Nat) : Snapshot :=
+  { hour := 1, phase := 0, orders := 5, fit := 4, ranged := 8, close := 4,
+    cells := (List.range 127).map fun j => if j == opening then 1 else 0
+    visibility := List.replicate 5 0
+    reduced := [] }
+
+def admissible (s : Snapshot) (i : Input) : Prop :=
+  (s.phase = 0 ∧ i.kind ≠ "Ballot" ∧ (s.orders > 0 ∨ i.kind = "EndHour")) ∨
+  (s.phase = 1 ∧ i.kind = "Ballot")
+
+-- Upper bound on commands remaining, including EndHour and the final ballot.
+def remaining (s : Snapshot) : Nat :=
+  if s.phase = 0 then (12 - s.hour) * 6 + s.orders + 2
+  else if s.phase = 1 then 1 else 0
+
+end Tell

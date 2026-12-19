@@ -1,0 +1,330 @@
+{
+  "version": 1,
+  "pack": "bacd97126519db552d094884dea1aa0124c97c64f00b1fe9cc81acade7aa9f0f",
+  "setup": {
+    "seed": 10,
+    "scenario": "Mystery"
+  },
+  "entries": [
+    {
+      "command": {
+        "Ranged": 84
+      },
+      "after": "47b04480fd7118ecbcd7c4064450a3a73a92896b89aa07c051e6a72991aa267b"
+    },
+    {
+      "command": {
+        "Investigate": 0
+      },
+      "after": "5fef19b4ad30e5adf90a2aa3c73fe13e688446816fbf280fc1ef39860852ae0e"
+    },
+    {
+      "command": {
+        "Deploy": [
+          2,
+          99
+        ]
+      },
+      "after": "9a33aa53d15150dbf15c60c5b5642d4d3a2895d8d7deade3747c5b5ab2fafddb"
+    },
+    {
+      "command": {
+        "Deploy": [
+          0,
+          99
+        ]
+      },
+      "after": "97c9cf640321a82244af86db41fb33727136c0a0305079d74d994ff223caf942"
+    },
+    {
+      "command": {
+        "Observe": 0
+      },
+      "after": "517a6689fb2a40aa759c5f69af44655cf640a8bef2a0e9f6e49b66ead4f5939a"
+    },
+    {
+      "command": "EndHour",
+      "after": "6393ba717deec6af799bd26e25e1109cf514f55e3b9ef1057f652fa6af3b2304"
+    },
+    {
+      "command": {
+        "Deploy": [
+          1,
+          60
+        ]
+      },
+      "after": "f76334f59370cec540553ebfe45ea26f7d04d0c8aaab4756ceedbbc5048417ed"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "a3e1167f8af52f9518da5f9572f531a3a29732153a0ba30cfee1d131d64f6f3f"
+    },
+    {
+      "command": "EndHour",
+      "after": "3e1ffeb85bf4b43dcade85cadd7d160f971ba0318b9048e1f6cb8273f305f3c4"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "1052e2d006dc5793cf121ac3d0fb132557788d8908052c62beacc2dfecfa85cc"
+    },
+    {
+      "command": "EndHour",
+      "after": "4da19e48edbd7d09764bc50a570e25f9da67abde416340ca1cd425c7e84c2bb8"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "c47edbe20aa51db9222f1f6beaeee8fdd2b89fb8a21e3afe932d181f62c79cc7"
+    },
+    {
+      "command": "EndHour",
+      "after": "b6b75d54ffa0c9908f55f6e258b629f4749d93f4dc7f3cb129af9fdd327b1b54"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "b03e6d96776b7454dcffb0f3154207b8106f0f22d78905902de10e9123c2fddf"
+    },
+    {
+      "command": "EndHour",
+      "after": "12bf1e8f1a7d8d8e3d8f877ffecca8272923f86601c4add5607c006e4359433a"
+    },
+    {
+      "command": {
+        "Resupply": 1
+      },
+      "after": "eae09770be645377067206bf29be2d3c040f9c8b71ae6874a1dcf9a16062833f"
+    },
+    {
+      "command": {
+        "Deploy": [
+          1,
+          60
+        ]
+      },
+      "after": "319953a754e0015ecb7c92a66006b08e7aecbeb6f6374772891af81c634a98fd"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "52dd196663da01beedeadf763959d9a7e47e1a66b9b4c69db118cd1a9765789c"
+    },
+    {
+      "command": "EndHour",
+      "after": "ce169dcd13229945cc132d1d7bada27f3d491372d451e6145a0693b3d7c29625"
+    },
+    {
+      "command": {
+        "Resupply": 0
+      },
+      "after": "daf3357272b28389296a09bd0ecd275c0fbf0312107cddce8a7e1a4bc6ca2e34"
+    },
+    {
+      "command": {
+        "Deploy": [
+          0,
+          30
+        ]
+      },
+      "after": "591d4192f518c9298f92167399db42f322cf16ae3081678d0309435d88a7ad20"
+    },
+    {
+      "command": {
+        "Observe": 0
+      },
+      "after": "b6b48e4c732210a25a0d8340f295a457a4a8a0cb41ecb0242d24f0374ec2bb60"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "39b44923fe0329310e5f4ec265332625945042425d0ca2ea43ff0b2eb7bd7219"
+    },
+    {
+      "command": {
+        "Prevent": 20
+      },
+      "after": "4659d1e88a2a6c130ead5449ed29656ee2975b68f8bbe7d740aee32a28ff4d07"
+    },
+    {
+      "command": "EndHour",
+      "after": "0e62e0b8a36203b1e1961233b505509710257f28f116db26aabaeb9ceb5cd403"
+    },
+    {
+      "command": {
+        "Ranged": 19
+      },
+      "after": "b19b16b3d28e8347580c233494b4fe365ee220b8c3e42f502df7f89ab315a413"
+    },
+    {
+      "command": {
+        "Investigate": 1
+      },
+      "after": "2ef39fc105fe98cc2032c648773a85de40eb066a00faa81d474d299bcf103adc"
+    },
+    {
+      "command": {
+        "Resupply": 2
+      },
+      "after": "160b78ad87e0765c62130279fcfabdf441ce9c14934654812d1cd6bac9b37c8b"
+    },
+    {
+      "command": {
+        "Deploy": [
+          2,
+          99
+        ]
+      },
+      "after": "e0153d3e077ffa36494124e33654f1f6e5f2ee0f5c7349ea2ab280965a91b4fd"
+    },
+    {
+      "command": {
+        "Observe": 0
+      },
+      "after": "907d2b48a3e22f1ee72489edb53a0f176f088db17f8675a7d3d9d093e379dd92"
+    },
+    {
+      "command": "EndHour",
+      "after": "525bee0f3a4d80606b376596f9e2a868e11ec9f053d0b4d9235a141f3c3e33f1"
+    },
+    {
+      "command": {
+        "Observe": 0
+      },
+      "after": "cb92b2c808121ef296da2ecb753a721f39f3fe6c77485d2689cb66c4f3fb7f0f"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "f7864acffd7a0344207473cb51b5b5f7d694a845143ca9bcc5379e8424f72f01"
+    },
+    {
+      "command": {
+        "Prevent": 21
+      },
+      "after": "c173a9d0a8329869d9125fff2daee545394491799a90240e5ae57063a1d6da4d"
+    },
+    {
+      "command": "EndHour",
+      "after": "edf8aea20f785854e3eae5fe566e3474c106685bbf6ac4c5bc60216171e25fb4"
+    },
+    {
+      "command": {
+        "Observe": 0
+      },
+      "after": "26e5cdd7751064f6e15ad9dd7e7e5d561b5c0e849c93050319eacbdf613f3b22"
+    },
+    {
+      "command": {
+        "Resupply": 1
+      },
+      "after": "4ab61c921406635d9da46e65f7825c472c9df263408782a00fc6bcb7f0f958e0"
+    },
+    {
+      "command": {
+        "Deploy": [
+          1,
+          60
+        ]
+      },
+      "after": "380260e99237e34d83e721067adbf93cf4f6f204b5f003cb62e7fe31a5f00f21"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "51976180e1938f61487388bab34f442b5714b8a80863ea1ea4774e957052bd68"
+    },
+    {
+      "command": "EndHour",
+      "after": "e343beaccb79aa8742f775ce996cc12eeb914fdf36cb550890b6d870cecc28e0"
+    },
+    {
+      "command": {
+        "Ranged": 19
+      },
+      "after": "3a777b40e12452a39510d27431d985eca7b76683d9c727ab2974ce9f2527e9f5"
+    },
+    {
+      "command": {
+        "Resupply": 0
+      },
+      "after": "4331ceec4933090903eb0576a5fd05dba5e1823acf92508295f555206a44b83a"
+    },
+    {
+      "command": {
+        "Deploy": [
+          0,
+          30
+        ]
+      },
+      "after": "c5a5752bc71ef55a521a952f002045426aa88d62baa5fbd52501924036d380da"
+    },
+    {
+      "command": {
+        "Observe": 0
+      },
+      "after": "3d2f7bb676d411558c560f8e3ee9dc974ddd7678b21ff22074dc54f3e777b5c6"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "22ed185981d89180d25e3db6dd8ea265073390f81b1a55ebd155025398534a75"
+    },
+    {
+      "command": "EndHour",
+      "after": "3fdd3a6a81bf6e7469670d470bbf49c3fefa1e5bfe28a8ae4ab76ee35375e3c7"
+    },
+    {
+      "command": {
+        "Observe": 0
+      },
+      "after": "8a883df7c53a3004b743f8b089428ab6a65da6f76250562e45583c9d3290bc0e"
+    },
+    {
+      "command": {
+        "Observe": 1
+      },
+      "after": "ee9cd2542886a46913659113cf63175e22b7dfe4e706dd791085263b6f0cd455"
+    },
+    {
+      "command": {
+        "Ranged": 47
+      },
+      "after": "65f8c664ec2c5f9c5acf5fb7ec24a1b24d97abcf95380f61967e2e005856fc68"
+    },
+    {
+      "command": {
+        "Investigate": 2
+      },
+      "after": "676fa32bfefd4a3bfc47ce3a34fb0477841712955c5aa5254093e9b2f95549a8"
+    },
+    {
+      "command": "EndHour",
+      "after": "f858b245c81bb7943a3bbb7447b919af9c50de8713f41da9d44f59c1486f31a5"
+    },
+    {
+      "command": {
+        "Ballot": {
+          "present": false,
+          "calls": [
+            "Accidental",
+            "Accidental",
+            "Accidental"
+          ]
+        }
+      },
+      "after": "459621517ce1b82d366f3eeced3ed8283850b6368afe6fd38105c34a05ce7375"
+    }
+  ],
+  "head": "459621517ce1b82d366f3eeced3ed8283850b6368afe6fd38105c34a05ce7375"
+}

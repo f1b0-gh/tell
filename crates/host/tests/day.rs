@@ -115,3 +115,19 @@ fn scout_return_and_post() -> Result<(), Box<dyn Error>> {
     assert!(g.view().crew.iter().all(|c| c.fatigue >= 15));
     Ok(())
 }
+#[test]
+fn frozen_v1_journal() -> Result<(), Box<dyn Error>> {
+    let p = builtin("valley")?;
+    let j: Journal = serde_json::from_slice(include_bytes!("../../../fixtures/replay/v1.json"))?;
+    assert!(replay(&p, &j)?.game().result().is_some());
+    let mut raw = p.rules().clone();
+    raw.severity = 0;
+    assert!(matches!(
+        replay(&validate(raw)?, &j),
+        Err(ReplayError::Pack)
+    ));
+    let mut version = j;
+    version.version += 1;
+    assert!(matches!(replay(&p, &version), Err(ReplayError::Version)));
+    Ok(())
+}

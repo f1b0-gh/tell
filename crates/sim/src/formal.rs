@@ -68,6 +68,7 @@ struct Event {
 }
 #[derive(Serialize)]
 pub struct Trace {
+    opening: Cell,
     id: String,
     initial: Snapshot,
     events: Vec<Event>,
@@ -204,6 +205,7 @@ pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, ReplayError>
     replay(pack, j)?;
     let mut game = Game::new(pack, j.setup);
     let mut trace = Trace {
+        opening: pack.opening,
         id,
         initial: game.snapshot(),
         events: vec![],

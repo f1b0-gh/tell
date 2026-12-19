@@ -1,0 +1,30 @@
+name: Tell stress and mutations
+on:
+  schedule:
+    - cron: "37 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  adversarial:
+    strategy:
+      fail-fast: false
+      matrix:
+        pack: [valley, test-basin, wildfire, network, frontier, planet]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise five extreme strategies
+        run: |
+          cargo run --locked --release --bin dst -- --stress --scenario trail --seeds 50000..55000 --packs "${{ matrix.pack }}"
+  mutations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/mutations.py

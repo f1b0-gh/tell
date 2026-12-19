@@ -2,10 +2,14 @@
 # Run from any directory. Keep normal Cargo and Lake caches for incremental runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export PYTHONDONTWRITEBYTECODE=1
+python3 tools/check_libara.py
 cargo fmt --all --check
 cargo clippy --locked -p tell-sim -p tell-host --features formal --lib --bins --no-deps -- -D warnings
 cargo test --locked --workspace --features formal
+cargo test --locked --offline --manifest-path vendor/libara/Cargo.toml
 python3 tools/check_decision.py
+python3 tools/experiment/test_analyze.py
 python3 tools/oracle/compare.py
 axioms=$(cd lean && lake env lean Check.lean)
 printf '%s\n' "$axioms"
@@ -13,5 +17,13 @@ if grep -q 'sorryAx' <<< "$axioms"; then
     echo "Unexpected proof placeholder" >&2
     exit 1
 fi
-cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v1.json
-cargo run --quiet --locked --release --bin dst -- --seeds 0..10 --scenario mystery
+cargo build --release --locked --bin table --bin tell --bin dst
+target=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+export TELL_ENGINE="$target/release/table"
+python3 tools/test_serve.py
+python3 tools/test_agent.py
+for journal in fixtures/replay/{v1,v2}.json; do
+    "$target/release/tell" replay "$journal"
+done
+"$target/release/dst" --seeds 0..10 --scenario mystery
+"$target/release/dst" --stress --packs valley,test-basin,wildfire,network,frontier,planet --seeds 0..3 --scenario trail

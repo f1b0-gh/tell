@@ -48,7 +48,7 @@ The [Lean executable](../lean/Oracle.lean) starts at its own dawn and carries it
 
 The [trace generator](../crates/host/src/bin/traces.rs) runs seeds 0 through 7 on valley and test-basin. Each group uses Mystery with Wait and Legacy, Rescue with Response and a scripted Quiet day. Legacy preserves the earlier mixed-policy workload.
 
-The local eight-seed run completed 64 days with no mismatches. The 31 core theorem dependency checks passed without proof placeholders.
+The [recorded eight-seed run](evidence/oracle-v2.txt) completed 64 days with no mismatches. The 31 core theorem dependency checks passed without proof placeholders.
 
 | Compared result | Count |
 |---|---:|

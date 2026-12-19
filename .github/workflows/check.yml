@@ -1,19 +1,51 @@
 name: Tell verification
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Lean toolchain and reference RNG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y elan
+          elan toolchain install "$(cat lean/lean-toolchain)"
+          python3 -m pip install blake3==1.0.8
+      - name: Check gameplay, proofs and replay agreement
+        run: |
+          python3 tools/rng_reference.py
+          tools/verify.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Play the browser game
+        run: |
+          npm ci --prefix web --ignore-scripts
+          npm --prefix web run build
+          npm --prefix web run test:e2e
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Install Lean toolchain manager
+      - name: Check both journal versions on native hardware
         run: |
-          sudo apt-get update
-          sudo apt-get install -y elan
-          elan toolchain install "$(cat lean/lean-toolchain)"
-      - name: Check gameplay, proofs and replay agreement
-        run: tools/verify.sh
+          rustc --version --verbose
+          cargo test --release --workspace --locked --features formal
+          cargo test --locked --offline --manifest-path vendor/libara/Cargo.toml
+          cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v1.json
+          cargo run --quiet --locked --release --bin tell -- replay fixtures/replay/v2.json

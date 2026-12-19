@@ -1,5 +1,7 @@
 # What is verified in solo rules v1
 
+> Historical baseline. See the [current pilot](current.md), [expanded Lean checks](formal-v2.md) and [paired policy results](experiment.md) for the current implementation. To reproduce the original mixed and blind runs with the new engine, use `legacy` and `legacyblind`.
+
 The Rust engine runs the game. A separate Lean function calculates the next state for a specified subset of the rules, given explicit inputs. Lean proofs cover that mathematical model. Comparing its output with real Rust games checks the connection on sampled traces. A proof that every Rust execution agrees with Lean remains open.
 
 ## Reproduce the checks

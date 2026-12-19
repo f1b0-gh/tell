@@ -1,6 +1,6 @@
 # Tell pilot rules and acceptance cases
 
-This is a candidate ruleset for [the implementation plan](superpowers/plans/2026-12-19-tell.md). It resolves open choices in the [design](../Tell%20%E2%80%94%20design%20document.md) so two implementations can be compared. The original document remains unchanged. Numbers introduced here are playtest inputs. Keep them versioned and replace them when evidence warrants it.
+This is a candidate ruleset for [the implementation plan](superpowers/plans/2026-12-19-tell.md). It resolves open choices in the [design](baseline.md#private-source-files) so two implementations can be compared. The original document remains unchanged. Numbers introduced here are playtest inputs. Keep them versioned and replace them when evidence warrants it.
 
 ## Play this decision on paper first
 

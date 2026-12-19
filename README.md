@@ -2,14 +2,27 @@
 
 Defend five settlements through a twelve-hour day. Spend limited orders on scouting, firefighting, prevention and investigation. At the end, decide what caused each incident you saw and whether anyone was acting against you.
 
-This is the playable **solo rules v1** pilot. It includes a deterministic Rust engine, a terminal client, two maps, private replays and a Lean 4 model of the core mechanics.
+## Play in the browser
 
-## Play a day
-
-With Rust installed through rustup, run from the repository root. The [toolchain file](rust-toolchain.toml) pins the compiler.
+Run the following command at the repository root with Python 3.10+ and Rust installed through rustup. The [toolchain file](rust-toolchain.toml) pins the compiler. The first launch builds the Rust engine.
 
 ```sh
-cargo run --locked --bin tell -- play --seed 10
+python3 tools/serve.py
+```
+
+Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order and gives stronger evidence. Before patrolling, look at where the risk would move.
+
+- **Solo** lets you review the timeline, replay an earlier decision and branch into an independent game.
+- **Campaign** follows the same hidden threat and crew fatigue for up to three days. Daily results withhold the answer until defeat or the final ballot.
+- **Co-op** gives two seats the same public board. Open a second tab on the same machine and join with the invitation. Seats take turns after each command.
+- **Agent** plays one command at a time. Compare Mixed with Save investigation orders. External clients can take an [unranked MCP seat](docs/agent.md).
+
+The server binds to loopback. Reloading the tab recovers the seat. The private SQLite store lives in `.tell/` and seat tokens are in tab session storage. Treat both as private. This pilot has no public matchmaking or ranking.
+
+## Play in the terminal
+
+```sh
+cargo run --locked --bin tell -- play --scenario trail --seed 10
 ```
 
 Try this opening in Val d’Arven. The previews are free. They show a 75% ranged chance and the injury risk of sending role 0 from I4. Close contact reduces the level-1 fire to zero, which lets the investigator examine case 0.
@@ -46,17 +59,20 @@ End the hour even if you have orders left or no visible fires. Losing all four c
 |---|---|
 | `quiet` | Existing fires can spread. No new independent incidents. |
 | `rescue` | Weather and accidents add new incidents. |
-| `mystery` (default) | As in rescue, with a hidden opportunist on two thirds of days in expectation. |
+| `mystery` (terminal default) | As in rescue, with a hidden opportunist on two thirds of days in expectation. |
+| `trail` (browser default) | A possible persistent adversary, free containment evidence, a stronger paid clue and two possible home zones. |
 
-Use `--pack test-basin` for the second map. The defaults are `valley` and seed 19. To play a whole day automatically, add `--policy mixed`, `response`, `blind` or `wait` to the play command.
+Choose a [pack](docs/current.md#packs) with `--pack valley`, `test-basin`, `wildfire`, `network`, `frontier` or `planet`. The terminal defaults to valley and seed 19. To automate a full day, add `--policy mixed`, `saved`, `response`, `blind` or `wait`.
 
 ```sh
 cargo run --locked --bin tell -- play --scenario quiet --seed 20 --save day.journal.json
 cargo run --locked --bin tell -- resume day.journal.json --save continued.journal.json
 cargo run --locked --bin tell -- replay fixtures/replay/v1.json
+cargo run --locked --bin tell -- replay fixtures/replay/v2.json
+cargo run --locked --bin tell -- debug fixtures/replay/v2.json --at 15 --save branch.journal.json
 ```
 
-Use `quit` to save a partial day. Saving happens on exit or completion and requires a new file. Resume and replay need the same pack. **Keep journals private** since the seed allows reconstruction of the hidden game. This local practice client has no ranked or multiplayer service.
+Use `quit` to save a partial day. Saving happens on exit or completion and requires a new file. Resume and replay need the same pack. **Keep journals private** since the seed allows reconstruction of the hidden game. In the debugger use `back`, `next` or `goto 12` to step through a verified journal, then `branch` to play from that point.
 
 ## Verify the rules
 
@@ -65,6 +81,20 @@ cargo test --locked --workspace
 tools/verify.sh
 ```
 
-The second command also requires Bash, Python 3.10+ and Lean via elan with [the pinned version](lean/lean-toolchain). It runs formatting, Clippy, Rust tests, the Kessel arithmetic, Lean proofs, command-by-command comparisons, a fixed replay and a two-map simulation check.
+The full script also needs Bash, Python 3.10+ and Lean via elan with [the pinned version](lean/lean-toolchain). It checks formatting, production Clippy, the [vendored libara package](vendor/README.md), Rust and Python tests, Lean theorems, Rust and Lean trace agreement, the local server and agent, both journal versions and simulation checks.
 
-See the [verification report and reproducible experiments](docs/assurance.md), [baseline and rule choices](docs/baseline.md), [pilot rules](docs/tell-rules-v0.md), [critical review](docs/tell-critical-review.md) and [implementation plan](docs/superpowers/plans/2026-12-19-tell.md). The plan also covers future work such as the browser client, campaign, additional adversaries and multiplayer.
+For the browser suite, build the release engine and install the locked test dependency. Use Node 22 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
+
+```sh
+cargo build --locked --release --bin table
+npm ci --prefix web --ignore-scripts
+npm --prefix web run build
+npm --prefix web run test:e2e
+```
+
+## Evidence and design
+
+- [Current implementation and limits](docs/current.md) and [formal coverage](docs/formal-v2.md)
+- [Paired balance experiment](docs/experiment.md) and [human playtest script](docs/playtests/pilot.md)
+- [Critical review](docs/tell-critical-review.md), [implementation plan](docs/superpowers/plans/2026-12-19-tell.md) and [proposed rules](docs/tell-rules-v0.md)
+- [Historical rules baseline and private source inventory](docs/baseline.md) and [original verification](docs/assurance.md)

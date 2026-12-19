@@ -349,3 +349,21 @@ fn audit_rejects_an_incorrect_safety_score() {
     end.s.outcome.as_mut().unwrap().score.casualties = 0;
     assert!(audit.check(&at_ballot, &end, &vote).is_err());
 }
+
+#[test]
+fn independent_draw_vectors() {
+    use rng::Domain::*;
+    let domains = [
+        Presence, Home, Opening, Response, Clue, Natural, Accident, Ready, Attack, Spread, Contact,
+        Shift, Profile, Weak, Lead, Partner,
+    ];
+    let vectors: Vec<(u64, u8, u8, usize, usize, u32, u32, u32)> =
+        serde_json::from_slice(include_bytes!("../../../fixtures/replay/draws-v2.json")).unwrap();
+    assert_eq!(vectors.len(), domains.len() * 8);
+    assert!(vectors.iter().any(|r| r.6 > 1));
+    for (seed, domain, hour, a, b, bound, _, expected) in vectors {
+        let d = domains[usize::from(domain - 1)];
+        assert_eq!(d as u8, domain);
+        assert_eq!(rng::Dice::new(seed).roll(d, hour, a, b, bound), expected);
+    }
+}

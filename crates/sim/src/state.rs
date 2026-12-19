@@ -157,3 +157,46 @@ impl State {
         }
     }
 }
+
+impl Game<'_> {
+    /// Trace checks for harnesses. The error is private and is never part of a view.
+    pub fn verify_next(&self, next: &Self, cmd: &Command) -> Result<(), &'static str> {
+        let (a, b) = (&self.s, &next.s);
+        if a.setup != b.setup || a.opponent != b.opponent || !b.roots.starts_with(&a.roots) {
+            return Err("hidden cause changed");
+        }
+        if !(1..=12).contains(&b.hour)
+            || b.hour < a.hour
+            || b.hour > a.hour + 1
+            || b.orders > 5
+            || b.visibility.iter().any(|&v| v > 31)
+        {
+            return Err("clock or budget");
+        }
+        if b.ranged > a.ranged
+            || b.close > a.close
+            || a.crew.iter().zip(b.crew).any(|(x, y)| !x.fit && y.fit)
+        {
+            return Err("resources increased");
+        }
+        for (&x, &y) in a.board.iter().zip(&b.board) {
+            if x == Occupancy::Lost && y != x {
+                return Err("lost cell changed");
+            }
+            if let Occupancy::Fire(root, level) = y
+                && (root >= b.roots.len() || !(1..=3).contains(&level))
+            {
+                return Err("invalid front");
+            }
+        }
+        match cmd {
+            Command::Ballot { .. } if b.phase != Phase::Revealed => Err("ballot not sealed"),
+            Command::EndHour if b.phase == Phase::Playing && b.hour != a.hour + 1 => {
+                Err("hour not advanced")
+            }
+            Command::EndHour | Command::Ballot { .. } => Ok(()),
+            _ if a.orders != b.orders + 1 || a.hour != b.hour => Err("order accounting"),
+            _ => Ok(()),
+        }
+    }
+}

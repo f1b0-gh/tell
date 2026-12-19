@@ -34,3 +34,14 @@ pub fn builtin(name: &str) -> Result<Pack, LoadError> {
         _ => Err(LoadError::Unknown(name.into())),
     }
 }
+mod bots;
+pub use bots::*;
+
+pub fn scenario(s: &str) -> Result<tell_sim::Scenario, &'static str> {
+    match s {
+        "quiet" => Ok(tell_sim::Scenario::Quiet),
+        "rescue" => Ok(tell_sim::Scenario::Rescue),
+        "mystery" => Ok(tell_sim::Scenario::Mystery),
+        _ => Err("scenario must be quiet, rescue or mystery"),
+    }
+}

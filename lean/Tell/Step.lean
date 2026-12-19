@@ -1,0 +1,168 @@
+import Lean.Data.Json
+import Std
+
+/-! A deterministic projection of Tell. Random inputs and eligible edges are
+supplied explicitly. Codes 0, 1..3 and 4 mean clear, active and lost. -/
+namespace Tell
+open Lean
+structure Snapshot where
+  hour : Nat
+  phase : Nat
+  orders : Nat
+  fit : Nat
+  ranged : Nat
+  close : Nat
+  cells : List Nat
+  visibility : List Nat
+  reduced : List Nat
+  deriving FromJson, ToJson, BEq, Repr
+
+structure Edge where
+  target : Nat
+  sensitivity : Nat
+  direction : Nat
+  roll : Nat
+  deriving FromJson
+structure Exposure where
+  level : Nat
+  direction : Nat
+  cover : Bool
+  contact : Nat
+  shift : Nat
+  deriving FromJson
+structure Candidate where
+  cell : Nat
+  zone : Nat
+  value : Nat
+  access : Nat
+  deriving FromJson
+structure OpponentView where
+  ready : Bool
+  candidates : List Candidate
+  signal : List Nat
+  sample : Nat
+
+structure Input where
+  kind : String
+  cell : Nat
+  zone : Nat
+  rested : Bool
+  disruption : Nat
+  roll : Nat
+  starts : List Nat
+  ready : Bool
+  candidates : List Candidate
+  sample : Nat
+  edges : List Edge
+  severity : Nat
+  wind : Nat
+  strength : Nat
+  newWind : Nat
+  newStrength : Nat
+  exposures : List Exposure
+  adjacent : List Nat
+  alert : List Nat
+  settlements : List Nat
+  deriving FromJson
+
+def responseChance (rested : Bool) (level disruption : Nat) : Nat :=
+  (60 + (if rested then 15 else 0)) - (10 * disruption + 15 * (level - 1))
+
+def spreadChance (e : Edge) (i : Input) : Nat :=
+  let base := 10 * (e.sensitivity + i.severity)
+  let down := if i.strength > 0 && e.direction == i.wind then 15 * i.strength else 0
+  let up := if i.strength > 0 && e.direction == (i.wind + 3) % 6 then 10 else 0
+  min 100 (base + down - up)
+
+def exposed (dir wind strength : Nat) : Bool :=
+  strength > 0 && [0,1,5].contains ((dir + 6 - wind) % 6)
+
+def risk (e : Exposure) (wind strength : Nat) : Nat :=
+  let extra := if exposed e.direction wind strength then strength else 0
+  min 100 (10 * (e.level - 1 + extra) - if e.cover then 10 else 0)
+
+def injured (i : Input) (e : Exposure) : Bool :=
+  e.contact < risk e i.wind i.strength ||
+    (i.wind != i.newWind && exposed e.direction i.newWind i.newStrength &&
+      e.shift < risk e i.newWind i.newStrength)
+
+def choose (signal : List Nat) (draw : Nat) : List Candidate → List Nat
+  | [] => []
+  | c :: cs =>
+    let w := 2 * c.value + c.access - signal[c.zone]?.getD 0
+    if draw < w then [c.cell] else choose signal (draw - w) cs
+
+def decideAttack (v : OpponentView) : List Nat :=
+  if v.ready then choose v.signal v.sample v.candidates else []
+
+def arrivals (s : Snapshot) (i : Input) : List Nat :=
+  let attack := decideAttack ⟨i.ready, i.candidates, s.visibility, i.sample⟩
+  let roots := if s.hour < 12 then i.starts ++ attack else []
+  roots ++ ((i.edges.filter fun e => e.roll < spreadChance e i).map (·.target))
+
+def resolve (s : Snapshot) (i : Input) (incoming : List Nat) (id level : Nat) : Nat :=
+  if i.kind == "EndHour" then
+    if level == 0 then if incoming.contains id then 1 else 0
+    else if s.reduced.contains id then level else level + 1
+  else if id != i.cell then level
+  else if i.kind == "Ranged" && i.roll < responseChance i.rested level i.disruption then 0
+  else if i.kind == "Close" then level - 1
+  else level
+
+def update (f : Nat → Nat → Nat) (idx : Nat) : List Nat → List Nat
+  | [] => []
+  | x :: xs =>
+    (if x == 4 then 4 else min 4 (f idx x)) :: update f (idx+1) xs
+
+def signalCost : String → Nat
+  | "Deploy" | "Move" | "Recall" | "Resupply" | "Prevent" => 3
+  | "Observe" => 2
+  | "Ranged" => 4
+  | "Close" => 5
+  | "Patrol" => 8
+  | _ => 0
+
+def action (s : Snapshot) (i : Input) : Snapshot :=
+  let cells := update (resolve s i []) 0 s.cells
+  let reduced := if i.kind == "Close" && cells[i.cell]?.getD 0 > 0
+    then (i.cell :: s.reduced).eraseDups.mergeSort else s.reduced
+  let visibility := s.visibility.mapIdx fun j v =>
+    min 31 (v + if j == i.zone then signalCost i.kind else 0)
+  { s with
+    cells
+    reduced
+    visibility
+    orders := s.orders - 1
+    ranged := s.ranged - (if i.kind == "Ranged" then 1 else 0)
+    close := s.close - (if i.kind == "Close" then 1 else 0) }
+
+def active (cells : List Nat) (id : Nat) : Bool :=
+  let x := cells[id]?.getD 0
+  x > 0 && x < 4
+
+def endHour (s : Snapshot) (i : Input) : Snapshot :=
+  let cells := update (resolve s i (arrivals s i)) 0 s.cells
+  let reached := i.adjacent.any (active cells)
+  let alert := i.alert.any (active cells)
+  let lost := (i.settlements.filter fun id => cells[id]?.getD 0 == 4).length
+  let fit := s.fit - (i.exposures.filter (injured i)).length - reached.toNat
+  let done := s.hour >= 12 || fit == 0 || lost > 2
+  { hour := if done then s.hour else min 12 (s.hour + 1)
+    phase := if done then 1 else 0
+    orders := if done then 0 else 1 + fit - alert.toNat
+    fit
+    cells
+    reduced := []
+    ranged := s.ranged - reached.toNat
+    close := s.close - (reached && s.ranged == 0).toNat
+    visibility := if done then s.visibility else s.visibility.map (· - 4) }
+
+-- Permission, movement geometry and observations live outside this projection.
+def step (s : Snapshot) (i : Input) : Snapshot :=
+  if s.phase == 1 && i.kind == "Ballot" then {s with phase := 2}
+  else if s.phase != 0 || i.kind == "Ballot" then s
+  else if i.kind == "EndHour" then endHour s i
+  else if s.orders == 0 then s
+  else action s i
+
+end Tell

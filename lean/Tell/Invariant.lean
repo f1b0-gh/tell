@@ -1,0 +1,171 @@
+import Tell.Step
+namespace Tell
+def lostCount : List Nat → Nat
+  | [] => 0
+  | x :: xs => (if x == 4 then 1 else 0) + lostCount xs
+
+theorem update_lost (f : Nat → Nat → Nat) (idx : Nat) (xs : List Nat) :
+    lostCount xs ≤ lostCount (update f idx xs) := by
+  induction xs generalizing idx with
+  | nil => simp [update]
+  | cons x xs ih =>
+    specialize ih (idx+1)
+    by_cases h : x = 4
+    · simp [h, update, lostCount, ih]
+    · simp [update, lostCount, h]
+      omega
+
+theorem lost_monotone (s : Snapshot) (i : Input) :
+    lostCount s.cells ≤ lostCount (step s i).cells := by
+  unfold step
+  split
+  · exact Nat.le_refl _
+  split
+  · exact Nat.le_refl _
+  split
+  · apply update_lost
+  split
+  · exact Nat.le_refl _
+  · apply update_lost
+end Tell
+
+namespace Tell
+
+theorem update_length (f : Nat → Nat → Nat) (i : Nat) (xs : List Nat) :
+    (update f i xs).length = xs.length := by
+  induction xs generalizing i <;> simp_all [update]
+
+theorem update_bound (f : Nat → Nat → Nat) (i : Nat) (xs : List Nat) :
+    ∀ x ∈ update f i xs, x ≤ 4 := by
+  induction xs generalizing i with
+  | nil => simp [update]
+  | cons x xs ih =>
+    simp only [update, List.forall_mem_cons]
+    exact ⟨by split <;> omega, ih _⟩
+
+structure Inv (s : Snapshot) : Prop where
+  turn : 1 ≤ s.hour ∧ s.hour ≤ 12
+  phase : s.phase ≤ 2
+  budget : s.orders ≤ 5
+  fit : s.fit ≤ 4
+  shots : s.ranged ≤ 8
+  kits : s.close ≤ 4
+  size : s.cells.length = 127
+  board : ∀ x ∈ s.cells, x ≤ 4
+  zones : s.visibility.length = 5
+  signal : ∀ v ∈ s.visibility, v ≤ 31
+
+theorem action_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (action s i) := by
+  constructor
+  · exact h.turn
+  · exact h.phase
+  · exact Nat.le_trans (Nat.sub_le ..) h.budget
+  · exact h.fit
+  · exact Nat.le_trans (Nat.sub_le ..) h.shots
+  · exact Nat.le_trans (Nat.sub_le ..) h.kits
+  · simp [action, update_length, h.size]
+  · apply update_bound
+  · simp [action, h.zones]
+  · intro v hv
+    obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hv
+    exact Nat.min_le_left ..
+
+theorem end_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (endHour s i) := by
+  have fit : (endHour s i).fit ≤ s.fit := Nat.le_trans (Nat.sub_le ..) (Nat.sub_le ..)
+  have f := h.fit
+  have t := h.turn
+  constructor
+  · simp only [endHour]; split <;> omega
+  · simp only [endHour]; split <;> omega
+  · simp only [endHour] at fit ⊢
+    split <;> omega
+  · omega
+  · exact Nat.le_trans (Nat.sub_le ..) h.shots
+  · exact Nat.le_trans (Nat.sub_le ..) h.kits
+  · simp [endHour, update_length, h.size]
+  · apply update_bound
+  · simp only [endHour]; split <;> simp [h.zones]
+  · simp only [endHour]
+    split
+    · exact h.signal
+    · intro v hv
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
+      exact Nat.le_trans (Nat.sub_le ..) (h.signal _ hw)
+
+theorem step_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (step s i) := by
+  unfold step
+  split
+  · exact ⟨h.turn, Nat.le_refl _, h.budget, h.fit, h.shots, h.kits,
+           h.size, h.board, h.zones, h.signal⟩
+  split
+  · exact h
+  split
+  · exact end_inv _ _ h
+  split
+  · exact h
+  · exact action_inv _ _ h
+
+inductive Reachable : Snapshot → Prop
+  | init (s : Snapshot) (valid : Inv s) : Reachable s
+  | next {s : Snapshot} (prior : Reachable s) (i : Input) : Reachable (step s i)
+
+theorem reachable_inv {s : Snapshot} (h : Reachable s) : Inv s := by
+  induction h with
+  | init s valid => exact valid
+  | next _ i ih => exact step_inv _ i ih
+
+theorem resources_monotone (s : Snapshot) (i : Input) :
+    (step s i).ranged ≤ s.ranged ∧ (step s i).close ≤ s.close ∧ (step s i).fit ≤ s.fit := by
+  unfold step
+  split
+  · simp
+  split
+  · simp
+  split
+  · exact ⟨Nat.sub_le .., Nat.sub_le .., Nat.le_trans (Nat.sub_le ..) (Nat.sub_le ..)⟩
+  split
+  · simp
+  · exact ⟨Nat.sub_le .., Nat.sub_le .., Nat.le_refl _⟩
+
+theorem clock_monotone (s : Snapshot) (i : Input) (h : Inv s) :
+    s.hour ≤ (step s i).hour ∧ (step s i).hour ≤ s.hour + 1 := by
+  have t := h.turn
+  unfold step
+  split
+  · simp
+  split
+  · simp
+  split
+  · simp only [endHour]; split <;> omega
+  split <;> simp [action]
+
+-- Beliefs belong to a different principal. The action distribution is a
+-- function of the opponent's projection including the same private draw.
+structure World where
+  visible : OpponentView
+  defenderBeliefs : List Nat
+  hiddenOrigin : Nat
+
+def opponent (w : World) := decideAttack w.visible
+
+theorem adversary_pure (a b : World) (h : a.visible = b.visible) :
+    opponent a = opponent b := by simp [opponent, h]
+
+theorem choose_eligible (signal : List Nat) (draw id : Nat) (cs : List Candidate)
+    (h : id ∈ choose signal draw cs) :
+    ∃ c ∈ cs, c.cell = id ∧ signal[c.zone]?.getD 0 < 2 * c.value + c.access := by
+  induction cs generalizing draw with
+  | nil => simp [choose] at h
+  | cons c cs ih =>
+    simp only [choose] at h
+    split at h
+    · simp only [List.mem_singleton] at h
+      exact ⟨c, List.mem_cons_self, h.symm, by omega⟩
+    · obtain ⟨d,hd,he,hg⟩ := ih _ h
+      exact ⟨d, List.mem_cons_of_mem _ hd, he, hg⟩
+
+theorem no_orders (s : Snapshot) (i : Input) (a : s.phase = 0)
+    (b : s.orders = 0) (c : i.kind ≠ "EndHour") : step s i = s := by
+  simp [step, a, b, c]
+
+end Tell

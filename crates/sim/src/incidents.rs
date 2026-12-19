@@ -16,7 +16,7 @@ pub fn spread_chance(
     value.clamp(0, 100) as u8
 }
 impl Game<'_> {
-    fn starts(&mut self) {
+    pub(crate) fn starts(&mut self) {
         let hour = self.s.hour;
         if hour == HOURS || self.s.setup.scenario == Scenario::Quiet {
             return;

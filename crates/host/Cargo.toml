@@ -12,3 +12,11 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tell-sim = { path = "../sim" }
+
+[features]
+formal = ["tell-sim/formal"]
+
+[[bin]]
+name = "traces"
+path = "src/bin/traces.rs"
+required-features = ["formal"]

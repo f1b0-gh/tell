@@ -20,3 +20,6 @@ mod score;
 pub use score::*;
 mod journal;
 pub use journal::*;
+
+#[cfg(feature = "formal")]
+pub mod formal;

@@ -15,6 +15,28 @@ impl Audit {
         cmd: &Command,
     ) -> Result<(), &'static str> {
         old.verify_next(new, cmd)?;
+        if matches!(cmd, Command::Ballot { .. }) {
+            let score = new.result().ok_or("missing outcome")?.score;
+            let lost = old.s.crew.iter().filter(|role| !role.fit).count();
+            if usize::from(score.casualties) != lost {
+                return Err("wrong casualty count");
+            }
+            // Even perfect attribution, survival and zero damage cannot
+            // compensate for losing one more crew member.
+            if lost < old.s.crew.len() {
+                let sacrifice = Score {
+                    casualties: score.casualties + 1,
+                    survived: true,
+                    settlements: 0,
+                    loss: 0,
+                    correct: old.s.roots.len(),
+                    presence_correct: true,
+                };
+                if sacrifice >= score {
+                    return Err("crew sacrifice rewarded");
+                }
+            }
+        }
         if matches!(cmd, Command::EndHour) {
             let a = &old.s;
             let b = &new.s;

@@ -332,3 +332,20 @@ fn dawn_and_recurrence_have_distinct_clue_addresses() {
     assert_eq!(g.s.cases[0].clue, Some(Clue::Weather));
     assert_ne!(g.s.cases[1].clue, Some(Clue::Weather));
 }
+
+#[test]
+fn audit_rejects_an_incorrect_safety_score() {
+    let p = valley();
+    let mut at_ballot = day(&p);
+    at_ballot.s.phase = Phase::Ballot;
+    at_ballot.s.crew[0].fit = false;
+    let vote = Ballot {
+        present: false,
+        calls: vec![None],
+    };
+    let mut end = at_ballot.step(&vote).unwrap();
+    let mut audit = Audit::default();
+    audit.check(&at_ballot, &end, &vote).unwrap();
+    end.s.outcome.as_mut().unwrap().score.casualties = 0;
+    assert!(audit.check(&at_ballot, &end, &vote).is_err());
+}

@@ -1,0 +1,36 @@
+use std::{io::Read, path::Path};
+use tell_sim::{Pack, PackError, validate};
+use thiserror::Error;
+#[derive(Debug, Error)]
+pub enum LoadError {
+    #[error("unknown built-in pack {0}")]
+    Unknown(String),
+    #[error("pack exceeds 64 KiB")]
+    Size,
+    #[error("pack I/O: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("invalid pack data: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Rule(#[from] PackError),
+}
+pub fn decode(data: &[u8]) -> Result<Pack, LoadError> {
+    if data.len() > 65536 {
+        return Err(LoadError::Size);
+    }
+    Ok(validate(serde_json::from_slice(data)?)?)
+}
+pub fn load_pack(path: &Path) -> Result<Pack, LoadError> {
+    let mut data = Vec::new();
+    std::fs::File::open(path)?
+        .take(65537)
+        .read_to_end(&mut data)?;
+    decode(&data)
+}
+pub fn builtin(name: &str) -> Result<Pack, LoadError> {
+    match name {
+        "valley" => decode(include_bytes!("../../../packs/valley/rules.json")),
+        "test-basin" => decode(include_bytes!("../../../packs/test-basin/rules.json")),
+        _ => Err(LoadError::Unknown(name.into())),
+    }
+}

@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "name": "Test Basin",
+  "severity": 0,
+  "disruption": 0,
+  "terrain": [
+    {
+      "name": "Wood",
+      "sensitivity": 2,
+      "access": 1,
+      "value": 1,
+      "traversable": true
+    },
+    {
+      "name": "Grass",
+      "sensitivity": 1,
+      "access": 1,
+      "value": 1,
+      "traversable": true
+    },
+    {
+      "name": "Crop",
+      "sensitivity": 2,
+      "access": 2,
+      "value": 2,
+      "traversable": true
+    },
+    {
+      "name": "Road",
+      "sensitivity": 1,
+      "access": 3,
+      "value": 1,
+      "traversable": true
+    },
+    {
+      "name": "Camp",
+      "sensitivity": 1,
+      "access": 3,
+      "value": 3,
+      "traversable": true
+    },
+    {
+      "name": "Hill",
+      "sensitivity": 0,
+      "access": 1,
+      "value": 0,
+      "traversable": true
+    },
+    {
+      "name": "Ice",
+      "sensitivity": 0,
+      "access": 0,
+      "value": 0,
+      "traversable": false
+    }
+  ],
+  "map": [
+    "2103210",
+    "03210321",
+    "210341032",
+    "0321032103",
+    "21032403210",
+    "032103210321",
+    "2103214321032",
+    "321032103410",
+    "03210321032",
+    "1032403210",
+    "210321032",
+    "32103210",
+    "0321032"
+  ],
+  "settlements": [
+    "G7",
+    "E8",
+    "J5",
+    "H10",
+    "C9"
+  ],
+  "links": [
+    [
+      "B8",
+      "I3"
+    ]
+  ],
+  "opening": "I3",
+  "wind": [
+    [
+      5,
+      2
+    ],
+    [
+      5,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      0
+    ],
+    [
+      3,
+      1
+    ],
+    [
+      4,
+      2
+    ],
+    [
+      5,
+      3
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      5,
+      1
+    ],
+    [
+      5,
+      2
+    ],
+    [
+      4,
+      1
+    ]
+  ],
+  "clues": [
+    [
+      60,
+      30,
+      10
+    ],
+    [
+      20,
+      60,
+      20
+    ],
+    [
+      10,
+      20,
+      70
+    ]
+  ]
+}

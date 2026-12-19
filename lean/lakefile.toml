@@ -1,0 +1,10 @@
+name = "tell"
+version = "0.1.0"
+defaultTargets = ["Tell", "oracle"]
+
+[[lean_lib]]
+name = "Tell"
+
+[[lean_exe]]
+name = "oracle"
+root = "Oracle"

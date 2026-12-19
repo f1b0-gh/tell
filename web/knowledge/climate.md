@@ -1,4 +1,7 @@
 ---
+locale: en
+rules_versions: [4]
+requires: [climate]
 type: Pack
 title: Climate
 description: Offset warming by building barriers.

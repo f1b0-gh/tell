@@ -282,6 +282,7 @@ fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value,
         "history": history, "view": v, "forecast": f, "events": events,
         "severity": p.rules().effective_severity(v.hour, &v.barriers),
         "cells": cells, "actions": actions, "revision": room.journal.entries.len(),
+        "rulesVersion": s.journal().version,
         "at": s.journal().entries.len(), "outcome": outcome, "insights": insights,
         "summary": summary, "canAdvance": can_advance, "listening": v.listening()
     }))

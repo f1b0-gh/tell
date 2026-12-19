@@ -91,7 +91,11 @@ async function help(p) {
     assert.equal(new URL(manual.url()).pathname,'/actions/close/');
     assert.equal(await manual.evaluate(() => sessionStorage.length),0);
     assert.equal(await manual.locator('article h1').innerText(),'Close');
+    const lookups = [];
+    manual.on('request',req => lookups.push(new URL(req.url()).pathname));
     await manual.locator('article a[href="/practice/"]').click();
+    assert.equal(lookups.includes('/api'),false);
+    assert.equal(lookups.includes('/okf/search.json'),false);
     const [practice] = await Promise.all([
       manual.waitForEvent('popup'),manual.getByText('Try this opening',{exact:false}).click()
     ]);
@@ -109,6 +113,9 @@ async function help(p) {
       assert.equal(await practice.locator('#head').getAttribute('data-step'),'0');
     } finally { await practice.close(); }
     await manual.fill('#search','examine a handled case');
+    await manual.waitForSelector('nav a[hidden]',{state:'attached'});
+    assert.equal(lookups.filter(url=>url==='/okf/search.json').length,1);
+    assert.equal(lookups.includes('/api'),false);
     assert.equal(await manual.locator('nav a:visible').innerText(),'Investigate');
     await manual.locator('nav a:visible').click();
     await manual.locator('article h1').getByText('Investigate').waitFor();
@@ -133,6 +140,7 @@ async function retryFromDialog(p) {
   });
   try {
     await p.click('#new button');
+    await p.locator('#dialog-error [data-do=retry]').click();
     await send(p,'start',() => p.locator('#dialog-error [data-do=retry]').click());
     await p.waitForSelector('dialog',{state:'hidden'});
     assert.equal(attempts.length,3);
@@ -189,14 +197,21 @@ async function quiet(p) {
   assert.match(await p.locator('.preview').innerText(),/injury risk/);
   // Drop the first successful response after commit. Retry must carry the same ID.
   const retries = [];
+  let receipt;
   await p.route('**/api', async route => {
-    const data = route.request().postDataJSON();
-    retries.push(data.requestId);
+    retries.push(route.request().postData());
     if (retries.length !== 1) return route.continue();
-    await route.fetch();
+    receipt = await (await route.fetch()).text();
     await route.abort();
   });
   await button(p,'commit').dblclick();
+  await button(p,'retry').waitFor();
+  assert.equal(retries.length,1);
+  const [delivery] = await Promise.all([
+    p.waitForResponse(r=>r.url().endsWith('/api')),
+    press(p,'retry')
+  ]);
+  assert.equal(await delivery.text(),receipt);
   await p.waitForSelector('[data-kind=Investigate]');
   await p.unroute('**/api');
   assert(retries[0] && retries.length===2 && retries[0]===retries[1]);
@@ -382,16 +397,70 @@ async function delegate(p) {
   assert.equal(result.revision,grant.revision+1);
   // The owner's board should pick up the agent's order without a reload.
   await p.locator('#head[data-step="' + result.revision + '"]').waitFor();
-  await send(p,'revoke',() => press(p,'revoke'));
+  // Hold a successful poll until after revocation. A stale grant must stay revoked.
+  const polled=Promise.withResolvers(),release=Promise.withResolvers(),finished=Promise.withResolvers();
+  await p.route('**/api',async route=>{
+    if(route.request().postDataJSON().op!=='view')return route.continue();
+    const response=await route.fetch();
+    polled.resolve();
+    await release.promise;
+    await route.fulfill({response});
+    finished.resolve();
+  });
+  try {
+    await Promise.race([polled.promise,p.waitForTimeout(10000).then(()=>{throw Error('No background poll');})]);
+    await send(p,'revoke',() => press(p,'revoke'));
+  } finally {release.resolve();}
+  await finished.promise;
+  await p.unroute('**/api');
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await p.getByText('Investigator access revoked.').waitFor();
   assert.equal(await button(p,'delegate').count(),0);
   assert.equal((await p.request.post(api,{data:order})).status(),403);
 }
 
+async function historicalHelp(p) {
+  await start(p,'solo','trail',4);
+  await command(p,'end');
+  await p.route('**/api',async route=>{
+    if(route.request().postDataJSON().op!=='seek')return route.continue();
+    const response=await route.fetch();
+    const data=await response.json();
+    assert.equal(data.rulesVersion,4);
+    await route.fulfill({response,json:{...data,rulesVersion:2}});
+  });
+  try{
+    await press(p,'history');
+    await send(p,'seek',()=>button(p,'seek').first().click());
+    await press(p,'help');
+    await p.getByText('Guidance is unavailable',{exact:false}).waitFor();
+    assert.equal(await p.locator('dialog .rule').count(),0);
+    await press(p,'dismiss');
+    await send(p,'view',()=>button(p,'live').first().click());
+  }finally{await p.unroute('**/api');}
+}
+async function staticGuide(url,browser) {
+  const reader = await browser.newPage({javaScriptEnabled:false,viewport:{width:320,height:640}});
+  const requests = [];
+  reader.on('request',req => requests.push(new URL(req.url()).pathname));
+  try {
+    await reader.goto(url+'guide/');
+    assert.equal(await reader.locator('#search').isVisible(),false);
+    await reader.locator('nav a[href="/evidence/"]').click();
+    await reader.getByText('Stale for rules v4').waitFor();
+    assert.equal(await reader.locator('article section').count(),3);
+    assert(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await reader.locator('nav a[href="/practice/"]').click();
+    await reader.getByText('Try this opening',{exact:false}).waitFor();
+    assert(!requests.includes('/api') && !requests.includes('/okf/search.json'));
+  } finally { await reader.close(); }
+}
 async function run(url,browser) {
+  await staticGuide(url,browser);
   const p = await openPage(browser,url);
   await help(p);
   await retryFromDialog(p);
+  await historicalHelp(p);
   console.log('Astrok handbook, search and in-game explanations passed');
   await layout(p);
   console.log('Keyboard, accessibility and responsive layout passed');

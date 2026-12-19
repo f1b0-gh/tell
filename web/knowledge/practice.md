@@ -1,4 +1,9 @@
 ---
+locale: en
+rules_versions: [4]
+example:
+  id: valley-opening
+  inputs: {pack: valley, mode: solo, scenario: trail, seed: 4}
 type: Guide
 title: An approach to I3
 description: Compare two approaches to the same fire in a separate Solo game.

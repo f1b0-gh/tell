@@ -14,6 +14,8 @@ npm --prefix web start
 
 On subsequent runs use `npm --prefix web start`. This starts the frontend and launches the local API through uv. The first launch installs [Python dependencies](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml). Use `npm --prefix web start -- --port 8860` for another port.
 
+The [pinned Astrok packages](web/vendor/README.md) ship with Tell. For a path prefix, build with `npm --prefix web run build -- --base /training/` and open the address printed at startup. The room API stays at `/api`. Run the usual build again to restore the default paths below.
+
 Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
 
 At dawn, check the fire intensity and the opening flare chance of **5%, 35% or 65%**. The first flare is due at the end of hour 2, even if you skip the survey. A fire at intensity 2 takes two successful Close orders or one successful Ranged order to clear. Later cases have a 35% flare chance. A flare needs a clear, unprotected site. You start with four orders, four ranged shots and four close kits. You can build two barriers per hour.
@@ -25,7 +27,9 @@ A **Patrol** listens for attacks this hour. An active **lookout** listens each h
 - **Co-op** gives two seats the same public board. Open a second tab on the same machine and join with the invitation. Seats take turns after each command.
 - **Agent** plays one command at a time. Compare Mixed with Save investigation orders. External clients can take an [unranked MCP seat](docs/agent.md).
 
-Open the [field guide](http://127.0.0.1:8859/guide/) to search the rules. The same [Markdown sources](web/knowledge) supply the in-game help and the [OKF manifest](http://127.0.0.1:8859/okf/manifest.json). Select **Why this risk?** under a Close order to read the explanation without leaving the board.
+Open the [field guide](http://127.0.0.1:8859/guide/) to search the rules. The same [Markdown sources](web/knowledge) supply the in-game help and the [OKF manifest](http://127.0.0.1:8859/okf/manifest.json). Select **Why this risk?** under a Close order to read the explanation without leaving the board. Follow [An approach to I3](http://127.0.0.1:8859/practice/) and select **Try this opening** to practice in a separate tab. Your original order stays selected. [How we check the rules](http://127.0.0.1:8859/evidence/) identifies the rules version behind each proof, replay and balance result.
+
+If a reply is lost, keep the tab open and select **Retry**. Tell resends the original request with its original revision and ID so the host can return a saved receipt. Reloading the tab discards that pending request.
 
 For optional delegation, launch with `npm --prefix web start -- --pdp`. In Solo, open **Agent → Grant investigator access**. A [local investigator](docs/agent.md#delegate-investigations) can read the board during hours 3–5 and spend up to two orders on investigations. You keep the ballot. Only this optional worker needs Git read access to the private `f1b0-gh/lo-commons` repository to fetch `lo-pdp` on first build.
 
@@ -110,6 +114,8 @@ Run `tools/verify_pdp.sh` to check the optional local policy worker, delegated o
 For direct checks of Rust gameplay functions, [install the pinned Charon toolchain](docs/formal-v2.md#direct-rust-proofs) and run `tools/verify_rust.sh`. This regenerates the Aeneas translation and checks the proofs against Tell’s Lean model.
 
 For the browser suite, build the release engine and the frontend. Use Node 24 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
+
+The site tests also build a [Rust static host fixture](crates/host/examples/static_manifest.rs) and compare it with the Node launcher on a prefixed build. Both use the same deployment manifest. The fixture accepts trusted, local test builds and serves static files only.
 
 ```sh
 cargo build --locked --release --bin table

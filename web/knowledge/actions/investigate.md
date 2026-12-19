@@ -1,4 +1,6 @@
 ---
+locale: en
+rules_versions: [4]
 type: Action
 command: Investigate
 title: Investigate

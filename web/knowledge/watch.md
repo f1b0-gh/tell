@@ -1,4 +1,7 @@
 ---
+locale: en
+rules_versions: [4]
+requires: [watch]
 type: Mechanic
 title: Listening on watch
 description: Patrol now or deploy the lookout for next hour.

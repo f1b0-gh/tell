@@ -77,3 +77,33 @@ test('the proxy preserves request bytes, response status and the single attempt'
   assert.deepEqual(await response.json(), { error: 'retry' });
   assert.deepEqual(calls, [['POST', '/api', body]]);
 });
+
+test('review rejects private sources, assets and mismatched commands with a source path', async () => {
+  const { review } = await import('../src/publication.mjs');
+  const { bundle } = await loadSite({ strictLinks: true });
+  review(bundle);
+  assert.throws(
+    () => review({ ...bundle, documents: [...bundle.documents, { id: 'draft', path: 'draft.md' }] }),
+    /draft.md/,
+  );
+  assert.throws(() => review({ ...bundle, assets: new Map([['grant.txt', new Uint8Array()]]) }), /grant.txt/);
+  const copy = structuredClone(bundle);
+  copy.documents.find((d) => d.id === 'actions/close').metadata.command = 'Ranged';
+  assert.throws(() => review(copy), /actions\/close.md/);
+  assert.throws(
+    () => review({ ...bundle, documents: bundle.documents.filter((d) => d.id !== 'guide') }),
+    /guide.md/,
+  );
+  const evidence = await readFile('dist/evidence/index.html', 'utf8');
+  const { metadata } = bundle.documents.find((doc) => doc.id === 'evidence');
+  for (const { sourceId } of metadata.evidence) {
+    assert.ok(
+      evidence.includes('https://github.com/f1b0-gh/tell/blob/' + metadata.source_revision + '/' + sourceId),
+    );
+    assert.ok((await readFile('../' + sourceId)).length);
+  }
+  metadata.source_revision = 'main';
+  assert.throws(() => review(bundle), /evidence.md.*source revision/);
+  for (const label of ['Direct proof', 'Replay comparison', 'Empirical study', 'Stale for rules v4'])
+    assert.ok(evidence.includes(label));
+});

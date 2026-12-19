@@ -57,7 +57,7 @@ try {
   if (!closing) {
     app.listen(port, '127.0.0.1');
     await once(app, 'listening');
-    console.log('Tell at http://127.0.0.1:' + app.address().port + '/');
+    console.log('Tell at http://127.0.0.1:' + app.address().port + app.basePath);
   }
 } catch (error) {
   if (!closing) {

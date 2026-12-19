@@ -1,26 +1,10 @@
 // Expose only files from the static build and the same-origin room API.
-import { createHash } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { loadDeployment } from '@astrokjs/astro/deployment';
 import { createServer } from 'node:http';
-import { extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 const dist = fileURLToPath(new URL('./dist/', import.meta.url));
-const types = {
-  '.html': 'text/html',
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.json': 'application/json',
-  '.md': 'text/markdown',
-  '.svg': 'image/svg+xml',
-};
-
-function policy(html) {
-  // Astro emits a short inline bootstrap for its islands. Authorize only those
-  // exact bytes, without allowing arbitrary inline JavaScript.
-  const hashes = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-    .filter(([, content]) => content)
-    .map(([, content]) => "'sha256-" + createHash('sha256').update(content).digest('base64') + "'");
+function policy(scripts) {
+  const hashes = scripts.map((hash) => "'" + hash + "'");
   return [
     "default-src 'self'",
     ["script-src 'self'", ...hashes].join(' '),
@@ -33,28 +17,11 @@ function policy(html) {
   ].join('; ');
 }
 
-async function staticFiles() {
-  const routes = new Map();
-  for (const entry of await readdir(dist, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || entry.name.startsWith('.')) continue;
-    const file = join(entry.parentPath, entry.name);
-    const path = '/' + relative(dist, file).split(sep).join('/');
-    const type = types[extname(file)];
-    if (!type || !(path.endsWith('/index.html') || path.startsWith('/_astro/') || path.startsWith('/okf/')))
-      continue;
-    const body = await readFile(file);
-    const asset = { body, type, csp: policy(type === 'text/html' ? body.toString() : '') };
-    routes.set(path, asset);
-    if (path.endsWith('/index.html')) routes.set(path.slice(0, -'index.html'.length), asset);
-  }
-  if (!routes.has('/') || !routes.has('/okf/manifest.json')) throw Error('Run npm run build first.');
-  return routes;
-}
-
-export async function createFrontend(apiPort) {
-  const routes = await staticFiles();
+export async function createFrontend(apiPort, directory = dist) {
+  const { base, routes } = await loadDeployment(directory);
+  if (!routes.has(base) || !routes.has(base + 'okf/manifest.json')) throw Error('Run npm run build first.');
   const api = 'http://127.0.0.1:' + apiPort + '/api';
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -70,14 +37,15 @@ export async function createFrontend(apiPort) {
     )
       return error(403, 'Local requests only');
     if (req.method === 'GET' || req.method === 'HEAD') {
-      const file = routes.get(req.url.split('?')[0]);
-      if (!file) return error(404, 'Unknown page');
+      const asset = routes.get(req.url.split('?')[0]);
+      if (!asset) return error(404, 'Unknown page');
       res.writeHead(200, {
-        'Content-Type': file.type + '; charset=utf-8',
-        'Content-Security-Policy': file.csp,
-        'Content-Length': file.body.length,
+        'Content-Type':
+          asset.file.mime + (/^(text\/|application\/json)/.test(asset.file.mime) ? '; charset=utf-8' : ''),
+        'Content-Security-Policy': policy(asset.file.scripts),
+        'Content-Length': asset.body.length,
       });
-      return res.end(file.body);
+      return res.end(asset.body);
     }
     if (req.method !== 'POST' || req.url !== '/api') return error(404, 'Unknown route');
     if (
@@ -108,4 +76,5 @@ export async function createFrontend(apiPort) {
       error(503, 'Session unavailable. Retry the same request.');
     }
   });
+  return Object.assign(server, { basePath: base });
 }

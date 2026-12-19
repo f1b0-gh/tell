@@ -1,9 +1,11 @@
+import { createCommandQueue } from '@astrokjs/runtime';
+import { exampleInputs } from '@astrokjs/okf/browser';
 import { modes, packs, units } from './display.js';
 import { boardSvg } from './board.js';
 
 // One owner for requests, retries and navigation. The host supplies the
 // projection. A render only publishes an immutable snapshot for this view.
-export function startSession(root, publish, showDialog, report) {
+export function startSession(root, publish, showDialog, report, examples) {
   const controller = new AbortController();
   const { signal } = controller;
   const $ = (id) => root.querySelector('#' + CSS.escape(id));
@@ -292,39 +294,74 @@ export function startSession(root, publish, showDialog, report) {
     $('notice').textContent = 'Hour ' + view.hour + '. ' + (last?.text || description(focusCell));
     if (phaseChanged && !fresh && op !== 'seek') $('panel').focus();
   }
-  // Reuse the exact envelope on a transport failure. A lost response can mean a
-  // successful order, including one which changed the day or the session token.
-  let queuedSeek, pending;
-  async function post(body) {
+  // This tab has one active seat. Never transfer an ambiguous write to a new seat.
+  const scope = 'active-seat';
+  let queuedSeek,
+    pendingOp,
+    generation = 0;
+  async function transport(bytes, owner) {
     const response = await fetch('/api', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(18000)]),
+      body: bytes,
+      signal: AbortSignal.any([owner, AbortSignal.timeout(18000)]),
     });
-    const data = await response.json();
-    if (body === pending && response.status < 500) pending = null;
-    if (!response.ok) throw new Error(data.error || 'Unable to update the watch.');
-    return data;
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      const status =
+        response.status >= 500 || response.status === 408
+          ? 'uncertain'
+          : response.status === 409
+            ? 'conflict'
+            : 'rejected';
+      return { status, error: new Error(data?.error || 'Unable to update the watch.') };
+    }
+    const value = await response.json();
+    if (!value?.view) throw new Error('Incomplete room response.');
+    return { status: 'accepted', value };
+  }
+  const commands = createCommandQueue({
+    makeRequestId: () => crypto.randomUUID(),
+    encode: (body, requestId) => JSON.stringify({ ...body, requestId }),
+    transport: (_, bytes, owner) => transport(bytes, owner),
+  });
+  async function read(body) {
+    const result = await transport(JSON.stringify(body), signal);
+    if (result.status !== 'accepted') throw result.error;
+    return result.value;
   }
   async function request(op, fields = {}) {
     if (signal.aborted) return;
+    const retry = op === 'retry';
     if (busy) {
       if (op === 'seek') queuedSeek = fields.at;
       return;
     }
-    busy = true;
-    const body =
-      op === 'start' || op === 'join' ? { op } : { op, token: game?.token, revision: game?.revision ?? 0 };
-    if (!['view', 'seek'].includes(op)) body.requestId = crypto.randomUUID();
-    Object.assign(body, fields);
     const open = $('modal').open;
+    if (pendingOp && !retry) {
+      report({ message: 'Recover the previous reply first.', retry: true, dialog: open });
+      return;
+    }
+    if (retry) {
+      if (!pendingOp) return;
+      op = pendingOp;
+    }
+    busy = true;
+    generation++;
+    const body =
+      op === 'start' || op === 'join'
+        ? { op, ...fields }
+        : { op, token: game?.token, revision: game?.revision ?? 0, ...fields };
     try {
-      pending = body;
-      const data = await post(body).catch((error) => {
-        if (pending) return post(body);
-        throw error;
-      });
+      let data;
+      if (op === 'view' || op === 'seek') data = await read(body);
+      else {
+        const response = await (retry ? commands.retry(scope) : commands.submit(scope, body));
+        if (signal.aborted) return;
+        pendingOp = commands.paused(scope) ? op : undefined;
+        if (response.status !== 'accepted') throw response.error ?? new Error('Command cancelled.');
+        data = response.value;
+      }
       if (signal.aborted) return;
       report(null);
       if (open) $('modal').close();
@@ -334,7 +371,8 @@ export function startSession(root, publish, showDialog, report) {
       if (grant) showDialog({ kind: 'grant', title: 'Investigator access', grant });
     } catch (e) {
       if (signal.aborted) return;
-      report({ message: e.message, retry: !!pending, dialog: open && $('modal').open });
+      queuedSeek = undefined;
+      report({ message: e.message, retry: !!pendingOp, dialog: open && $('modal').open });
     } finally {
       busy = false;
       if (queuedSeek != null) {
@@ -346,15 +384,10 @@ export function startSession(root, publish, showDialog, report) {
   }
   function connect() {
     const token = sessionStorage.getItem('tell-seat');
-    const practice = location.hash === '#practice';
-    if (practice) history.replaceState(null, '', '/');
+    const practice = exampleInputs(examples, location.hash);
+    if (practice) history.replaceState(null, '', location.pathname);
     if (token) return request('view', { token });
-    return request('start', {
-      pack: 'valley',
-      mode: 'solo',
-      scenario: 'trail',
-      ...(practice ? { seed: 4 } : {}),
-    });
+    return request('start', practice ?? { pack: 'valley', mode: 'solo', scenario: 'trail' });
   }
   // A background view must never take an order's retry slot or discard a click.
   let polling = false;
@@ -364,7 +397,7 @@ export function startSession(root, publish, showDialog, report) {
     if (
       polling ||
       busy ||
-      pending ||
+      pendingOp ||
       !(partner || delegated) ||
       reviewing() ||
       view.phase === 'Revealed' ||
@@ -372,11 +405,13 @@ export function startSession(root, publish, showDialog, report) {
       $('modal').open
     )
       return;
+    const epoch = generation;
     const prior = game;
     polling = true;
     try {
-      const data = await post({ op: 'view', token: prior.token, revision: prior.revision });
-      if (signal.aborted || busy || pending || game !== prior || $('modal').open) return;
+      const data = await read({ op: 'view', token: prior.token, revision: prior.revision });
+      if (signal.aborted || busy || pendingOp || generation !== epoch || game !== prior || $('modal').open)
+        return;
       report((previous) => (previous?.poll ? null : previous));
       if (
         data.revision !== prior.revision ||
@@ -390,7 +425,8 @@ export function startSession(root, publish, showDialog, report) {
         publish((previous) => ({ ...previous, game }));
       }
     } catch (e) {
-      if (!signal.aborted && !busy && !pending && game === prior) report({ message: e.message, poll: true });
+      if (!signal.aborted && !busy && !pendingOp && generation === epoch && game === prior)
+        report({ message: e.message, poll: true });
     } finally {
       polling = false;
     }
@@ -433,8 +469,7 @@ export function startSession(root, publish, showDialog, report) {
         case 'setup':
           return setup();
         case 'retry':
-          if (pending) return request(pending.op, pending);
-          return;
+          return request('retry');
         case 'dismiss':
           return $('modal').close();
         case 'resume':
@@ -593,6 +628,7 @@ export function startSession(root, publish, showDialog, report) {
   );
   connect();
   return () => {
+    commands.dispose();
     controller.abort();
     clearInterval(timer);
   };

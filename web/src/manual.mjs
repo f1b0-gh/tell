@@ -1,36 +1,37 @@
-// Build-time only. The game and the static handbook share the same reviewed text.
-import { loadSite } from '@astrokjs/okf/site';
+// Build-time only. Both surfaces use the same validated, canonical Markdown.
+import { compileKnowledge } from '@astrokjs/okf/site';
 import { createMarkdownProcessor } from '@astrojs/markdown-remark';
+import { review } from './publication.mjs';
 
-// New articles also become raw downloads. Review additions explicitly.
-const published = new Set([
-  'guide',
-  'actions/close',
-  'actions/ranged',
-  'actions/investigate',
-  'climate',
-  'watch',
-  'flares',
-  'practice',
-]);
-
-export async function manual() {
-  const { documents, bundle } = await loadSite({ root: 'knowledge', strictLinks: true });
-  if (bundle.warnings.length || bundle.assets.size) {
-    throw new Error('Expected only validated Markdown in knowledge/. ' + bundle.warnings.join('\n'));
-  }
+export async function manual(base) {
   const renderer = await createMarkdownProcessor();
-  const articles = {};
-  for (const { id, title, description, body, url, sourceUrl, metadata } of documents) {
-    if (!published.has(id)) throw new Error('Unreviewed guide article ' + id);
-    if (id.startsWith('actions/') && id !== 'actions/' + metadata.command?.toLowerCase()) {
-      throw new Error('Command and guide path disagree for ' + id);
-    }
-    const { code } = await renderer.render(body);
-    articles[id] = { title, description, url, sourceUrl, html: code };
-  }
-  for (const id of published) {
-    if (!articles[id]) throw new Error('Missing guide article ' + id);
+  return compileKnowledge({
+    root: 'knowledge',
+    base,
+    strictLinks: true,
+    policy: review,
+    render: async (source) => (await renderer.render(source)).code,
+  });
+}
+
+export async function helpArticles(guide) {
+  const articles = [];
+  for (const [id, doc] of guide) {
+    if (id === 'practice' || id === 'evidence') continue;
+    const supplemental = ['watch', 'flares', 'climate'].includes(id);
+    articles.push({
+      topic: id,
+      title: doc.title,
+      url: doc.url,
+      versions: doc.metadata.rules_versions,
+      locale: doc.metadata.locale,
+      requires: doc.metadata.requires ?? [],
+      html: await doc.render({
+        heading: supplemental || id === 'actions/close',
+        separateLinks: true,
+        ...(id === 'actions/close' ? { section: 'why-this-risk' } : {}),
+      }),
+    });
   }
   return articles;
 }

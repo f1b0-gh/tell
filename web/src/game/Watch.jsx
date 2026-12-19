@@ -279,8 +279,8 @@ function SessionError(props) {
           <>
             {error.message}
             {error.retry && <button data-do="retry">Retry</button>}
-            {!props.dialog && <button data-do="live">Reconnect</button>}
-            {!props.dialog && !error.poll && <button data-do="setup">New game</button>}
+            {!props.dialog && !error.retry && <button data-do="live">Reconnect</button>}
+            {!props.dialog && !error.poll && !error.retry && <button data-do="setup">New game</button>}
           </>
         )}
       </Show>
@@ -302,6 +302,7 @@ export default function Watch(props) {
         modal.showModal();
       },
       report,
+      props.examples,
     ),
   );
   return (
@@ -329,7 +330,9 @@ export default function Watch(props) {
         onClose={() => {
           if (!modal.open) {
             show(null);
-            report((previous) => (previous?.dialog ? null : previous));
+            report((previous) =>
+              previous?.dialog ? (previous.retry ? { ...previous, dialog: false } : null) : previous,
+            );
           }
         }}
       >

@@ -1,4 +1,6 @@
 ---
+locale: en
+rules_versions: [4]
 type: Guide
 title: Field guide
 description: Protect five settlements, keep your crew fit and identify the causes of the incidents you saw.
@@ -22,3 +24,5 @@ After containment, [investigate](actions/investigate.md) under Cases. At dusk, v
 ## Controls
 
 Use arrow keys on the map, Home for the post, and Enter for orders. Choose any cell by coordinate under Orders. Select Tell to switch games. In Solo, rewind the timeline and branch to compare strategies in a separate room.
+
+[How we check the rules](evidence.md)

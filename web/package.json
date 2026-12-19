@@ -2,7 +2,9 @@
   "name": "tell-web",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24 <25" },
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "build": "astro build",
     "start": "node server.mjs",
@@ -11,11 +13,12 @@
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.9",
-    "@astrokjs/astro": "0.1.0-beta.1",
-    "@astrokjs/okf": "0.1.0-beta.1",
+    "@astrokjs/astro": "file:vendor/astrokjs-astro-0.1.0-beta.1.tgz",
+    "@astrokjs/okf": "file:vendor/astrokjs-okf-0.1.0-beta.1.tgz",
     "@solidjs/web": "2.0.5",
     "astro": "7.4.13",
-    "solid-js": "2.0.5"
+    "solid-js": "2.0.5",
+    "@astrokjs/runtime": "file:vendor/astrokjs-runtime-0.1.0-beta.1.tgz"
   },
   "devDependencies": {
     "@solidjs/compiler": "2.0.4",

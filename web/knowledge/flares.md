@@ -1,4 +1,7 @@
 ---
+locale: en
+rules_versions: [4]
+requires: [flares]
 type: Mechanic
 title: Flare-ups
 description: Find the threatened site and protect it before the end of the indicated hour.

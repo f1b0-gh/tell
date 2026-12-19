@@ -1,3 +1,4 @@
+import { resolveArticle } from '@astrokjs/okf/browser';
 import { createSignal } from 'solid-js';
 import { icon, modes, packs, scenarios } from './display.js';
 
@@ -89,29 +90,46 @@ function Setup(props) {
 
 function Guide(props) {
   const room = props.data.game;
-  const article = props.articles[props.data.article];
   const general = props.data.article === 'guide';
-  // Keep the seat and selection in this tab. The handbook opens independently.
-  const text = (entry) => entry.html.replaceAll('<a href=', '<a target="_blank" rel="noopener" href=');
+  const context = {
+    version: room.rulesVersion,
+    locale: 'en',
+    capabilities: [
+      ...(room.pack === 'climate' ? ['climate'] : []),
+      ...(room.view.spot_chance ? ['flares'] : []),
+      ...(room.view.briefing ? ['watch'] : []),
+    ],
+  };
+  const find = (id) => resolveArticle(props.articles, id, context);
+  const article = find(props.data.article);
+  if (!article)
+    return (
+      <p>
+        Guidance is unavailable for this rules version. You can continue playing or reviewing the timeline.
+      </p>
+    );
+  const climate = find('climate'),
+    flares = find('flares'),
+    watch = find('watch');
   return (
     <>
-      <div class="rule" innerHTML={text(article).replace(/^<h1\b[^>]*>.*?<\/h1>/, '')} />
-      {general && room.pack === 'climate' && (
+      <div class="rule" innerHTML={article.html} />
+      {general && climate && (
         <>
-          <div class="rule" innerHTML={text(props.articles.climate)} />
+          <div class="rule" innerHTML={climate.html} />
           <p>Current severity is {room.severity} of 3.</p>
         </>
       )}
-      {general && !!room.view.spot_chance && (
+      {general && flares && (
         <>
-          <div class="rule" innerHTML={text(props.articles.flares)} />
+          <div class="rule" innerHTML={flares.html} />
           <p>
             The opening flare chance is {props.data.opening}%. Later cases have a {room.view.spot_chance}%
             chance.
           </p>
         </>
       )}
-      {general && !!room.view.briefing && <div class="rule" innerHTML={text(props.articles.watch)} />}
+      {general && watch && <div class="rule" innerHTML={watch.html} />}
       <a class="read" href={article.url} target="_blank" rel="noopener">
         Open the full guide ↗
       </a>
@@ -130,7 +148,9 @@ export default function Dialog(props) {
     <>
       <div class="row spread">
         <h2 id="dialog-title">
-          {props.data.kind === 'guide' ? props.articles[props.data.article].title : props.data.title}
+          {props.data.kind === 'guide'
+            ? (props.articles.find((a) => a.topic === props.data.article)?.title ?? 'Field guide')
+            : props.data.title}
         </h2>
         <button data-do="dismiss" class="plain" aria-label="Close dialog" innerHTML={icon('x')} />
       </div>

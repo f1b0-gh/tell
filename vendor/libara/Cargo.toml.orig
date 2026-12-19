@@ -3,10 +3,15 @@ name = "libara"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "Deterministic comparisons of finite adversarial risk forecasts"
+description = "Finite adversarial risk forecasts, decisions and games"
+repository = "https://github.com/f1b0-gh/libara"
+readme = "README.md"
 
 [workspace]
 resolver = "3"
+
+[features]
+simulation = []
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -1,4 +1,5 @@
-//! One-step risk comparisons over a common, exhaustive set of outcomes.
+//! Finite risk comparisons, belief updates and bounded adversarial games.
+//! The one-step comparison uses a common, exhaustive set of outcomes.
 //! The caller supplies both forecasts, including any response to an intervention.
 //! Policy costs and outcome losses use the same integer unit per event.
 //!
@@ -20,6 +21,13 @@ use core::fmt;
 
 mod weights;
 pub use weights::{WeightError, WeightedLoss, weighted_loss};
+mod inference;
+pub use inference::*;
+pub mod game;
+pub mod resistance;
+pub mod sequential;
+#[cfg(feature = "simulation")]
+pub mod simulation;
 
 /// One basis point represents one event in ten thousand.
 pub const TOTAL_BP: u16 = 10_000;

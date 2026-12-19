@@ -1,0 +1,24 @@
+# Tell local practice agent
+
+Run the loopback server with `python3 tools/serve.py`. Start `python3 tools/agent.py` as a stdio MCP server in the same checkout. Both accept `--port`. Each adapter process holds a single seat in memory. Give an agent only the protocol connection. A local operator with file access can read the private database.
+
+## Tools
+
+- `new_game` starts a solo day. Optional arguments are `pack`, `scenario` and a training `seed`. Choose valley, wildfire, network, frontier, planet or test-basin. Choose trail, mystery, rescue or quiet.
+- `join` takes the second co-op seat with a single-use `invite`. The two players share observations and take turns. Observe again when your partner has played.
+- `observe` returns the public board, deck of observations, sorted action menu, timeline and revision. A cell is actionable using a current sighting, which has the same hour as the view. Terrain and barriers persist between hours.
+- `act` takes `revision` and one `command`. Copy the complete JSON value from an action. Use a unique string `requestId` for retries. A stale revision or rejected action spends nothing. There are at most five paid orders each hour. The free `"EndHour"` resolves new incidents, spread, safety and post damage. Crew safety dominates survival, settlement losses, terrain loss and attribution in that order.
+- `report_beliefs` takes `revision`, `presence`, `origins` and optionally `profile`. Submit once at a revision before the result. Presence is ordered absent, present. Give one origin vector per observed case in handle order, with natural, accidental and hostile probabilities. The profile vector is absent, opportunist, demonstrative, targeted and infiltrated. Each vector sums to 10,000 nonnegative integer basis points.
+- `read_manual` returns this page. Only the public action preview and observations are available. The human forecast and suggested patrol effects are omitted.
+
+The first incident is innocent. Quiet permits only its spread. Rescue adds weather and accidental starts. Mystery and Trail can have an opponent. Containment in Trail gives a weak clue. Paid investigation of a handled case gives an independent clue and in Trail two possible home zones. A hostile case includes the real home. An innocent case yields a random pair. Patrolling one zone can divert attacks elsewhere.
+
+## Ballot and evaluation
+
+In the Ballot phase, send the following command shape. Use exactly one call per observed case. Allowed guesses are `Natural`, `Accidental`, `Hostile` and `null` for unsure.
+
+```json
+{"Ballot":{"present":true,"calls":["Accidental",null]}}
+```
+
+Only after lock does the adapter return scores for previous forecasts. Each score is the sum of squared deviations from a one-hot truth in basis points. Divide by 100,000,000 for the Brier score. Lower is better. These self-selected reports are unranked, kept only for this process and cleared on a new seat. Tool replies never include the private seed, journal or bearer token.

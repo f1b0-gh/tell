@@ -1,9 +1,11 @@
 """Loopback-only Tell server. Rust owns every rule and the public projection."""
+
 import argparse
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import socket
@@ -13,13 +15,23 @@ import threading
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = {"/": "index.html", "/index.html": "index.html",
-         "/app.js": "app.js", "/style.css": "style.css"}
+PAGES = {
+    "/": "index.html",
+    "/index.html": "index.html",
+    "/app.js": "app.js",
+    "/style.css": "style.css",
+}
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
 OPERATIONS = {
-    "start": {"mode", "pack", "scenario", "seed"}, "join": {"invite"},
-    "order": {"command"}, "auto": {"policy"}, "advance": set(),
-    "seek": {"at"}, "branch": {"at"}, "next": set(), "view": set(),
+    "start": {"mode", "pack", "scenario", "seed"},
+    "join": {"invite"},
+    "order": {"command"},
+    "auto": {"policy"},
+    "advance": set(),
+    "seek": {"at"},
+    "branch": {"at"},
+    "next": set(),
+    "view": set(),
 }
 READS = {"view", "seek"}
 LIMIT = 16 * 1024
@@ -32,7 +44,9 @@ class Refused(Exception):
 
 
 def encode(obj):
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return json.dumps(
+        obj, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode()
 
 
 def unique(items):
@@ -60,7 +74,9 @@ def validate(data):
     if op not in OPERATIONS or data.keys() - (allowed | OPERATIONS[op]):
         raise Refused("Unknown operation or field")
     for field in ("at", "seed", "revision"):
-        if field in data and (type(data[field]) is not int or not 0 <= data[field] < 2**64):
+        if field in data and (
+            type(data[field]) is not int or not 0 <= data[field] < 2**64
+        ):
             raise Refused("Invalid numeric field")
     if "requestId" in data:
         require_str(data, "requestId")
@@ -68,7 +84,9 @@ def validate(data):
 
 
 def invoke(engine, payload):
-    proc = subprocess.run([engine], input=encode(payload), capture_output=True, timeout=15)
+    proc = subprocess.run(
+        [engine], input=encode(payload), capture_output=True, timeout=15
+    )
     if proc.returncode:
         raise Refused("Engine unavailable", 503)
     result = json.loads(proc.stdout)
@@ -80,8 +98,9 @@ def invoke(engine, payload):
 def insert(db, room):
     invite = secrets.token_urlsafe(16) if room["mode"] == "coop" else None
     token = secrets.token_urlsafe(32)
-    rid = db.execute("INSERT INTO rooms(state,invite) VALUES(?,?)",
-                     (encode(room), invite)).lastrowid
+    rid = db.execute(
+        "INSERT INTO rooms(state,invite) VALUES(?,?)", (encode(room), invite)
+    ).lastrowid
     db.execute("INSERT INTO seats VALUES(?,?,0)", (token, rid))
     return rid, token, invite
 
@@ -93,13 +112,21 @@ def request(db, engine, data):
     rid, seat, invite = None, 0, None
     key = data.get("requestId")
     # A random request ID also permits a client to retry a lost start/join.
-    scope = token or data.get("invite", "")
-    cache = key is not None and op not in READS and bool(scope)
+    scope = require_str(data, "invite") if op == "join" else token
+    if op == "start" and key is not None:
+        # Without a seat yet, the random key itself grants access to the receipt.
+        if not re.fullmatch(
+            r"[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}",
+            key,
+        ):
+            raise Refused("Use a random UUIDv4 or 16 random bytes as lowercase hex")
+        scope = "start:"
+    cache = key is not None and op not in READS
     if cache:
-        if not isinstance(scope, str):
-            raise Refused("Invalid invitation")
-        row = db.execute("SELECT payload,response FROM receipts WHERE scope=? AND key=?",
-                         (scope, key)).fetchone()
+        row = db.execute(
+            "SELECT payload,response FROM receipts WHERE scope=? AND key=?",
+            (scope, key),
+        ).fetchone()
         if row:
             if row[0] != encode(data):
                 raise Refused("Request ID already used", 409)
@@ -113,7 +140,9 @@ def request(db, engine, data):
     else:
         if op == "join":
             code = require_str(data, "invite")
-            row = db.execute("SELECT id,state FROM rooms WHERE invite=?", (code,)).fetchone()
+            row = db.execute(
+                "SELECT id,state FROM rooms WHERE invite=?", (code,)
+            ).fetchone()
             if not row:
                 raise Refused("Invalid or used invitation", 403)
             rid, raw = row
@@ -122,8 +151,11 @@ def request(db, engine, data):
             db.execute("INSERT INTO seats VALUES(?,?,?)", (token, rid, seat))
             db.execute("UPDATE rooms SET invite=NULL WHERE id=?", (rid,))
         else:
-            row = db.execute("""SELECT r.id,r.state,r.invite,s.seat
-                FROM rooms r JOIN seats s ON r.id=s.room WHERE s.token=?""", (token,)).fetchone()
+            row = db.execute(
+                """SELECT r.id,r.state,r.invite,s.seat
+                FROM rooms r JOIN seats s ON r.id=s.room WHERE s.token=?""",
+                (token,),
+            ).fetchone()
             if not row:
                 raise Refused("Unknown seat", 403)
             rid, raw, invite, seat = row
@@ -146,14 +178,24 @@ def request(db, engine, data):
                 # Invalidate old revisions even if the new day has the same length.
                 new_token = secrets.token_urlsafe(32)
                 db.execute("UPDATE seats SET token=? WHERE token=?", (new_token, token))
+                # Keep only the day transition replayable by the old seat.
+                db.execute("DELETE FROM receipts WHERE scope=?", (token,))
                 token = new_token
-    public.update(token=token, seat=seat, invite=invite if seat == 0 else None,
-                  turn=public["revision"] % 2 if room["mode"] == "coop" else 0)
+    public.update(
+        token=token,
+        seat=seat,
+        invite=invite if seat == 0 else None,
+        turn=public["revision"] % 2 if room["mode"] == "coop" else 0,
+    )
     body = encode(public)
     if cache:
-        db.execute("INSERT INTO receipts VALUES(?,?,?,?)", (scope, key, encode(data),
-                                                             zlib.compress(body)))
-        db.execute("DELETE FROM receipts WHERE rowid <= (SELECT max(rowid) FROM receipts)-4096")
+        db.execute(
+            "INSERT INTO receipts VALUES(?,?,?,?)",
+            (scope, key, encode(data), zlib.compress(body)),
+        )
+        db.execute(
+            "DELETE FROM receipts WHERE rowid <= (SELECT max(rowid) FROM receipts)-4096"
+        )
     return body
 
 
@@ -167,17 +209,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                         "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
+        )
         self.end_headers()
         self.wfile.write(payload)
 
     def valid_host(self):
         host = self.headers.get("Host", "")
-        return (host in (f"127.0.0.1:{self.server.server_port}",
-                         f"localhost:{self.server.server_port}") and
-                self.headers.get("Origin", "http://" + host) == "http://" + host)
+        return (
+            host
+            in (
+                f"127.0.0.1:{self.server.server_port}",
+                f"localhost:{self.server.server_port}",
+            )
+            and self.headers.get("Origin", "http://" + host) == "http://" + host
+        )
 
     def do_GET(self):
         page = PAGES.get(self.path.partition("?")[0])
@@ -191,9 +240,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path != "/api" or not self.valid_host():
                 raise Refused("Local requests only", 403)
-            if (self.headers.get_content_type() != "application/json" or
-                    self.headers.get("Transfer-Encoding") or
-                    len(self.headers.get_all("Content-Length", [])) != 1):
+            if (
+                self.headers.get_content_type() != "application/json"
+                or self.headers.get("Transfer-Encoding")
+                or len(self.headers.get_all("Content-Length", [])) != 1
+            ):
                 raise Refused("Expected a JSON body")
             size = int(self.headers["Content-Length"])
             if not 0 < size <= LIMIT:
@@ -208,11 +259,14 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError, UnicodeError):
             self.send(400, encode({"error": "Invalid JSON request"}))
         except (sqlite3.Error, subprocess.TimeoutExpired, OSError):
-            self.send(503, encode({"error": "Session unavailable. Retry the same request."}))
+            self.send(
+                503, encode({"error": "Session unavailable. Retry the same request."})
+            )
 
 
 class Server(ThreadingHTTPServer):
     daemon_threads = False
+
     def __init__(self, port, db, engine):
         self.db = db
         self.engine = engine
@@ -223,12 +277,14 @@ class Server(ThreadingHTTPServer):
         if not self.slots.acquire(False):
             self.shutdown_request(sock)
             return
+
         # The absolute transport deadline also covers clients that stop reading.
         def expire():
             try:
                 sock.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
+
         timer = threading.Timer(35, expire)
         timer.daemon = True
         timer.start()
@@ -271,9 +327,14 @@ def main():
     parser.add_argument("--engine", type=Path)
     args = parser.parse_args()
     if args.engine is None:
-        subprocess.run(["cargo", "build", "--release", "--locked", "--bin", "table"],
-                       cwd=ROOT, check=True)
-        args.engine = Path(os.environ.get("CARGO_TARGET_DIR", ROOT/"target")) / "release/table"
+        subprocess.run(
+            ["cargo", "build", "--release", "--locked", "--bin", "table"],
+            cwd=ROOT,
+            check=True,
+        )
+        args.engine = (
+            Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release/table"
+        )
     with local(args.db, args.engine.resolve(strict=True), args.port) as httpd:
         print(f"Tell at http://127.0.0.1:{httpd.server_port}/", flush=True)
         try:

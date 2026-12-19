@@ -1,0 +1,11 @@
+{
+  "name": "tell-web",
+  "private": true,
+  "scripts": {
+    "build": "node --check app.js && node --check tests/play.cjs",
+    "test:e2e": "node tests/play.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.58.2"
+  }
+}

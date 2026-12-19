@@ -1,0 +1,279 @@
+// Run with npm run test:e2e. The local SQLite database is unique to this run.
+// No fixture injects hidden state into the browser.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const {join,resolve} = require('node:path');
+const {spawn} = require('node:child_process');
+const {once} = require('node:events');
+const {chromium} = require('playwright-core');
+
+const root = resolve(__dirname, '../..');
+const engine = process.env.TELL_ENGINE || join(process.env.CARGO_TARGET_DIR || join(root,'target'),'release/table');
+const chrome = process.env.CHROME || ['/usr/bin/google-chrome','/usr/bin/chromium'].find(f => fs.existsSync(f));
+const failures = [];
+const button = (p,name) => p.locator('[data-do="' + name + '"]');
+const press = (p,name) => button(p,name).click();
+const tab = (p,name) => p.locator('[data-tab="' + name + '"]').click();
+const pick = (p,name) => p.locator('[data-kind="' + name + '"]').click();
+
+async function openPage(browser, url) {
+  const p = await browser.newPage({viewport:{width:1440,height:900},hasTouch:true});
+  p.setDefaultTimeout(15000);
+  p.on('pageerror',e => failures.push(e.message));
+  p.on('request',req => {
+    if (!req.url().startsWith(url) && !req.url().startsWith('data:')) failures.push('External resource');
+  });
+  p.on('response',async r => {
+    if (!r.url().endsWith('/api')) return;
+    if (!r.ok()) failures.push('HTTP ' + r.status());
+    const d = await r.json().catch(() => null);
+    if (!d?.view) return;
+    try {
+      assert(!('room' in d || 'seed' in d));
+      if (d.view.phase !== 'Revealed' || d.outcome?.sealed) {
+        assert(!d.outcome || !('roots' in d.outcome || 'home' in d.outcome));
+        assert(d.history.length === 0);
+        assert(d.summary.every(s => !('presence_correct' in s || 'correct' in s)));
+        assert(!JSON.stringify(d).match(/"(profile|seed|roots|decisions|draw|weights)":/));
+      }
+    } catch (e) { failures.push(e.message); }
+  });
+  await p.goto(url);
+  await p.waitForSelector('#cell-84');
+  return p;
+}
+async function send(p,op,fn) {
+  const response = p.waitForResponse(r => r.url().endsWith('/api') && r.request().postDataJSON().op === op);
+  await fn();
+  const data = await (await response).json();
+  assert(!data.error,data.error);
+  await p.locator('#head[data-step="' + data.at + '"]').waitFor();
+  return data;
+}
+async function start(p,mode,scenario,seed,pack='valley') {
+  await p.getByRole('button',{name:'New game and session settings'}).click();
+  await p.selectOption('[name=pack]',pack);
+  await p.selectOption('#mode',mode);
+  if (mode !== 'campaign') await p.selectOption('#scenario',scenario);
+  await p.locator('#new summary').click();
+  await p.fill('[name=seed]',String(seed));
+  const result = await send(p,'start',() => p.click('#new button'));
+  await p.waitForSelector('dialog',{state:'hidden'});
+  return result;
+}
+const command = (p,k) => send(p,'order',() => press(p,k));
+async function vote(p) {
+  await p.selectOption('[name=present]','no');
+  await p.locator('[name=calls]').first().selectOption('Natural');
+  return send(p,'order',() => p.click('#ballot button'));
+}
+
+async function layout(p) {
+  assert.equal(await p.locator('.site').count(),127);
+  for (const [width,height] of [[1440,900],[1280,720],[390,844],[320,640]]) {
+    await p.setViewportSize({width,height});
+    const {x,y,width:w,height:h} = await p.locator('[data-kind=Ranged]').boundingBox();
+    assert(x>=0 && x+w<=width && y+h<=height && h>=44,'Response at ' + width);
+    assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await p.setViewportSize({width:390,height:844});
+  await button(p,'zoom-in').tap();
+  await button(p,'zoom-reset').tap();
+  await p.locator('#cell-84').tap();
+  const commit = await button(p,'commit').boundingBox();
+  assert(commit.y + commit.height <= 844 && commit.height >= 44);
+  await p.locator('#cell-84').focus();
+  await p.keyboard.press('ArrowDown');
+  assert.equal(await p.locator('#site').inputValue(),'85');
+  await p.keyboard.press('ArrowUp');
+  await p.keyboard.press('Enter');
+  assert(await p.locator('#site').evaluate(el => el === document.activeElement));
+  await press(p,'incidents');
+  await press(p,'locate');
+  await tab(p,'cases');
+  assert.match(await p.locator('#panel').innerText(),/Origin estimate/);
+  const ax = await p.locator('body').ariaSnapshot();
+  assert(!/Actual cause|What happened|Opponent was based|\bseed\b/i.test(ax));
+  await tab(p,'agent');
+  await p.locator('.aids').uncheck();
+  await tab(p,'cases');
+  assert(!/Origin estimate/.test(await p.locator('#panel').innerText()));
+  await tab(p,'agent');
+  await p.locator('.aids').check();
+  await p.selectOption('#policy','saved');
+  const step = await send(p,'auto',() => press(p,'auto'));
+  assert.equal(step.at,1);
+  assert(!step.events[0].command.Investigate);
+  await p.selectOption('#policy','mixed');
+  await p.setViewportSize({width:1280,height:720});
+}
+async function quiet(p) {
+  await start(p,'solo','quiet',20);
+  assert.match(await p.locator('.preview').innerText(),/75%/);
+  await pick(p,'Close');
+  assert.match(await p.locator('.preview').innerText(),/injury risk/);
+  // Drop the first successful response after commit. Retry must carry the same ID.
+  const retries = [];
+  await p.route('**/api', async route => {
+    const data = route.request().postDataJSON();
+    retries.push(data.requestId);
+    if (retries.length !== 1) return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await button(p,'commit').dblclick();
+  await p.waitForSelector('[data-kind=Investigate]');
+  await p.unroute('**/api');
+  assert(retries[0] && retries.length===2 && retries[0]===retries[1]);
+  const result = await command(p,'commit');
+  assert.equal(result.view.close,3);
+  assert.equal(result.revision,2);
+  assert(result.view.cases[0].clue);
+  await pick(p,'Patrol');
+  assert(await p.locator('[fill="url(#patrolled)"]').count()>0);
+  await command(p,'commit');
+  await command(p,'end');
+  assert.match(await p.locator('#cell-84').getAttribute('aria-label'),/Hour 1/);
+  await send(p,'view',() => p.reload());
+  const dusk = await send(p,'advance',() => press(p,'advance'));
+  assert.equal(dusk.view.phase,'Ballot');
+  assert(!dusk.outcome);
+  const report = await vote(p);
+  assert(report.outcome.score.survived);
+  await p.getByText('What happened').waitFor();
+  const dawn = await send(p,'seek',() => press(p,'replay'));
+  assert.equal(dawn.at,0);
+  assert(await button(p,'commit').isDisabled());
+  await send(p,'seek',() => p.locator('#scrub').press('ArrowRight'));
+  const fork = await send(p,'branch',() => press(p,'branch'));
+  assert.notEqual(fork.token,report.token);
+  assert.equal(fork.revision,1);
+  assert(!fork.outcome);
+  assert(await button(p,'commit').isEnabled());
+  await p.selectOption('#site','85');
+  await pick(p,'Deploy');
+  const sent = await command(p,'commit');
+  assert.equal(sent.view.units[0].position.At,85);
+  assert.match(await p.locator('.preview').innerText(),/endurance/);
+  const seen = await command(p,'commit');
+  assert.equal(seen.view.seen[85].hour,1);
+  await p.locator('#cell-85').click();
+  await pick(p,'Prevent');
+  const protectedSite = await command(p,'commit');
+  assert(protectedSite.view.barriers[85]);
+  await tab(p,'crew');
+  await pick(p,'Recall');
+  await command(p,'commit');
+  await command(p,'end');
+  await tab(p,'crew');
+  await pick(p,'Resupply');
+  const refilled = await command(p,'commit');
+  assert.equal(refilled.view.units[0].endurance,8);
+}
+async function loss(p) {
+  let data = await start(p,'solo','trail',0);
+  while (data.view.phase === 'Playing') {
+    data = await command(p,'end');
+    if (data.view.phase === 'Playing' && data.view.crew.some(c => !c.fit)) {
+      await tab(p,'crew');
+      assert.match(await p.locator('#panel').innerText(),/Out/);
+      await tab(p,'orders');
+    }
+  }
+  assert(data.view.hour < 12);
+  const report = await vote(p);
+  assert(!report.outcome.score.survived);
+  await p.getByText('Defeat',{exact:true}).waitFor();
+}
+async function coop(p,q) {
+  await start(p,'coop','trail',1);
+  const invite = await p.locator('.coop input').inputValue();
+  await press(q,'setup');
+  await q.fill('[name=invite]',invite);
+  const second = await send(q,'join',() => q.click('#join button'));
+  assert.equal(second.seat,1);
+  await q.waitForSelector('dialog',{state:'hidden'});
+  assert(await button(q,'commit').isDisabled());
+  await tab(p,'agent');
+  const move = await send(p,'auto',() => press(p,'auto'));
+  assert.equal(move.turn,1);
+  await q.waitForSelector('#head[data-step="1"]');
+  assert(await button(q,'end').isEnabled());
+  await command(q,'end');
+  await p.waitForSelector('#head[data-step="2"]');
+  assert(await button(p,'end').isEnabled());
+}
+async function campaign(p) {
+  let d = await start(p,'campaign','trail',0);
+  for (let day=1;day<=3;day++) {
+    // Accelerate uneventful orders through the same public endpoint as Agent.
+    while (d.view.phase === 'Playing') {
+      d = await p.evaluate(async ({token,revision}) => (await fetch('/api',{
+        method:'POST', headers:{'content-type':'application/json'},
+        body:JSON.stringify({op:'auto',policy:'mixed',token,revision,requestId:crypto.randomUUID()})
+      })).json(),{token:d.token,revision:d.revision});
+    }
+    await send(p,'view',() => p.reload());
+    d = await vote(p);
+    if (day<3) {
+      assert(d.outcome.sealed);
+      await p.getByText(/stays sealed/).waitFor();
+      d = await send(p,'next',() => press(p,'next'));
+      assert.equal(d.day,day+1);
+    }
+  }
+  assert.equal(d.summary.length,3);
+  await p.getByText('What happened').waitFor();
+}
+
+async function run(url,browser) {
+  const p = await openPage(browser,url);
+  await layout(p);
+  console.log('Keyboard, accessibility and responsive layout passed');
+  await quiet(p);
+  await loss(p);
+  console.log('Retry, debrief, replay and early loss passed');
+  for (const pack of ['network','frontier','planet','wildfire','test-basin']) {
+    await start(p,'solo','trail',0,pack);
+    assert.equal(await p.locator('body').getAttribute('data-pack'),pack);
+  }
+  await campaign(p);
+  console.log('Pack selection and campaign passed');
+  const q = await openPage(browser,url);
+  await coop(p,q);
+  assert.deepEqual(failures,[]);
+  console.log('Tell browser checks passed');
+}
+
+async function main() {
+  assert(fs.existsSync(engine),'Build table --release or set TELL_ENGINE.');
+  const tmp = fs.mkdtempSync(join(os.tmpdir(),'tell-ui-'));
+  console.log('Temporary browser database in',tmp);
+  const serve = spawn('python3',['-B','-u','-c',`
+from pathlib import Path
+import sys
+sys.path.insert(0,"tools")
+import serve
+with serve.local(Path(sys.argv[1]),Path(sys.argv[2]),0) as s:
+    print(s.server_port)
+    s.serve_forever()
+`,join(tmp,'test.sqlite'),resolve(engine)],{cwd:root,stdio:['ignore','pipe','inherit']});
+  let browser;
+  try {
+    const [port] = await Promise.race([
+      once(serve.stdout,'data'),
+      once(serve,'exit').then(() => { throw Error('Could not start Tell'); })
+    ]);
+    browser = await chromium.launch({executablePath:chrome});
+    await run('http://127.0.0.1:' + String(port).trim() + '/',browser);
+  } finally {
+    await browser?.close();
+    if (serve.exitCode === null && serve.signalCode === null) {
+      serve.kill();
+      await once(serve,'exit');
+    }
+    fs.rmSync(tmp,{recursive:true});
+  }
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });

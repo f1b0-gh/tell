@@ -1,4 +1,5 @@
 """Live loopback checks with a real, temporary SQLite store and Rust engine."""
+
 import concurrent.futures
 import json
 import os
@@ -15,6 +16,7 @@ import serve
 class RoomTest(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory(prefix="tell-rooms-")
+        print("Temporary rooms", work.name)
         self.addCleanup(work.cleanup)
         self.db = Path(work.name) / "rooms.sqlite"
         self.engine = Path(os.environ["TELL_ENGINE"])
@@ -36,15 +38,29 @@ class RoomTest(unittest.TestCase):
 
     def post(self, op, **args):
         data = json.dumps(dict(op=op, **args)).encode()
-        req = urllib.request.Request(self.url + "/api", data, {"Content-Type": "application/json"})
+        req = urllib.request.Request(
+            self.url + "/api", data, {"Content-Type": "application/json"}
+        )
         with urllib.request.urlopen(req, timeout=15) as result:
             return json.load(result)
 
+    def test_lost_start_receipt(self):
+        key = "cbd67c34-a305-4d70-87f6-766160231dae"
+        first = self.post("start", requestId=key)
+        retry = self.post("start", requestId=key)
+        self.assertEqual(first["token"], retry["token"])
+        with self.assertRaises(HTTPError):
+            self.post("start", requestId=key, mode="coop")
+
     def test_receipt_recovery_and_branch(self):
-        first = self.post("start", seed=20, mode="solo", pack="valley", scenario="trail")
+        first = self.post(
+            "start", seed=20, mode="solo", pack="valley", scenario="trail"
+        )
         self.assertNotIn("room", first)
         token = first["token"]
-        action = dict(token=token, requestId="retry", revision=0, command={"Close": [84, 0, 85]})
+        action = dict(
+            token=token, requestId="retry", revision=0, command={"Close": [84, 0, 85]}
+        )
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             a, b = list(pool.map(lambda _: self.post("order", **action), range(2)))
         self.assertEqual(a, b)
@@ -53,12 +69,16 @@ class RoomTest(unittest.TestCase):
         self.stop()
         self.start()
         self.assertEqual(self.post("order", **action), a)
-        for change in [dict(command="EndHour"),dict(requestId="late"),dict(token="garbage")]:
+        for change in [
+            dict(command="EndHour"),
+            dict(requestId="late"),
+            dict(token="garbage"),
+        ]:
             with self.assertRaises(HTTPError):
                 self.post("order", **(action | change))
-        fork = self.post("branch",token=token,revision=1,at=0)
+        fork = self.post("branch", token=token, revision=1, at=0)
         self.assertNotEqual(fork["token"], token)
-        self.assertEqual(self.post("view",token=token)["revision"],1)
+        self.assertEqual(self.post("view", token=token)["revision"], 1)
 
     def test_campaign_remains_sealed_until_last_vote(self):
         day = self.post("start", mode="campaign", seed=10)
@@ -74,40 +94,47 @@ class RoomTest(unittest.TestCase):
             self.assertEqual(day["history"], [])
 
     def test_coop_and_denials(self):
-        a = self.post("start",mode="coop",scenario="trail",pack="valley")
-        b = self.post("join",invite=a["invite"])
-        self.assertNotEqual(a["token"],b["token"])
-        self.assertEqual(b["seat"],1)
+        a = self.post("start", mode="coop", scenario="trail", pack="valley")
+        b = self.post("join", invite=a["invite"])
+        self.assertNotEqual(a["token"], b["token"])
+        self.assertEqual(b["seat"], 1)
         with self.assertRaises(HTTPError):
-            self.post("join",invite=a["invite"])
+            self.post("join", invite=a["invite"])
         with self.assertRaises(HTTPError):
-            self.post("order",token=b["token"],revision=0,command="EndHour")
-        move = self.post("auto",policy="mixed",token=a["token"],revision=0)
-        self.assertEqual(move["turn"],1)
-        self.assertEqual(self.post("view", token=b["token"])["view"],move["view"])
-        self.assertEqual(self.post("order",token=b["token"],revision=1,command="EndHour")["turn"],0)
+            self.post("order", token=b["token"], revision=0, command="EndHour")
+        move = self.post("auto", policy="mixed", token=a["token"], revision=0)
+        self.assertEqual(move["turn"], 1)
+        self.assertEqual(self.post("view", token=b["token"])["view"], move["view"])
+        self.assertEqual(
+            self.post("order", token=b["token"], revision=1, command="EndHour")["turn"],
+            0,
+        )
         with self.assertRaises(HTTPError):
-            self.post("advance",token=a["token"],revision=2)
+            self.post("advance", token=a["token"], revision=2)
         with self.assertRaises(HTTPError):
-            self.post("view",token=a["token"],room={})
+            self.post("view", token=a["token"], room={})
         for path in ["/local/", "/../Cargo.toml", "/.tell/rooms.sqlite"]:
             with self.assertRaises(HTTPError):
-                urllib.request.urlopen(self.url+path,timeout=5)
+                urllib.request.urlopen(self.url + path, timeout=5)
 
     def test_advance_and_origin(self):
-        a = self.post("start",scenario="quiet",seed=3)
-        token=a["token"]
+        a = self.post("start", scenario="quiet", seed=3)
+        token = a["token"]
         with self.assertRaises(HTTPError):
-            self.post("advance",token=token,revision=0)
-        self.post("order",token=token,revision=0,command={"Close":[84,0,85]})
-        self.post("order",token=token,revision=1,command={"Investigate":0})
-        end=self.post("advance",token=token,revision=2)
-        self.assertEqual(end["view"]["phase"],"Ballot")
+            self.post("advance", token=token, revision=0)
+        self.post("order", token=token, revision=0, command={"Close": [84, 0, 85]})
+        self.post("order", token=token, revision=1, command={"Investigate": 0})
+        end = self.post("advance", token=token, revision=2)
+        self.assertEqual(end["view"]["phase"], "Ballot")
         self.assertIsNone(end["outcome"])
-        req=urllib.request.Request(self.url+"/api",b'{}',{"Origin":"https://unrelated.invalid","Content-Type":"application/json"})
+        req = urllib.request.Request(
+            self.url + "/api",
+            b"{}",
+            {"Origin": "https://unrelated.invalid", "Content-Type": "application/json"},
+        )
         with self.assertRaises(HTTPError):
-            urllib.request.urlopen(req,timeout=5)
+            urllib.request.urlopen(req, timeout=5)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     unittest.main()

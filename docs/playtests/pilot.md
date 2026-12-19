@@ -1,0 +1,50 @@
+# Tell first-player pilot
+
+This is a facilitator script. Human sessions have yet to run. The deterministic checks below exercise the engine and do not count as player observations.
+
+## What to learn
+
+Can a new player contain a fire, learn from a clue and explain the difference between an incident’s origin and an opponent’s presence? Does the clue change a later defence or only an answer at dusk?
+
+Invite eight first-time players for two short sessions each. Allow 15–20 minutes per session. Explain that participation is optional, ask before taking notes and let people stop at any point. Record a participant code instead of a name. Keep the answer key, session tokens and practice seeds out of sight during play.
+
+## Setup
+
+Start the local browser game from the repository root with `python3 tools/serve.py`. Use a fresh browser session per participant. Under **Tell**, select **Val d’Arven**, **Solo**, **Trail**, then expand **Practice seed**. Under **Field guide**, turn off tips and estimates for the first session. Turn them on for the second session. Keep the device and input method constant within a pair. Ask participants to play without using Agent.
+
+| Participant codes | Session one | Session two |
+| --- | --- | --- |
+| 01–02 | 0 | 2 |
+| 03–04 | 2 | 0 |
+| 05–06 | 4 | 2 |
+| 07–08 | 2 | 4 |
+
+### Facilitator check before recruitment
+
+In a separate session, use **Close** at I3 with the head scout approaching from I4, then **Investigate** case 0. Spend no further orders. End each hour, lock a ballot and check the debrief. The following controls were checked with those exact commands on the valley Trail rules. Repeat this check if the pack, rules or random streams change.
+
+| Seed | Opening and paid clue | Opponent in this control |
+| --- | --- | --- |
+| 0 | Natural, weather signs | Absent |
+| 2 | Accidental, weather signs | Targeted, hostile starts in hours 3 and 7 |
+| 4 | Accidental, physical trace | Infiltrated, no hostile starts |
+
+A participant can change later events. Use their actual debrief to classify the run. The opening is always innocent. Its clue can inform the case vote but does not update the presence estimate. Probe a later case when possible. A day without an eligible later decision is a finding worth recording.
+
+## Read aloud
+
+> You run a watch for twelve hours. Protect your crew and the five settlements. At the end you’ll be asked what caused each incident you saw and whether an opponent was present. Play as you normally would. Please tell me what you’re considering as you go.
+
+1. Let the player find the current incident and compare responses. Note whether they notice supplies, injury risk, a possible second roll and the order cost. Record the first point of confusion and any request for help.
+2. Before a containment or investigation that can yield a clue, ask “Which order would you take next, where, and why?” Record the exact plan. Ask again once the clue is visible, before any new action. Ask “What, if anything, changed your mind?” Let the player decline to investigate.
+3. Record an actual follow-up order separately from the stated intention. Note time pressure, lack of orders, inability to see the target and any change in the board that could explain the choice.
+4. At dusk, leave time for the participant to vote and explore the result. Note spontaneous use of Timeline or branching before prompting. Ask “What do you think happened here?” and “Could the first incident have been an accident even if someone was acting against you later?”
+5. If stuck, ask what they are trying to do. After a second request or a clear impasse, offer one concrete hint and record it as a facilitator rescue. Record where a player chose to stop, even if they did not reach a ballot.
+
+## Record and review
+
+Keep one row per session with participant code, session number, build, seed, device, input method, aids, final hour, completion, rescues, abandonment reason, casualties, settlements lost, lost value, observed and missed cases, presence call, actual presence, actual hostile activity, explanation in the player’s words and unprompted debrief use.
+
+Keep one row per decision with participant code, session, hour, case, clue type, orders remaining, intended action and reason before and after the clue, actual next action, competing explanations and whether another defence was feasible. Count each opportunity once. Separate changes to a tactical order from changes only to a ballot. Record missing opportunities explicitly.
+
+Predeclare three diagnostic targets. At least six of eight should complete the first session without facilitator rescue, five of eight should explain a plausible evidence-driven change in either session, and six of eight should distinguish an innocent incident from an absent opponent. Report the counts and the number who saw an eligible clue with a later decision. Review every abandonment. A lucky result alone does not establish a good decision. Since aids always come second, practice and assistance cannot be separated by this study. Compare tactical benefit separately using the [paired experiment](../superpowers/plans/2026-12-19-tell.md#the-balance-experiment).

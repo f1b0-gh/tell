@@ -297,3 +297,38 @@ fn v1_draw_vector() {
     .map(|domain| d.roll(domain, 3, 17, 23, 10000));
     assert_eq!(draws, [9891, 2424, 1970, 7419, 456]);
 }
+#[test]
+fn dawn_and_recurrence_have_distinct_clue_addresses() {
+    let p = valley();
+    // First-hour environmental recurrence at the dawn location has the same hour stamp.
+    let id = p.opening;
+    let seed = (0..1000)
+        .find(|&seed| {
+            let d = rng::Dice::new(seed);
+            d.roll(rng::Domain::Clue, 1, id, 0, 100) < 60
+                && d.roll(rng::Domain::Clue, 1, id, 1, 100) >= 60
+        })
+        .unwrap();
+    let mut g = Game::new(
+        &p,
+        Setup {
+            seed,
+            scenario: Scenario::Quiet,
+        },
+    );
+    g.s.roots[0].origin = Origin::Natural;
+    let clear = Close(id, 0, cell("I4").unwrap());
+    g = g.step(&clear).unwrap();
+    g.s.ignite(id, Origin::Natural);
+    g.s.hour = 2;
+    g.s.see(id);
+    g = g
+        .step(&Close(id, 1, cell("I4").unwrap()))
+        .unwrap()
+        .step(&Investigate(0))
+        .unwrap()
+        .step(&Investigate(1))
+        .unwrap();
+    assert_eq!(g.s.cases[0].clue, Some(Clue::Weather));
+    assert_ne!(g.s.cases[1].clue, Some(Clue::Weather));
+}

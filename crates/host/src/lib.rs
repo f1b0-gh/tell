@@ -45,3 +45,5 @@ pub fn scenario(s: &str) -> Result<tell_sim::Scenario, &'static str> {
         _ => Err("scenario must be quiet, rescue or mystery"),
     }
 }
+mod forecast;
+pub use forecast::{Forecast, estimate, forecast};

@@ -19,42 +19,15 @@ impl Policy {
         }
     }
 }
-/// Normalize public weights, distributing ties in stable class order.
-pub fn estimate(weights: [u32; 3]) -> Option<[u16; 3]> {
-    let w = weights.map(u64::from);
-    let total = w.iter().sum::<u64>();
-    if total == 0 {
-        return None;
-    }
-    let mut out = w.map(|n| ((n * 10000) / total) as u16);
-    let left = 10000 - out.iter().sum::<u16>();
-    let mut ids = [0, 1, 2];
-    ids.sort_by_key(|&i| std::cmp::Reverse(w[i] * 10000 % total));
-    for &i in ids.iter().take(usize::from(left)) {
-        out[i] += 1
-    }
-    Some(out)
-}
-pub fn evidence(view: &PlayerView<'_>, clue: Clue) -> [u32; 3] {
-    let mut w = view
-        .pack
-        .rules()
-        .clues
-        .map(|row| u32::from(row[clue as usize]));
-    if view.scenario != Scenario::Mystery {
-        w[2] = 0
-    }
-    w
-}
 /// Only public information enters a policy. Blind pays for the same clues but discards them.
 pub fn decide(view: &PlayerView<'_>, policy: Policy) -> Command {
     let informed = policy == Policy::Mixed;
     let investigate = matches!(policy, Policy::Mixed | Policy::Blind);
-    let pick = |c: &CaseView| -> Origin {
+    let pick = |(h, c): (usize, &CaseView)| -> Origin {
         let Some(clue) = c.clue.filter(|_| informed) else {
             return Origin::Natural;
         };
-        let [n, a, h] = evidence(view, clue);
+        let [n, a, h] = crate::forecast::likelihood(view, h, Some(clue));
         if h > n.max(a) {
             Origin::Hostile
         } else if a > n {
@@ -63,11 +36,25 @@ pub fn decide(view: &PlayerView<'_>, policy: Policy) -> Command {
             Origin::Natural
         }
     };
-    let suspect = view.cases.iter().find(|c| pick(c) == Origin::Hostile);
+    let suspect = view
+        .cases
+        .iter()
+        .enumerate()
+        .find(|&c| pick(c) == Origin::Hostile)
+        .map(|(_, c)| c);
     if view.phase == Phase::Ballot {
         return Ballot {
-            present: suspect.is_some(),
-            calls: view.cases.iter().map(|c| Some(pick(c))).collect(),
+            present: if investigate {
+                crate::forecast::presence(view, informed) > 5000
+            } else {
+                false
+            },
+            calls: view
+                .cases
+                .iter()
+                .enumerate()
+                .map(|c| Some(pick(c)))
+                .collect(),
         };
     }
     if view.orders == 0 || policy == Policy::Wait {
@@ -155,22 +142,52 @@ pub enum RunError {
     Replay(#[from] ReplayError),
     #[error("invariant failed: {0}")]
     Invariant(&'static str),
+    #[error("first failing command prefix {prefix:?}: {source}")]
+    Prefix {
+        prefix: Vec<Command>,
+        #[source]
+        source: Box<RunError>,
+    },
 }
 pub fn play(pack: &Pack, setup: Setup, policy: Policy) -> Result<Session<'_>, RunError> {
+    run_checked(pack, setup, policy, &mut Audit::default())
+}
+pub fn run_checked<'p>(
+    pack: &'p Pack,
+    setup: Setup,
+    policy: Policy,
+    audit: &mut Audit,
+) -> Result<Session<'p>, RunError> {
     let mut session = Session::new(pack, setup)?;
+    let mut prefix = Vec::new();
     while session.game().result().is_none() {
-        if session.journal().entries.len() >= 73 {
-            return Err(RunError::Invariant("too many commands"));
-        }
         let view = session.view();
         let cmd = decide(&view, policy);
+        prefix.push(cmd.clone());
         let old = session.game().clone();
-        if old.step(&Investigate(usize::MAX)).is_ok() {
-            return Err(RunError::Invariant("invalid command accepted"));
+        let result = (|| -> Result<(), RunError> {
+            if prefix.len() > 73 {
+                return Err(RunError::Invariant("too many commands"));
+            }
+            let invalid = match prefix.len() % 3 {
+                0 => Investigate(usize::MAX),
+                1 => Ranged(SIZE),
+                _ => Deploy(usize::MAX, 0),
+            };
+            if old.step(&invalid).is_ok() {
+                return Err(RunError::Invariant("invalid command accepted"));
+            }
+            session.submit(cmd.clone())?;
+            audit
+                .check(&old, session.game(), &cmd)
+                .map_err(RunError::Invariant)
+        })();
+        if let Err(source) = result {
+            return Err(RunError::Prefix {
+                prefix,
+                source: Box::new(source),
+            });
         }
-        session.submit(cmd.clone())?;
-        old.verify_next(session.game(), &cmd)
-            .map_err(RunError::Invariant)?;
     }
     Ok(session)
 }

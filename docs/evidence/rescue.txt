@@ -1,0 +1,7 @@
+valley wait games=1000 survived=11 casualties=3982 loss=30818 clues=0 commands=8888 present=0 starts=[458, 600, 0] spread=47002 unused=28884 quiet=1 paired=8888
+valley response games=1000 survived=910 casualties=759 loss=7955 clues=0 commands=46065 present=0 starts=[754, 895, 0] spread=16457 unused=22885 quiet=7557 paired=12832
+valley mixed games=1000 survived=924 casualties=705 loss=7975 clues=2184 commands=48314 present=0 starts=[754, 886, 0] spread=15701 unused=20871 quiet=7567 paired=12863
+test-basin wait games=1000 survived=420 casualties=2826 loss=33268 clues=0 commands=11460 present=0 starts=[662, 901, 0] spread=37956 unused=42962 quiet=88 paired=11460
+test-basin response games=1000 survived=988 casualties=289 loss=6758 clues=0 commands=46704 present=0 starts=[827, 1058, 0] spread=10127 unused=24083 quiet=7129 paired=12975
+test-basin mixed games=1000 survived=990 casualties=282 loss=6736 clues=2193 commands=49136 present=0 starts=[829, 1051, 0] spread=9801 unused=21730 quiet=7125 paired=12976
+Verified 6000 full replays and all transition checks.

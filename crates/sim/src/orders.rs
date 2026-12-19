@@ -78,7 +78,14 @@ impl Game<'_> {
             Investigate(h) => {
                 let root = &s.roots[s.handles[h]];
                 let [a, b, _] = self.pack.data.clues[root.origin as usize];
-                let n = self.dice.roll(Domain::Clue, root.hour, root.cell, 0, 100);
+                // Dawn and an end-of-hour-one recurrence may share cell and hour.
+                // Keep the address independent of unrelated roots elsewhere.
+                let recurrence = usize::from(
+                    s.handles[h] != 0 && root.hour == 1 && root.cell == self.pack.opening,
+                );
+                let n = self
+                    .dice
+                    .roll(Domain::Clue, root.hour, root.cell, recurrence, 100);
                 s.cases[h].clue = Some(if n < u32::from(a) {
                     Clue::Weather
                 } else if n < u32::from(a + b) {

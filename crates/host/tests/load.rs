@@ -44,3 +44,29 @@ fn malformed() {
     assert!(decode(data.replacen('{', "{\"severity\":1,", 1).as_bytes()).is_err());
     assert!(decode(&vec![0; 65537]).is_err());
 }
+#[test]
+fn no_inaccessible_home() {
+    let p = builtin("valley").unwrap();
+    let mut raw = p.rules().clone();
+    // Remove access in just the centre zone, retaining a traversable settlement.
+    raw.terrain.push(Terrain {
+        name: "closed".into(),
+        access: 0,
+        value: 1,
+        sensitivity: 1,
+        traversable: true,
+    });
+    let mut labels = raw.map.join("").into_bytes();
+    for (i, t) in p.cells().iter().enumerate() {
+        if t.zone == 0 {
+            labels[i] = b'7'
+        }
+    }
+    let mut offset = 0;
+    for row in &mut raw.map {
+        let end = offset + row.len();
+        *row = String::from_utf8(labels[offset..end].to_vec()).unwrap();
+        offset = end
+    }
+    assert!(validate(raw).is_err());
+}

@@ -17,7 +17,7 @@ const ORDERS: &str = "Use cell names like I3. Scouts 0,1 and lookout 2. Roles 0.
   deploy UNIT CELL   move UNIT CELL    observe UNIT    recall UNIT    resupply UNIT
   ranged CELL        close CELL ROLE STAGING_CELL      prevent CELL   post CELL
   patrol ZONE        investigate CASE  end             auto           quit
-  info CELL          preview ORDER     map             help
+  info CELL          preview ORDER     forecast     map             help
 Respond to a current ! fire. Investigate a handled case once. Use end to advance time.";
 fn order(words: &[&str]) -> Option<Command> {
     let n = |s: &str| s.parse::<usize>().ok();
@@ -62,7 +62,7 @@ fn ballot(words: &[&str]) -> Option<Command> {
     })
 }
 fn map(v: &PlayerView<'_>) {
-    println!("        A   B   C   D   E   F   G   H   I   J   K   L   M");
+    println!("      A   B   C   D   E   F   G   H   I   J   K   L   M");
     for r in 1..=13 {
         print!("{r:>2}  ");
         for col in b'A'..=b'M' {
@@ -86,6 +86,35 @@ fn map(v: &PlayerView<'_>) {
     }
     println!(
         "P post   S scout   ! intensity   # barrier   xx lost   . clear   ~ stale   ? unknown"
+    );
+}
+fn percent(bp: u16) -> String {
+    format!("{}.{:02}%", bp / 100, bp % 100)
+}
+fn show_forecast(v: &PlayerView<'_>) {
+    let f = forecast(v);
+    println!(
+        "Estimated presence {}  •  absent {}  •  present but idle {}",
+        percent(f.present),
+        percent(f.absent),
+        percent(f.wait)
+    );
+    println!(
+        "Next attack by zone (0–4)   {}",
+        f.zone.map(percent).join("   ")
+    );
+    for (id, values) in f.origins.iter().enumerate() {
+        let [n, a, h] = values.map(percent);
+        println!("Case {id}   natural {n}   accident {a}   hostile {h}");
+    }
+    if !f.mismatches.is_empty() {
+        println!(
+            "Evidence outside the model. Prior retained for cases {:?}",
+            f.mismatches
+        );
+    }
+    println!(
+        "Approximation from public rates and clues. Unknown cells are treated as clear. Cooldown is unknown."
     );
 }
 fn status(v: &PlayerView<'_>) {
@@ -112,11 +141,23 @@ fn status(v: &PlayerView<'_>) {
         print!("S{i} {pos} ({})  ", u.endurance);
     }
     println!(
-        "\nVisibility {:?}   Reports {:?}   Fit/fatigue {:?}",
+        "\nVisibility by zone   {:?}   •   fatigue by role   {}",
         v.visibility,
-        v.reports,
-        v.crew.map(|c| if c.fit { Some(c.fatigue) } else { None })
+        v.crew
+            .map(|c| if !c.fit {
+                "out".into()
+            } else if c.committed {
+                format!("{}*", c.fatigue)
+            } else {
+                c.fatigue.to_string()
+            })
+            .join("  ")
     );
+    for (z, &reported) in v.reports.iter().enumerate() {
+        if reported {
+            println!("New disturbance reported near a settlement in zone {z}.")
+        }
+    }
     for id in 0..SIZE {
         if let Some(Occupancy::Fire(h, n)) = v.current(id) {
             println!(
@@ -129,10 +170,7 @@ fn status(v: &PlayerView<'_>) {
     for (h, c) in v.cases.iter().enumerate() {
         print!("Case {h}  {} at hour {}  ", label(c.first), c.spotted);
         if let Some(clue) = c.clue {
-            println!(
-                "{clue:?}   evidence weights N/A/H {:?} (equal prior)",
-                estimate(evidence(v, clue))
-            );
+            println!("Clue {clue:?}");
         } else if c.handled {
             println!("ready to investigate")
         } else {
@@ -144,7 +182,9 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
     println!("{ORDERS}");
     match s.view().scenario {
         Scenario::Mystery => {
-            println!("One third of days have no opponent. A fire can be innocent on any day.")
+            println!(
+                "One third of days have no opponent. The opening incident is natural or accidental. Later starts can be hostile."
+            )
         }
         _ => println!("Training day without an opponent."),
     }
@@ -154,7 +194,7 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
         status(&v);
         if v.phase == Phase::Ballot {
             println!(
-                "Dusk. vote yes|no (opponent present?) then {} guesses in case order: n natural, a accident, h hostile, ? unsure.",
+                "Day over. vote yes|no (opponent present?) then {} guesses in case order: n natural, a accident, h hostile, ? unsure.",
                 v.cases.len()
             );
         }
@@ -168,6 +208,10 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
         let w: Vec<_> = line.split_whitespace().collect();
         let cmd = match w.as_slice() {
             ["quit"] => break,
+            ["forecast"] => {
+                show_forecast(&v);
+                continue;
+            }
             ["map"] => {
                 map(&v);
                 continue;
@@ -179,15 +223,36 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
             ["info", c] => {
                 if let Some(id) = cell(c) {
                     let t = &v.pack.cells()[id];
+                    let land = &v.pack.rules().terrain[t.terrain];
                     println!(
-                        "{} zone {}  {:?}  {:?}  neighbours {:?}  links {:?}",
+                        "{}  {}  zone {}  value {}  sensitivity {}  access {}",
                         label(id),
+                        land.name,
                         t.zone,
-                        v.pack.terrain(id),
-                        v.seen[id],
-                        t.near.iter().copied().map(label).collect::<Vec<_>>(),
-                        t.links.iter().copied().map(label).collect::<Vec<_>>()
+                        land.value,
+                        land.sensitivity,
+                        land.access
                     );
+                    println!(
+                        "Neighbours {}   Passes {}",
+                        t.near
+                            .iter()
+                            .copied()
+                            .map(label)
+                            .collect::<Vec<_>>()
+                            .join(" "),
+                        t.links
+                            .iter()
+                            .copied()
+                            .map(label)
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    );
+                    if let Some(obs) = v.seen[id] {
+                        println!("Hour {}   {:?}", obs.hour, obs.state)
+                    } else {
+                        println!("Unobserved")
+                    }
                 } else {
                     println!("Invalid cell")
                 }
@@ -195,7 +260,22 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
             }
             ["preview", rest @ ..] => {
                 if let Some(c) = order(rest) {
-                    println!("{:?}", v.preview(&c))
+                    match v.preview(&c) {
+                        Err(err) => println!("Unavailable · {err}"),
+                        Ok(p) => {
+                            print!("1 order   zone {} +{} visibility", p.zone, p.signal);
+                            if let Some(n) = p.success {
+                                print!("   {n}% success")
+                            }
+                            if let Some(n) = p.injury {
+                                print!("   {n}% injury")
+                            }
+                            if let Some(n) = p.shift {
+                                print!("   {n}% second risk if still fit after wind shifts")
+                            }
+                            println!();
+                        }
+                    }
                 } else {
                     println!("{ORDERS}")
                 }
@@ -217,10 +297,23 @@ fn interactive(s: &mut Session<'_>) -> Result<(), Box<dyn Error>> {
 }
 
 fn debrief(r: &Outcome) {
+    let score = r.score;
     println!(
-        "Debrief  |  {}  |  {:?}",
-        if r.score.survived { "Held" } else { "Defeat" },
-        r.score
+        "Debrief  |  {}  |  {} casualties, {} settlements lost, {} value lost",
+        if score.survived { "Held" } else { "Defeat" },
+        score.casualties,
+        score.settlements,
+        score.loss
+    );
+    println!(
+        "Correct attributions {}/{}   Opponent call {}",
+        score.correct,
+        r.observed.len(),
+        if score.presence_correct {
+            "correct"
+        } else {
+            "incorrect"
+        }
     );
     match r.home {
         Some(z) => println!("Opportunist based in zone {z}"),

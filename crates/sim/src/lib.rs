@@ -23,3 +23,6 @@ pub use journal::*;
 
 #[cfg(feature = "formal")]
 pub mod formal;
+
+mod audit;
+pub use audit::Audit;

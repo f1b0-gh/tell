@@ -89,6 +89,14 @@ pub struct Pack {
     digest: String,
 }
 impl Pack {
+    pub fn connected_zones(&self, home: usize, zone: usize) -> bool {
+        self.connected
+            .get(home)
+            .and_then(|row| row.get(zone))
+            .copied()
+            .unwrap_or(false)
+    }
+
     pub fn digest(&self) -> &str {
         &self.digest
     }
@@ -218,7 +226,7 @@ pub fn validate(mut raw: RawPack) -> Result<Pack, PackError> {
     if (0..ZONES).any(|z| {
         !tiles
             .iter()
-            .any(|t| connected[z][t.zone] && raw.terrain[t.terrain].access > 0)
+            .any(|t| t.zone == z && raw.terrain[t.terrain].access > 0)
     }) {
         return Err(Field("terrain.access"));
     }

@@ -8,7 +8,7 @@ doesn't measure how often injuries happen across seeds.
 ## Repeat the checks
 
 Follow the [browser setup](../README.md#verify-the-rules) and run these commands from
-Tell's root with Node 24, Chrome or Chromium and Rust's `wasm32-wasip1` target installed.
+Tell's root with Node 26 LTS, Chrome or Chromium and Rust's `wasm32-wasip1` target installed.
 
 ```sh
 npm ci --prefix web --ignore-scripts

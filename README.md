@@ -4,7 +4,7 @@ Defend five settlements through a twelve-hour day. Spend limited orders on scout
 
 ## Play in the browser
 
-Use Node 24 with npm, [uv](https://docs.astral.sh/uv/) for the room API and [rustup](https://rustup.rs/) for Rust. From the repository root, install the locked packages and build the Astrok frontend once. Rebuild after changing the engine, packs, game interface or field guide.
+Use Node 26 LTS with npm, [uv](https://docs.astral.sh/uv/) for the room API and [rustup](https://rustup.rs/) for Rust. From the repository root, install the locked packages and build the Astrok frontend once. Rebuild after changing the engine, packs, game interface or field guide.
 
 ```sh
 npm ci --prefix web --ignore-scripts
@@ -15,7 +15,7 @@ npm --prefix web start
 
 On subsequent runs use `npm --prefix web start`. This starts the frontend and launches the local API through uv. The first launch installs [Python dependencies](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml). Use `npm --prefix web start -- --port 8860` for another port.
 
-The [web project](web/package.json) installs seven Astrok packages at `0.1.0-beta.2` directly from npm. The [lockfile](web/package-lock.json) pins their registry URLs and integrity checksums. Install development dependencies too. The guide checks practice evidence at build time with `@astrokjs/testing`.
+The [web project](web/package.json) installs seven Astrok packages at `0.2.0-beta.1` directly from npm. The [lockfile](web/package-lock.json) pins their registry URLs and integrity checksums. Install development dependencies too. The guide checks practice evidence at build time with `@astrokjs/testing`.
 
 The same Rust engine runs on the room server and in the offline solo game. The interface and guide use Astro and Solid 2. See [how the layers fit together](docs/layers.md#browser-and-field-guide).
 
@@ -134,7 +134,7 @@ Open [How we check the rules](http://127.0.0.1:8859/evidence/) to follow the res
 
 The [executable lesson](docs/executable-lessons.md) checks two previews in Chromium and native Rust. CI repeats both examples. When the article or an implementation input changes, the next guide build withholds the checked answer until a fresh lo-spec run confirms it.
 
-For the browser suite, build the release engine and the frontend. Use Node 24 and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
+For the browser suite, build the release engine and the frontend. Use Node 26 LTS and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
 
 The site tests also build a [Rust static host fixture](crates/host/examples/static_manifest.rs) and compare it with the Node launcher on a prefixed build. Both use the same deployment manifest. The fixture accepts trusted, local test builds and serves static files only.
 

@@ -1,0 +1,18 @@
+// One authorizer per authenticated solo grant. Hours are game time.
+permit(principal is Tell::Delegate,
+       action in [Tell::Action::"Read", Tell::Action::"Investigate"],
+       resource is Tell::Room)
+when {
+    context.input.playing && !context.input.revoked &&
+    context.input.hour >= 3 && context.input.hour <= 5
+};
+
+// Only successful investigations produce committed events.
+forbid(principal, action == Tell::Action::"Investigate", resource)
+when temporal {
+    exists (n: Long). (
+        (count for (r: Long). where
+            formerly within 1d Tell::Action::"Investigate"::committed{revision: r}
+        ) == n && n >= 2
+    )
+};

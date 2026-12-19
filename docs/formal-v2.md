@@ -4,11 +4,11 @@ Tell checks the mechanics in three ways. Lean proves properties of an executable
 
 ## Run locally
 
-From the repository root, use the pinned toolchains and Python 3.10 or later.
+From the repository root, use the pinned toolchains and uv.
 
 ```sh
 cargo test --locked -p tell-sim --features formal formal::tests
-python3 tools/oracle/compare.py --seeds 8
+uv run --locked python tools/oracle/compare.py --seeds 8
 (cd lean && lake env lean Check.lean)
 ```
 

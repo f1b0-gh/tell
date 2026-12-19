@@ -284,6 +284,41 @@ async function campaign(p, seed, days) {
   assert.match(await p.locator('#panel details').first().innerText(),/No flare|Site occupied|Barrier stopped a flare|New front ignited/);
 }
 
+async function delegate(p) {
+  const solo = await start(p,'solo','quiet',20);
+  if (!process.env.TELL_PDP) {
+    await tab(p,'agent');
+    assert.equal(await button(p,'delegate').count(),0);
+    return;
+  }
+  await pick(p,'Close');
+  await command(p,'commit');
+  await command(p,'end');
+  await command(p,'end');
+  await tab(p,'agent');
+  const grant = await send(p,'delegate',() => press(p,'delegate'));
+  const field = p.getByLabel('Private investigator token');
+  await field.waitFor();
+  assert.equal(await field.inputValue(),grant.delegateToken);
+  assert.notEqual(grant.delegateToken,solo.token);
+  assert.equal(await p.evaluate(() => JSON.stringify(sessionStorage).includes('investigator.')),false);
+  await press(p,'dismiss');
+  await field.waitFor({state:'detached'});
+  const api = new URL('/api',p.url()).href;
+  const order = {op:'order', token:grant.delegateToken, revision:grant.revision,
+    command:{Investigate:0}, requestId:'browser-investigation'};
+  const investigation = await p.request.post(api,{data:order});
+  assert.equal(investigation.status(),200);
+  const result = await investigation.json();
+  assert.equal(result.revision,grant.revision+1);
+  // The owner's board should pick up the agent's order without a reload.
+  await p.locator('#head[data-step="' + result.revision + '"]').waitFor();
+  await send(p,'revoke',() => press(p,'revoke'));
+  await p.getByText('Investigator access revoked.').waitFor();
+  assert.equal(await button(p,'delegate').count(),0);
+  assert.equal((await p.request.post(api,{data:order})).status(),403);
+}
+
 async function run(url,browser) {
   const p = await openPage(browser,url);
   await layout(p);
@@ -299,6 +334,7 @@ async function run(url,browser) {
   await campaign(p,0,2);
   await campaign(p,10,3);
   console.log('Pack selection and campaign passed');
+  await delegate(p);
   const q = await openPage(browser,url);
   await coop(p,q);
   assert.deepEqual(failures,[]);
@@ -309,12 +345,12 @@ async function main() {
   assert(fs.existsSync(engine),'Build table --release or set TELL_ENGINE.');
   const tmp = fs.mkdtempSync(join(os.tmpdir(),'tell-ui-'));
   console.log('Temporary browser database in',tmp);
-  const serve = spawn('python3',['-B','-u','-c',`
+  const serve = spawn('uv',['run','--locked','python','-B','-u','-c',`
 from pathlib import Path
-import sys
+import os, sys
 sys.path.insert(0,"tools")
 import serve
-with serve.local(Path(sys.argv[1]),Path(sys.argv[2]),0) as s:
+with serve.local(Path(sys.argv[1]),Path(sys.argv[2]),0,pdp=os.getenv("TELL_PDP")) as s:
     print(s.server_port)
     s.serve_forever()
 `,join(tmp,'test.sqlite'),resolve(engine)],{cwd:root,stdio:['ignore','pipe','inherit']});

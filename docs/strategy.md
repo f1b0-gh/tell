@@ -106,15 +106,15 @@ At level 2, using Ranged first reduced casualties and won more often on both map
 
 ## Reproduction
 
-The study code and production rules are in revision `7d87f3c2bfd9`. Run from the root with Bash, Python 3.10+ and the pinned Rust compiler. The analyzer rejects duplicate, incomplete or unverified groups. The evidence files contain aggregates. No SQLite rooms or private play histories are needed.
+The study code and production rules are in revision `7d87f3c2bfd9`. Run from the root with Bash, uv and the pinned Rust compiler. The analyzer rejects duplicate, incomplete or unverified groups. The evidence files contain aggregates. No SQLite rooms or private play histories are needed.
 
 ```sh
 set -eo pipefail
-python3 -B tools/experiment/test_depth.py
+uv run --locked python -B tools/experiment/test_depth.py
 tools/experiment/depth.sh 60000..62000 | cmp - docs/evidence/depth-v4.jsonl
 for pack in valley test-basin; do
     cargo run --quiet --locked --release --bin experiment -- "$pack" trail 62000..63000 --opening |
-        python3 -B tools/experiment/opening.py 62000..63000
+        uv run --locked python -B tools/experiment/opening.py 62000..63000
 done | cmp - docs/evidence/opening-v4.jsonl
 ```
 

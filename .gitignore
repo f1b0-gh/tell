@@ -8,3 +8,4 @@ __pycache__/
 
 /.tell/
 /lean/rust/.lake/
+/.venv/

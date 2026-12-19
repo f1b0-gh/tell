@@ -87,12 +87,12 @@ set -euo pipefail
   tools/experiment/run.sh 20000..22000
   for pack in wildfire climate; do
     cargo run --quiet --locked --release --bin experiment -- "$pack" trail 30000..30500 |
-      python3 -B tools/experiment/analyze.py 30000..30500
+      uv run --locked python -B tools/experiment/analyze.py 30000..30500
   done
 } | cmp - docs/evidence/balance-v3.jsonl
 for pack in wildfire climate; do
   cargo run --quiet --locked --release --bin experiment -- "$pack" trail 40000..42000 |
-    python3 -B tools/experiment/analyze.py 40000..42000
+    uv run --locked python -B tools/experiment/analyze.py 40000..42000
 done | cmp - docs/evidence/maps-v3.jsonl
 cargo run --quiet --locked --release --bin dst -- --scenario trail --seeds 0..100 \
   --packs valley,test-basin --policies wait,retreat,patrol,prevent,response,mixed |

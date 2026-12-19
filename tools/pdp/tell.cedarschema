@@ -1,0 +1,10 @@
+namespace Tell {
+    entity Delegate;
+    entity Room;
+    type Watch = {hour: Long, playing: Bool, revoked: Bool};
+    action Read, Investigate appliesTo {
+        principal: Delegate,
+        resource: Room,
+        context: {input: Watch}
+    };
+}

@@ -1,18 +1,21 @@
 """Loopback-only Tell server. Rust owns every rule and the public projection."""
 
 import argparse
-from contextlib import closing
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import re
-from pathlib import Path
 import secrets
 import socket
 import sqlite3
 import subprocess
 import threading
 import zlib
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from protocol import INVESTIGATION, REQUEST, unique
+from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = {
@@ -22,18 +25,9 @@ PAGES = {
     "/style.css": "style.css",
 }
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
-OPERATIONS = {
-    "start": {"mode", "pack", "scenario", "seed"},
-    "join": {"invite"},
-    "order": {"command"},
-    "auto": {"policy"},
-    "advance": set(),
-    "seek": {"at"},
-    "branch": {"at"},
-    "next": set(),
-    "view": set(),
-}
 READS = {"view", "seek"}
+GRANT_OPS = {"delegate", "revoke"}
+DELEGATE = "investigator."
 LIMIT = 16 * 1024
 
 
@@ -49,43 +43,9 @@ def encode(obj):
     ).encode()
 
 
-def unique(items):
-    result = dict(items)
-    if len(result) != len(items):
-        raise Refused("Duplicate field")
-    return result
-
-
-def require_str(data, key):
-    value = data.get(key)
-    if not isinstance(value, str) or not 1 <= len(value) <= 128:
-        raise Refused("Missing or invalid " + key)
-    return value
-
-
-def validate(data):
-    if not isinstance(data, dict):
-        raise Refused("Expected a request object")
-    op = require_str(data, "op")
-    allowed = {"op", "requestId"}
-    if op not in ("start", "join"):
-        allowed.update(["token", "revision"])
-        require_str(data, "token")
-    if op not in OPERATIONS or data.keys() - (allowed | OPERATIONS[op]):
-        raise Refused("Unknown operation or field")
-    for field in ("at", "seed", "revision"):
-        if field in data and (
-            type(data[field]) is not int or not 0 <= data[field] < 2**64
-        ):
-            raise Refused("Invalid numeric field")
-    if "requestId" in data:
-        require_str(data, "requestId")
-    return op
-
-
 def invoke(engine, payload):
     proc = subprocess.run(
-        [engine], input=encode(payload), capture_output=True, timeout=15
+        [engine], check=False, input=encode(payload), capture_output=True, timeout=15
     )
     if proc.returncode:
         raise Refused("Engine unavailable", 503)
@@ -105,14 +65,156 @@ def insert(db, room):
     return rid, token, invite
 
 
-def request(db, engine, data):
+def manage_grant(db, op, rid, public):
+    """One grant per solo room. Reissuing the same grant cannot reset its budget."""
+    row = db.execute("SELECT token,revoked FROM grants WHERE room=?", (rid,)).fetchone()
+    view = public["view"]
+    if op == "delegate":
+        if view["phase"] != "Playing" or view["hour"] > 5 or (row and row[1]):
+            raise Refused("Delegation closed", 403)
+        if not row:
+            row = (DELEGATE + secrets.token_urlsafe(32), 0)
+            db.execute("INSERT INTO grants(room,token) VALUES(?,?)", (rid, row[0]))
+        public["delegateToken"] = row[0]
+    if op == "revoke":
+        if not row:
+            raise Refused("No grant", 403)
+        db.execute("UPDATE grants SET revoked=1 WHERE room=?", (rid,))
+    public["delegation"] = (
+        "available" if not row else "revoked" if row[1] or op == "revoke" else "granted"
+    )
+
+
+def investigate(command):
+    try:
+        INVESTIGATION.validate_python(command)
+    except ValidationError:
+        return False
+    return True
+
+
+def rights(pdp, rid, grant, revoked, committed, public):
+    # Only authoritative server inputs cross the worker boundary. No secrets,
+    # player input, seed or private game state are needed for a decision.
+    snapshot = {
+        "room": rid,
+        "grant": grant,
+        "revoked": bool(revoked),
+        "committed": committed,
+        "revision": public["revision"],
+        "playing": public["view"]["phase"] == "Playing",
+        "hour": public["view"]["hour"],
+    }
+    try:
+        result = subprocess.run(
+            [pdp], check=False, input=encode(snapshot), capture_output=True, timeout=5
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise Refused("Policy unavailable", 503) from error
+    if result.returncode or result.stdout not in (
+        b"deny\n",
+        b"read\n",
+        b"investigate\n",
+    ):
+        raise Refused("Policy unavailable", 503)
+    if result.stdout == b"deny\n":
+        raise Refused("Grant inactive", 403)
+    return result.stdout == b"investigate\n"
+
+
+def delegated(db, engine, pdp, data):
+    op = data["op"]
+    if not pdp or op not in ("view", "order"):
+        raise Refused("Operation not delegated", 403)
+    row = db.execute(
+        """SELECT g.id,g.room,g.revoked,r.state FROM grants g
+           JOIN rooms r ON r.id=g.room WHERE g.token=?""",
+        (data["token"],),
+    ).fetchone()
+    if not row:
+        raise Refused("Unknown grant", 403)
+    grant, rid, revoked, raw = row
+    room = json.loads(raw)
+    if room["mode"] != "solo":
+        raise Refused("Solo practice only", 403)
+    committed = [
+        r[0]
+        for r in db.execute(
+            "SELECT revision FROM investigations WHERE grant_id=? ORDER BY revision",
+            (grant,),
+        )
+    ]
+    _, public = invoke(engine, {"op": "view", "room": room})
+    can_act = rights(pdp, rid, grant, revoked, committed, public)
+    if op == "order":
+        command = data.get("command")
+        if not investigate(command):
+            raise Refused("Operation not delegated", 403)
+        key = data.get("requestId")
+        if not key:
+            raise Refused("Missing request ID")
+        # A retry needs current read access even when the last order is spent.
+        prior = db.execute(
+            "SELECT revision,command,response FROM investigations WHERE grant_id=? AND key=?",
+            (grant, key),
+        ).fetchone()
+        if prior:
+            if prior[0] - 1 != data.get("revision") or prior[1] != encode(command):
+                raise Refused("Request ID already used", 409)
+            return zlib.decompress(prior[2])
+        if not can_act:
+            raise Refused("Investigation budget exhausted", 403)
+        if data.get("revision") != public["revision"]:
+            raise Refused("Day changed. Refresh this seat.", 409)
+        room, public = invoke(engine, {"op": "order", "room": room, "command": command})
+        committed.append(public["revision"])
+        can_act = rights(pdp, rid, grant, revoked, committed, public)
+        db.execute("UPDATE rooms SET state=? WHERE id=?", (encode(room), rid))
+
+    # A delegated client never receives the seat token or human strategy aids.
+    reply = {
+        k: public[k]
+        for k in (
+            "mode",
+            "pack",
+            "day",
+            "days",
+            "view",
+            "events",
+            "severity",
+            "cells",
+            "revision",
+            "at",
+            "outcome",
+            "listening",
+        )
+    }
+    reply["actions"] = [
+        a for a in public["actions"] if can_act and investigate(a["command"])
+    ]
+    body = encode(reply)
+    if op == "order":
+        db.execute(
+            "INSERT INTO investigations VALUES(?,?,?,?,?)",
+            (grant, public["revision"], key, encode(command), zlib.compress(body)),
+        )
+    return body
+
+
+def request(db, engine, data, pdp=None):
     """Run inside a write transaction. Any failure rolls back the whole request."""
-    op = validate(data)
+    try:
+        data = REQUEST.validate_python(data)
+    except ValidationError as error:
+        raise Refused("Invalid request fields") from error
+    op = data["op"]
     token = data.get("token", "")
+    if token.startswith(DELEGATE):
+        return delegated(db, engine, pdp, data)
     rid, seat, invite = None, 0, None
     key = data.get("requestId")
     # A random request ID also permits a client to retry a lost start/join.
-    scope = require_str(data, "invite") if op == "join" else token
+    scope = data["invite"] if op == "join" else token
     if op == "start" and key is not None:
         # Without a seat yet, the random key itself grants access to the receipt.
         if not re.fullmatch(
@@ -121,7 +223,7 @@ def request(db, engine, data):
         ):
             raise Refused("Use a random UUIDv4 or 16 random bytes as lowercase hex")
         scope = "start:"
-    cache = key is not None and op not in READS
+    cache = key is not None and op not in READS and op not in GRANT_OPS
     if cache:
         row = db.execute(
             "SELECT payload,response FROM receipts WHERE scope=? AND key=?",
@@ -139,7 +241,7 @@ def request(db, engine, data):
         rid, token, invite = insert(db, room)
     else:
         if op == "join":
-            code = require_str(data, "invite")
+            code = data["invite"]
             row = db.execute(
                 "SELECT id,state FROM rooms WHERE invite=?", (code,)
             ).fetchone()
@@ -161,18 +263,20 @@ def request(db, engine, data):
             rid, raw, invite, seat = row
         room = json.loads(raw)
         revision = len(room["journal"]["entries"])
-        if op not in READS and op != "join":
+        if op in GRANT_OPS and (not pdp or room["mode"] != "solo"):
+            raise Refused("Delegation unavailable", 403)
+        if op not in READS and op not in ("join", "revoke"):
             if data.get("revision") != revision:
                 raise Refused("Day changed. Refresh this seat.", 409)
             if room["mode"] == "coop" and op != "branch" and revision % 2 != seat:
                 raise Refused("Wait for the other seat", 409)
         payload = {k: data[k] for k in ("at", "command", "policy") if k in data}
-        payload.update(op="view" if op == "join" else op, room=room)
+        payload.update(op="view" if op == "join" or op in GRANT_OPS else op, room=room)
         room, public = invoke(engine, payload)
         if op == "branch":
             rid, token, invite = insert(db, room)
             seat = 0
-        elif op not in READS and op != "join":
+        elif op not in READS and op not in GRANT_OPS and op != "join":
             db.execute("UPDATE rooms SET state=? WHERE id=?", (encode(room), rid))
             if op == "next":
                 # Invalidate old revisions even if the new day has the same length.
@@ -181,6 +285,8 @@ def request(db, engine, data):
                 # Keep only the day transition replayable by the old seat.
                 db.execute("DELETE FROM receipts WHERE scope=?", (token,))
                 token = new_token
+    if pdp and room["mode"] == "solo":
+        manage_grant(db, op, rid, public)
     public.update(
         token=token,
         seat=seat,
@@ -252,7 +358,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size), object_pairs_hook=unique)
             with closing(sqlite3.connect(self.server.db, timeout=15)) as db, db:
                 db.execute("BEGIN IMMEDIATE")
-                result = request(db, self.server.engine, data)
+                result = request(db, self.server.engine, data, self.server.pdp)
             self.send(200, result)
         except Refused as e:
             self.send(e.status, encode({"error": str(e)}))
@@ -267,9 +373,10 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, port, db, engine):
+    def __init__(self, port, db, engine, pdp):
         self.db = db
         self.engine = engine
+        self.pdp = pdp
         self.slots = threading.BoundedSemaphore(16)
         super().__init__(("127.0.0.1", port), Handler)
 
@@ -304,7 +411,7 @@ class Server(ThreadingHTTPServer):
             self.slots.release()
 
 
-def local(db, engine, port):
+def local(db, engine, port, pdp=None):
     db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(sqlite3.connect(db)) as conn:
         conn.executescript("""
@@ -314,8 +421,18 @@ def local(db, engine, port):
         CREATE TABLE IF NOT EXISTS receipts(scope TEXT,key TEXT,payload BLOB,response BLOB,
                                            PRIMARY KEY(scope,key));
         """)
+        if pdp:
+            conn.executescript("""
+            CREATE TABLE IF NOT EXISTS grants(
+                id INTEGER PRIMARY KEY, room INTEGER NOT NULL UNIQUE,
+                token TEXT NOT NULL UNIQUE, revoked INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS investigations(
+                grant_id INTEGER NOT NULL, revision INTEGER NOT NULL, key TEXT NOT NULL,
+                command BLOB NOT NULL, response BLOB NOT NULL,
+                PRIMARY KEY(grant_id,revision), UNIQUE(grant_id,key));
+            """)
     db.chmod(0o600)
-    server = Server(port, db, engine)
+    server = Server(port, db, engine, pdp)
     server._timers = {}
     return server
 
@@ -325,6 +442,9 @@ def main():
     parser.add_argument("--db", type=Path, default=ROOT / ".tell" / "rooms.sqlite")
     parser.add_argument("--port", type=int, default=8859)
     parser.add_argument("--engine", type=Path)
+    parser.add_argument(
+        "--pdp", action="store_true", help="Enable local solo investigator grants"
+    )
     args = parser.parse_args()
     if args.engine is None:
         subprocess.run(
@@ -335,7 +455,24 @@ def main():
         args.engine = (
             Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release/table"
         )
-    with local(args.db, args.engine.resolve(strict=True), args.port) as httpd:
+    pdp = None
+    if args.pdp:
+        target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
+        subprocess.run(
+            [
+                "cargo",
+                "build",
+                "--locked",
+                "--manifest-path",
+                "tools/pdp/Cargo.toml",
+                "--target-dir",
+                target,
+            ],
+            cwd=ROOT,
+            check=True,
+        )
+        pdp = (target / "debug/tell-pdp").resolve(strict=True)
+    with local(args.db, args.engine.resolve(strict=True), args.port, pdp) as httpd:
         print(f"Tell at http://127.0.0.1:{httpd.server_port}/", flush=True)
         try:
             httpd.serve_forever()

@@ -7,10 +7,10 @@ The [workspace](../Cargo.toml) pins the path and exact version, and excludes the
 Verify the copy and run its own tests from Tell's root.
 
 ```sh
-python3 tools/check_libara.py
+uv run --locked python tools/check_libara.py
 cargo test --locked --offline --manifest-path vendor/libara/Cargo.toml
 ```
 
-To compare source and tests with a local checkout, run `python3 tools/check_libara.py ../libara`. The comparison skips documentation and normalized manifest metadata. Tell has no dependency on the cyber application.
+To compare source and tests with a local checkout, run `uv run --locked python tools/check_libara.py ../libara`. The comparison skips documentation and normalized manifest metadata. Tell has no dependency on the cyber application.
 
 For an update, verify a newly supplied archive against its upstream digest before extraction into an empty directory. Review the diff, refresh both pins and the file list, run both packages' tests and compare the paired experiments before accepting changes to forecasts. An application linking Tell and libara directly should resolve a single package identity for this dependency.

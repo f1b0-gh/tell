@@ -8,7 +8,9 @@ The same simulation serves Valley, Test Basin, Wildfire, Network, Frontier and C
 | [Reusable mechanics](../crates/mechanics/src/lib.rs) | Resolve [response odds and exposure](../crates/mechanics/src/response.rs), [one-hop propagation and climate](../crates/mechanics/src/propagation.rs), [delayed landings](../crates/mechanics/src/spot.rs), [watch readings](../crates/mechanics/src/briefing.rs), [leads](../crates/mechanics/src/evidence.rs) and [opponent decisions](../crates/mechanics/src/opponent.rs). | Explicit inputs such as a roll, two wind readings or a sequence of weighted targets. The caller supplies graph edges and eligible sources. |
 | [Scenario simulation](../crates/sim/src/lib.rs) and [packs](../packs) | Validate data, choose [day rules](../crates/sim/src/rules.rs), maintain hidden truth, order phases, compute legal player views, carry a campaign and encode the journal. | Validated pack, mode, seed, version and submitted commands. |
 
-[The host](../crates/host/src/lib.rs) loads packs, runs policies and projects authorized results for the browser, terminal and agent. It uses the pinned [libara](../vendor/README.md) for forecasts and loss arithmetic. The lower layers have no dependency on the host. Run `python3 tools/check_layers.py` to check the Cargo dependencies.
+[The host](../crates/host/src/lib.rs) loads packs, runs policies and projects authorized results for the browser, terminal and agent. It uses the pinned [libara](../vendor/README.md) for forecasts and loss arithmetic. The lower layers have no dependency on the host. Run `uv run --locked python tools/check_layers.py` to check the Cargo dependencies.
+
+For [solo delegation](agent.md#delegate-investigations), the local server authenticates the grant and commits the order, spend and receipt together. A [separate Rust workspace](../tools/pdp/Cargo.toml) embeds `lo-pdp` to decide access. The simulation still validates each order. Replaying a game journal requires neither the grant database nor the policy worker.
 
 ## Follow a Close order
 

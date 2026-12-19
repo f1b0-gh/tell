@@ -1,0 +1,16 @@
+64 days, 2017 projected transitions agree. 16 nonzero-risk contacts. Budget, fatigue, collision and origin mutations rejected.
+{'Ballot': 64, 'Close': 41, 'Deploy': 269, 'EndHour': 642, 'Investigate': 42, 'Move': 16, 'MovePost': 16, 'Observe': 466, 'Patrol': 61, 'Prevent': 44, 'Ranged': 183, 'Recall': 16, 'Resupply': 157}
+'Tell.reachable_inv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.lost_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.lost_stays_lost' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.resources_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.clock_monotone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.no_orders' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.progress' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.day_bound' does not depend on any axioms
+'Tell.adversary_pure' depends on axioms: [propext]
+'Tell.choose_eligible' depends on axioms: [propext, Quot.sound]
+'Tell.roots_preserved' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.no_dusk_starts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.replay_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Tell.trace_bound' depends on axioms: [propext, Classical.choice, Quot.sound]

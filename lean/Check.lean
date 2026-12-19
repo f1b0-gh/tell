@@ -13,3 +13,28 @@ import Tell
 #print axioms Tell.no_dusk_starts
 #print axioms Tell.replay_unique
 #print axioms Tell.trace_bound
+
+open Tell
+-- The same shot succeeds at fatigue 79 and misses at 80.
+#guard responseChance (rested [⟨true, 79, false⟩] 0) 1 0 > 65
+#guard responseChance (rested [⟨true, 80, false⟩] 0) 1 0 ≤ 65
+-- A depleted scout can still return. It cannot observe or move again.
+#guard (Scout.active ⟨.At 0, 0⟩) == none
+#guard (Scout.active ⟨.At 0, 1⟩) == some 0
+#print axioms Tell.rejected_unchanged
+#print axioms Tell.public_noninterference
+#print axioms Tell.admissible_noninterference
+#print axioms Tell.offered_is_legal
+#print axioms Tell.ranged_requires_current_fire
+#print axioms Tell.close_requires_crew_and_kit
+#print axioms Tell.endurance_fatigue_bounds
+#print axioms Tell.spread_one_hop
+#print axioms Tell.no_chain
+#print axioms Tell.minimum_winner
+#print axioms Tell.start_priority
+#print axioms Tell.spread_family
+#print axioms Tell.safety_first
+#print axioms Tell.hide_step
+#print axioms Tell.hide_run
+#print axioms Tell.history_noninterference
+#print axioms Tell.spread_result

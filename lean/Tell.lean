@@ -1,1 +1,1 @@
-import Tell.Invariant
+import Tell.Guarantees

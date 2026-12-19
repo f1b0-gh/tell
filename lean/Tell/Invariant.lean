@@ -22,11 +22,7 @@ theorem lost_monotone (s : Snapshot) (i : Input) :
   · exact Nat.le_refl _
   split
   · exact Nat.le_refl _
-  split
-  · apply update_lost
-  split
-  · exact Nat.le_refl _
-  · apply update_lost
+  split <;> apply update_lost
 end Tell
 
 namespace Tell
@@ -43,6 +39,35 @@ theorem update_bound (f : Nat → Nat → Nat) (i : Nat) (xs : List Nat) :
     simp only [update, List.forall_mem_cons]
     exact ⟨by split <;> omega, ih _⟩
 
+def Serviceable (a : Assets) : Prop :=
+  (∀ u ∈ a.units, u.endurance ≤ 8) ∧ (∀ c ∈ a.crew, c.fatigue ≤ 100)
+
+theorem act_serviceable (a : Assets) (cmd : Command) (h : Serviceable a) :
+    Serviceable (actAssets a cmd) := by
+  constructor
+  · intro s hs
+    obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hs
+    have hu := h.1 _ (List.getElem_mem hj)
+    cases cmd <;> simp only [actScout] <;> (try split) <;> simp_all only [Nat.le_refl] <;> omega
+  · intro c hc
+    obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hc
+    exact Nat.min_le_left ..
+
+theorem tick_serviceable (a : Assets) (hurt : List Nat) (reached done : Bool)
+    (h : Serviceable a) : Serviceable (tickAssets a hurt reached done) := by
+  constructor
+  · intro s hs
+    simp only [tickAssets] at hs
+    split at hs
+    · exact h.1 s hs
+    · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hs
+      have bound := h.1 u hu
+      simp only [tickScout]
+      split <;> omega
+  · intro c hc
+    obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hc
+    exact h.2 a.crew[j] (List.getElem_mem hj)
+
 structure Inv (s : Snapshot) : Prop where
   turn : 1 ≤ s.hour ∧ s.hour ≤ 12
   phase : s.phase ≤ 2
@@ -54,6 +79,7 @@ structure Inv (s : Snapshot) : Prop where
   board : ∀ x ∈ s.cells, x ≤ 4
   zones : s.visibility.length = 5
   signal : ∀ v ∈ s.visibility, v ≤ 31
+  serviceable : Serviceable s.assets
 
 theorem action_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (action s i) := by
   constructor
@@ -69,6 +95,7 @@ theorem action_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (action s i) := 
   · intro v hv
     obtain ⟨j, hj, rfl⟩ := List.mem_mapIdx.mp hv
     exact Nat.min_le_left ..
+  · exact act_serviceable _ _ h.serviceable
 
 theorem end_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (endHour s i) := by
   have fit : (endHour s i).fit ≤ s.fit := Nat.le_trans (Nat.sub_le ..) (Nat.sub_le ..)
@@ -91,21 +118,20 @@ theorem end_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (endHour s i) := by
     · intro v hv
       obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hv
       exact Nat.le_trans (Nat.sub_le ..) (h.signal _ hw)
+  · exact tick_serviceable _ _ _ _ h.serviceable
 
 theorem step_inv (s : Snapshot) (i : Input) (h : Inv s) : Inv (step s i) := by
   unfold step
   split
-  · exact ⟨h.turn, Nat.le_refl _, h.budget, h.fit, h.shots, h.kits,
-           h.size, h.board, h.zones, h.signal⟩
-  split
   · exact h
+  split
+  · exact ⟨h.turn, Nat.le_refl _, h.budget, h.fit, h.shots, h.kits,
+           h.size, h.board, h.zones, h.signal, h.serviceable⟩
   split
   · exact end_inv _ _ h
-  split
-  · exact h
   · exact action_inv _ _ h
 
-theorem dawn_inv (opening : Nat) (cause : String) : Inv (dawn opening cause) := by
+theorem dawn_inv (opening : Nat) (cause : Origin) (g : Geometry) : Inv (dawn opening cause g) := by
   constructor
   · simp [dawn]
   · simp [dawn]
@@ -121,14 +147,15 @@ theorem dawn_inv (opening : Nat) (cause : String) : Inv (dawn opening cause) := 
   · intro x hx
     simp [dawn] at hx
     omega
+  · simp [Serviceable, dawn]
 
 inductive Reachable : Snapshot → Prop
-  | init (opening : Nat) (cause : String) : Reachable (dawn opening cause)
+  | init (opening : Nat) (cause : Origin) (g : Geometry) : Reachable (dawn opening cause g)
   | next {s : Snapshot} (prior : Reachable s) (i : Input) : Reachable (step s i)
 
 theorem reachable_inv {s : Snapshot} (h : Reachable s) : Inv s := by
   induction h with
-  | init opening cause => exact dawn_inv opening cause
+  | init opening cause g => exact dawn_inv opening cause g
   | next _ i ih => exact step_inv _ i ih
 
 theorem resources_monotone (s : Snapshot) (i : Input) :
@@ -140,8 +167,6 @@ theorem resources_monotone (s : Snapshot) (i : Input) :
   · simp
   split
   · exact ⟨Nat.sub_le .., Nat.sub_le .., Nat.le_trans (Nat.sub_le ..) (Nat.sub_le ..)⟩
-  split
-  · simp
   · exact ⟨Nat.sub_le .., Nat.sub_le .., Nat.le_refl _⟩
 
 theorem clock_monotone (s : Snapshot) (i : Input) (h : Inv s) :
@@ -154,7 +179,7 @@ theorem clock_monotone (s : Snapshot) (i : Input) (h : Inv s) :
   · simp
   split
   · simp only [endHour]; split <;> omega
-  split <;> simp [action]
+  · simp [action]
 
 -- Beliefs belong to a different principal. The action distribution is a
 -- function of the opponent's projection including the same private draw.
@@ -181,9 +206,14 @@ theorem choose_eligible (signal : List Nat) (draw id : Nat) (cs : List Candidate
     · obtain ⟨d,hd,he,hg⟩ := ih _ h
       exact ⟨d, List.mem_cons_of_mem _ hd, he, hg⟩
 
+theorem rejected_unchanged (s : Snapshot) (i : Input) (reason : Rejection)
+    (h : validate (project s) i.geometry i.command = some reason) : step s i = s := by
+  simp [step, h]
+
 theorem no_orders (s : Snapshot) (i : Input) (a : s.phase = 0)
-    (b : s.orders = 0) (c : i.kind ≠ "EndHour") : step s i = s := by
-  simp [step, a, b, c]
+    (b : s.orders = 0) (c : i.command ≠ .EndHour) : step s i = s := by
+  simp [step, validate, project, a, b, c]
+  split <;> simp
 
 end Tell
 
@@ -208,11 +238,7 @@ theorem lost_stays_lost (s : Snapshot) (i : Input) (j : Nat)
   · exact h
   split
   · exact h
-  split
-  · exact update_preserves_loss _ _ _ _ h
-  split
-  · exact h
-  · exact update_preserves_loss _ _ _ _ h
+  split <;> exact update_preserves_loss _ _ _ _ h
 
 theorem end_progress (s : Snapshot) (i : Input) (h : Inv s) (p : s.phase = 0) :
     remaining (endHour s i) < remaining s := by
@@ -224,17 +250,26 @@ theorem end_progress (s : Snapshot) (i : Input) (h : Inv s) (p : s.phase = 0) :
 
 theorem progress (s : Snapshot) (i : Input) (h : Inv s) (a : admissible s i) :
     remaining (step s i) < remaining s := by
-  rcases a with ⟨p, k, affordable⟩ | ⟨p,k⟩
-  · by_cases hour : i.kind = "EndHour"
-    · have eq : step s i = endHour s i := by simp [step, p, hour]
-      rw [eq]
-      exact end_progress s i h p
-    · have budget : s.orders ≠ 0 := Nat.ne_of_gt (affordable.resolve_right hour)
-      simp [step, remaining, action, p, k, hour, budget]
-      omega
-  · simp [step, p, k, remaining]
+  unfold admissible at a
+  unfold step
+  simp only [a, ne_eq, not_true_eq_false, ↓reduceIte]
+  by_cases ballot : s.phase = 1
+  · cases cmd : i.command <;> simp [validate, project, ballot, cmd, Command.ballot, remaining] at a ⊢
+  by_cases playing : s.phase ≠ 0 ∨ i.command.ballot = true
+  · simp [validate, project, ballot, playing] at a
+  have p : s.phase = 0 := by omega
+  have k : i.command.ballot ≠ true := fun h => playing (Or.inr h)
+  rw [ite_eq_right k]
+  split
+  · exact end_progress s i h p
+  · rename_i order
+    have budget : s.orders ≠ 0 := by
+      intro b
+      simp [validate, project, p, k, b, order] at a
+    simp [remaining, action, p]
+    omega
 
-theorem day_bound (opening : Nat) (cause : String) : remaining (dawn opening cause) = 73 := by rfl
+theorem day_bound (opening : Nat) (cause : Origin) (g : Geometry) : remaining (dawn opening cause g) = 73 := by rfl
 
 end Tell
 
@@ -250,15 +285,14 @@ theorem roots_preserved (s : Snapshot) (i : Input) :
   · exact ⟨[], (List.append_nil _).symm⟩
   split
   · exact ⟨starts s i, rfl⟩
-  split <;> exact ⟨[], (List.append_nil _).symm⟩
+  · exact ⟨[], (List.append_nil _).symm⟩
 
 theorem no_dusk_starts (s : Snapshot) (i : Input) (h : s.hour = 12) :
     (endHour s i).roots = s.roots := by
   change s.roots ++ starts s i = s.roots
   simp [starts, h]
 
--- This relation includes only inputs satisfying the clock, budget and ballot
--- constraints. Movement and information checks belong to the Rust validator.
+-- Only accepted commands count towards the finite run bound.
 inductive Run : Snapshot → List Input → Snapshot → Prop
   | nil (s : Snapshot) : Run s [] s
   | cons {s last : Snapshot} {i : Input} {tail : List Input}
@@ -282,8 +316,8 @@ theorem Run.length_le {s last : Snapshot} {xs : List Input}
   | cons allowed _ ih =>
     exact Nat.succ_le_of_lt (Nat.lt_of_le_of_lt (ih (step_inv _ _ h)) (progress _ _ h allowed))
 
-theorem trace_bound {opening : Nat} {cause : String} {last : Snapshot} {xs : List Input}
-    (r : Run (dawn opening cause) xs last) : xs.length ≤ 73 :=
-  r.length_le (dawn_inv _ _)
+theorem trace_bound {opening : Nat} {cause : Origin} {g : Geometry} {last : Snapshot} {xs : List Input}
+    (r : Run (dawn opening cause g) xs last) : xs.length ≤ 73 :=
+  r.length_le (dawn_inv _ _ _)
 
 end Tell

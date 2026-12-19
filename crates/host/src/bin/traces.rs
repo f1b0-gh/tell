@@ -1,15 +1,19 @@
 //! Private harness for tools/oracle/compare.py. Includes a deliberate close-contact day.
-use std::error::Error;
+use std::{
+    error::Error,
+    io::{self, Write},
+};
 use tell_host::*;
 use tell_sim::{Command::*, formal::trace, *};
 fn main() -> Result<(), Box<dyn Error>> {
     let count: u64 = std::env::args().nth(1).ok_or("seed count")?.parse()?;
+    let mut out = io::BufWriter::new(io::stdout().lock());
     for name in ["valley", "test-basin"] {
         let p = builtin(name)?;
         for seed in 0..count {
             for (scenario, policy) in [
                 (Scenario::Mystery, Policy::Wait),
-                (Scenario::Mystery, Policy::Mixed),
+                (Scenario::Mystery, Policy::Legacy),
                 (Scenario::Rescue, Policy::Response),
                 (Scenario::Quiet, Policy::Blind),
             ] {
@@ -53,9 +57,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                     &p,
                     game.journal(),
                 )?;
-                println!("{}", serde_json::to_string(&trace)?);
+                serde_json::to_writer(&mut out, &trace)?;
+                writeln!(out)?;
             }
         }
     }
+    out.flush()?;
     Ok(())
 }

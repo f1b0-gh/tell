@@ -1,0 +1,57 @@
+# Formal checks for solo play
+
+The second revision of the oracle covers **Quiet, Rescue and Mystery with default tuning**. It accepts their journals through Rust replay. The model describes the original single-day rules even when Rust writes a version 2 journal. The exporter rejects Trail and nondefault tuning. No season carry, Trail profile or extra clue is covered.
+
+## Run locally
+
+From the repository root, use the pinned toolchains and Python 3.10 or later.
+
+```sh
+cargo test --locked -p tell-sim --features formal formal::tests
+python3 tools/oracle/compare.py --seeds 8
+(cd lean && lake env lean Check.lean)
+```
+
+The [comparison runner](../tools/oracle/compare.py) builds the executable. [Check.lean](../lean/Check.lean) lists the theorem dependencies and exercises the fatigue 79/80 and scout endurance 0/1 boundaries. [The verification script](../tools/verify.sh) also checks for proof placeholders. The private oracle input includes hidden facts and should stay out of player responses.
+
+## What Lean proves
+
+The [validator](../lean/Tell/Public.lean) decodes all thirteen command constructors with their arguments. The [operations](../lean/Tell/Operations.lean) track positions, crew, barriers, scouting, local incident numbers and two case flags. The [transition](../lean/Tell/Step.lean) uses that validator for every step. The [invariants](../lean/Tell/Invariant.lean) and [additional proofs](../lean/Tell/Guarantees.lean) apply to the mathematical model.
+
+| Claim | Scope and checked theorems |
+|---|---|
+| A refusal leaves the state unchanged. Every offered command passes validation. | `rejected_unchanged`, `offered_is_legal`. The finite menu omits ballots, which have a separate length and phase check. |
+| A ranged response requires stock and a current fire sighting. Close response requires a kit and an available crew member. | `ranged_requires_current_fire`, `close_requires_crew_and_kit`. Validation also checks staging, terrain and adjacency. |
+| Current choices and exact rejection reasons use only public inputs. | `public_noninterference`, `admissible_noninterference`. Change the private board, families, roots, damped cells, root mapping, score or external draws while retaining public resources and observation history. The claim ends before an order reveals new information. |
+| Historical root metadata cannot affect future eligibility along a shared input sequence. | `hide_step`, `hide_run`, `history_noninterference`. Start with identical states after erasing root metadata and scores, preserving the number of roots. Supply the same commands, map data and draws. Even after observations or investigations the choices and validation results agree. Clue contents and final scores are outside this projection and may legitimately differ. |
+| Endurance is at most 8 and fatigue at most 100. | `endurance_fatigue_bounds` from `reachable_inv`, including resupply, moves, ticks, fatigue caps and rejected commands. |
+| A new front cannot immediately spread again. A new root wins a collision. Otherwise the lowest successful source wins. | `spread_one_hop`, `no_chain`, `start_priority`, `minimum_winner`, `spread_family`, `spread_result`. For an unreserved target, any successful edge yields level one and the old family of a minimum successful source. Eligibility checks the old board and barriers even for unordered inputs. |
+| Fewer casualties always wins, regardless of every other score field. | `safety_first` proves both comparison directions for arbitrary scores. |
+
+The earlier bounds on resources, signal, board, clock and incident history remain checked. The 73-command day bound includes EndHour and the ballot. Rejected probes consume no budget and do not count toward that bound.
+
+## How Rust and Lean are compared
+
+The [Rust exporter](../crates/sim/src/formal.rs) replays each journal and submits deliberately invalid probes to both `Game::step` and `PlayerView::check`. Unexpected acceptance or disagreement fails the export. For each accepted command it records the complete ordered menu, actual rejection reasons, private draws and resulting projection. Spread candidates arrive in reverse order, including blocked and occupied targets.
+
+The [Lean executable](../lean/Oracle.lean) starts at its own dawn and carries its own computed state forward. It checks the menu and probes before accepting a command. It recomputes geometry-dependent validation, unit movement and timing, specialist fatigue, crew injury, post penalties, timed sightings, local handles, handled and investigated flags, fire levels and families, resources, phase and the ballot score. Seven comparisons per completed day exercise the Rust score ordering against Lean, including a hypothetical perfect result with one additional casualty.
+
+The [trace generator](../crates/host/src/bin/traces.rs) runs seeds 0 through 7 on valley and test-basin. Each group uses Mystery with Wait and Legacy, Rescue with Response and a scripted Quiet day. Legacy preserves the earlier mixed-policy workload.
+
+The local eight-seed run completed 64 days with no mismatches. All 31 theorem dependency checks passed without proof placeholders.
+
+| Compared result | Count |
+|---|---:|
+| Accepted transitions and complete ordered menus across all 13 command kinds | 2,017 |
+| Invalid probes with matching rejection reasons | 30,445 |
+| Cross-family collisions with different possible winners | 23 |
+| Contacts with positive immediate injury risk | 16 |
+| Score comparisons | 448 |
+
+The refusal totals were 1,433 Away, 64 Ballot, 2,283 Budget, 2,916 Phase, 489 Resource, 14,305 Target and 8,955 Unit. The runner requires all seven reasons and a real cross-family collision.
+
+Independent hand-built inputs test stale sightings, an attempted second hop, a start on an occupied cell, competing successes, root precedence and accident thresholds. The runner also mutates a real collision winner, order count, crew fatigue, sighting, menu, rejection, accepted command, final casualty count and ranking. Each mutation must fail at the expected step and field. Five malformed commands cover an unknown constructor, wrong argument counts, an ill-typed target and a missing ballot field.
+
+## Remaining assumptions
+
+Rust supplies the opening, validated terrain and neighbours, weather rolls, spread candidates and directions, attack eligibility and bounded sample, readiness, exposure details, wind and opponent presence for scoring. Lean does not derive these from a seed or prove pack parsing, contact creation, clue values, forecast calibration, report flags, policy behavior, journal encodings or the browser interface. The sampled comparison is evidence of agreement on these runs. A general refinement proof for Rust remains open.

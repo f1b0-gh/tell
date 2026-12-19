@@ -1,4 +1,4 @@
-//! Test-only export of private preconditions and external draws for the Lean oracle.
+//! Private test export. Lean derives legal actions from map data and its own sightings.
 //! Construct all oracle inputs before applying the corresponding Rust transition.
 use crate::{Command::*, rng::Domain, *};
 use serde::Serialize;
@@ -16,6 +16,53 @@ struct Snapshot {
     roots: Vec<Root>,
     visibility: [u8; ZONES],
     reduced: Vec<Cell>,
+    assets: Assets,
+    memory: Memory,
+    score: Option<Score>,
+}
+
+#[derive(Serialize)]
+struct Assets {
+    crew: [Crew; 4],
+    units: [Unit; 3],
+    barriers: Vec<bool>,
+    watched: [bool; ZONES],
+    post: Cell,
+}
+#[derive(Serialize)]
+struct Memory {
+    seen: Vec<Option<Sighting>>,
+    handles: Vec<usize>,
+    cases: Vec<CaseStatus>,
+}
+#[derive(Serialize)]
+struct CaseStatus {
+    handled: bool,
+    known: bool,
+}
+#[derive(Serialize)]
+struct Geometry {
+    tiles: Vec<Ground>,
+    settlements: [Cell; ZONES],
+}
+#[derive(Serialize)]
+struct Ground {
+    q: i8,
+    r: i8,
+    zone: usize,
+    walk: bool,
+    value: u8,
+    near: Vec<Cell>,
+}
+#[derive(Serialize)]
+struct Probe {
+    command: Command,
+    reason: Rejection,
+}
+#[derive(Serialize)]
+struct Comparison {
+    other: Score,
+    better: bool,
 }
 #[derive(Serialize)]
 struct Weather {
@@ -36,6 +83,7 @@ struct Edge {
 }
 #[derive(Serialize)]
 struct Contact {
+    role: usize,
     level: u8,
     direction: u8,
     cover: bool,
@@ -51,12 +99,8 @@ struct Candidate {
 }
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Input {
-    kind: &'static str,
-    cell: Cell,
-    zone: usize,
-    specialist: bool,
-    fatigue: u8,
+struct Draws {
+    present: bool,
     disruption: u8,
     roll: u32,
     weather: Vec<Weather>,
@@ -70,13 +114,13 @@ struct Input {
     new_wind: u8,
     new_strength: u8,
     exposures: Vec<Contact>,
-    adjacent: Vec<Cell>,
-    alert: Vec<Cell>,
-    settlements: Vec<Cell>,
 }
 #[derive(Serialize)]
 struct Event {
-    input: Input,
+    command: Command,
+    draws: Draws,
+    choices: Vec<Command>,
+    probes: Vec<Probe>,
     after: Snapshot,
 }
 #[derive(Serialize)]
@@ -87,6 +131,8 @@ pub struct Trace {
     id: String,
     initial: Snapshot,
     events: Vec<Event>,
+    geometry: Geometry,
+    ranking: Vec<Comparison>,
 }
 
 impl Game<'_> {
@@ -119,54 +165,111 @@ impl Game<'_> {
                 .collect(),
             visibility: s.visibility,
             reduced: (0..SIZE).filter(|&i| s.damped[i]).collect(),
+            assets: Assets {
+                crew: s.crew,
+                units: s.units,
+                barriers: s.barriers.clone(),
+                watched: s.watched,
+                post: s.post,
+            },
+            memory: Memory {
+                seen: s.seen.clone(),
+                handles: s.handles.clone(),
+                cases: s
+                    .cases
+                    .iter()
+                    .map(|case| CaseStatus {
+                        handled: case.handled,
+                        known: case.clue.is_some(),
+                    })
+                    .collect(),
+            },
+            score: self.result().map(|r| r.score),
         }
     }
-    fn oracle_input(&self, cmd: &Command) -> Result<Input, Rejection> {
-        let s = &self.s;
-        let mut i = Input {
-            kind: match cmd {
-                Deploy(..) => "Deploy",
-                Move(..) => "Move",
-                Recall(..) => "Recall",
-                Resupply(..) => "Resupply",
-                Observe(..) => "Observe",
-                Prevent(..) => "Prevent",
-                Ranged(..) => "Ranged",
-                Close(..) => "Close",
-                Patrol(..) => "Patrol",
-                Investigate(..) => "Investigate",
-                MovePost(..) => "MovePost",
-                Ballot { .. } => "Ballot",
-                EndHour => "EndHour",
+    // Exercise Game::step itself, including exact public error precedence. Choose
+    // probes before the order. The independently implemented Lean checker must
+    // refuse each, with the same reason, without changing its prior state.
+    fn probes(&self, index: usize) -> Result<Vec<Probe>, ReplayError> {
+        let v = self.view();
+        let mut candidates = vec![
+            Ballot {
+                present: false,
+                calls: vec![None; v.cases.len() + 1],
             },
-            ..Input::default()
-        };
-        if matches!(cmd, Ballot { .. }) {
-            return Ok(i);
+            Deploy(3, CENTER),
+            Observe(3),
+            Move(3, CENTER),
+            Recall(3),
+            Resupply(3),
+            Patrol(ZONES),
+            Investigate(v.cases.len()),
+            Ranged(SIZE),
+            Prevent(SIZE),
+        ];
+        for (id, t) in self.pack.tiles.iter().enumerate() {
+            if let Some(Occupancy::Fire(..)) = v.current(id)
+                && let Some(&stage) = t
+                    .near
+                    .iter()
+                    .find(|&&to| self.pack.terrain(to).is_some_and(|g| g.traversable))
+            {
+                candidates.extend([Close(id, 4, stage), Close(id, 0, id)]);
+                break;
+            }
+        }
+        let unknown = v.seen.iter().position(Option::is_none);
+        let stale = v
+            .seen
+            .iter()
+            .position(|s| s.is_some_and(|s| s.hour < v.hour));
+        for id in unknown.into_iter().chain(stale) {
+            candidates.extend([Ranged(id), Prevent(id)]);
+        }
+        let away = v.units.iter().any(|u| u.position != Position::Base)
+            || v.crew.iter().any(|c| c.committed);
+        if away
+            && let Some(id) = (0..SIZE).find(|&id| {
+                distance(v.post, id) == 1
+                    && v.current(id) == Some(Occupancy::Clear)
+                    && self.pack.terrain(id).is_some_and(|g| g.traversable)
+            })
+        {
+            candidates.push(MovePost(id));
+        }
+        let mut probes = vec![];
+        for command in candidates {
+            let reason = self.step(&command).err().ok_or(ReplayError::Step(index))?;
+            if v.check(&command) != Err(reason) {
+                return Err(ReplayError::Step(index));
+            }
+            probes.push(Probe { command, reason });
+        }
+        Ok(probes)
+    }
+    fn oracle_draws(&self, cmd: &Command) -> Draws {
+        let s = &self.s;
+        let mut i = Draws::default();
+        if let Ballot { .. } = cmd {
+            i.present = s.opponent.is_some();
         }
         if !matches!(cmd, EndHour) {
-            i.zone = self.view().preview(cmd)?.zone;
-            if let Ranged(id) | Close(id, ..) = *cmd {
-                i.cell = id;
-                i.specialist = s.crew[2].fit;
-                i.fatigue = s.crew[2].fatigue;
+            if let Ranged(id) = *cmd {
                 i.disruption = self.pack.data.disruption;
                 i.roll = self
                     .dice
                     .roll(Domain::Response, s.hour, id, s.ranged as usize, 100);
             }
-            return Ok(i);
+            return i;
         }
         let p = self.pack;
         [i.wind, i.strength] = p.data.wind[s.hour as usize - 1];
         [i.new_wind, i.new_strength] = p.data.wind[s.hour as usize];
         i.severity = p.data.severity;
-        i.adjacent = (0..SIZE).filter(|&id| distance(s.post, id) <= 1).collect();
-        i.alert = (0..SIZE).filter(|&id| distance(s.post, id) <= 2).collect();
-        i.settlements = p.settlements.to_vec();
         for (role, e) in s.exposures.iter().enumerate() {
             if let Some(e) = e {
                 i.exposures.push(Contact {
+                    role,
                     level: e.level,
                     direction: e.direction,
                     cover: e.cover,
@@ -218,28 +321,40 @@ impl Game<'_> {
             }
             i.sample = self.dice.roll(Domain::Attack, s.hour, 0, 0, total);
         }
-        // Edges may also point at reserved starts. OR'ing those hits preserves intensity.
+        // Include blocked and occupied targets and visit sources in reverse.
+        // Lean checks old occupancy, barriers, new starts and collision priority.
         for (a, o) in s.board.iter().enumerate() {
             if !matches!(o, Occupancy::Fire(..)) {
                 continue;
             }
             let t = &p.tiles[a];
             for &b in t.near.iter().chain(&t.links) {
-                if s.board[b] == Occupancy::Clear && !s.barriers[b] {
-                    i.edges.push(Edge {
-                        source: a,
-                        target: b,
-                        sensitivity: p.data.terrain[p.tiles[b].terrain].sensitivity,
-                        direction: direction(a, b).unwrap_or(6),
-                        roll: self.dice.roll(Domain::Spread, s.hour, a, b, 100),
-                    });
-                }
+                i.edges.push(Edge {
+                    source: a,
+                    target: b,
+                    sensitivity: p.data.terrain[p.tiles[b].terrain].sensitivity,
+                    direction: direction(a, b).unwrap_or(6),
+                    roll: self.dice.roll(Domain::Spread, s.hour, a, b, 100),
+                });
             }
         }
-        Ok(i)
+        i.edges.reverse();
+        i
     }
 }
-pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, ReplayError> {
+
+#[derive(Debug, thiserror::Error)]
+pub enum TraceError {
+    #[error("the formal model covers Quiet, Rescue and Mystery with default tuning")]
+    UnsupportedRules,
+    #[error(transparent)]
+    Replay(#[from] ReplayError),
+}
+
+pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, TraceError> {
+    if j.setup.scenario == Scenario::Trail || pack.rules().tuning != Tuning::default() {
+        return Err(TraceError::UnsupportedRules);
+    }
     replay(pack, j)?;
     let mut game = Game::new(pack, j.setup);
     let mut trace = Trace {
@@ -248,14 +363,154 @@ pub fn trace(id: String, pack: &Pack, j: &Journal) -> Result<Trace, ReplayError>
         id,
         initial: game.snapshot(),
         events: vec![],
+        geometry: Geometry {
+            tiles: pack
+                .tiles
+                .iter()
+                .enumerate()
+                .map(|(id, t)| {
+                    let (q, r) = coord(id).ok_or(ReplayError::Pack)?;
+                    let terrain = &pack.data.terrain[t.terrain];
+                    Ok(Ground {
+                        q,
+                        r,
+                        zone: t.zone,
+                        walk: terrain.traversable,
+                        value: terrain.value,
+                        near: t.near.clone(),
+                    })
+                })
+                .collect::<Result<_, ReplayError>>()?,
+            settlements: pack.settlements,
+        },
+        ranking: vec![],
     };
-    for e in &j.entries {
-        let input = game.oracle_input(&e.command)?;
-        game = game.step(&e.command)?;
+    for (index, e) in j.entries.iter().enumerate() {
+        let draws = game.oracle_draws(&e.command);
+        let choices = game.view().legal_actions();
+        let probes = game.probes(index)?;
+        game = game.step(&e.command).map_err(ReplayError::from)?;
         trace.events.push(Event {
-            input,
+            command: e.command.clone(),
+            choices,
+            probes,
+            draws,
             after: game.snapshot(),
         });
     }
+    if let Some(outcome) = game.result() {
+        let score = outcome.score;
+        let perfect = Score {
+            casualties: score.casualties + 1,
+            survived: true,
+            settlements: 0,
+            loss: 0,
+            correct: outcome.observed.len(),
+            presence_correct: true,
+        };
+        for other in [
+            perfect,
+            score,
+            Score {
+                survived: !score.survived,
+                ..score
+            },
+            Score {
+                settlements: score.settlements + 1,
+                ..score
+            },
+            Score {
+                loss: score.loss + 1,
+                ..score
+            },
+            Score {
+                correct: score.correct + 1,
+                ..score
+            },
+            Score {
+                presence_correct: !score.presence_correct,
+                ..score
+            },
+        ] {
+            trace.ranking.push(Comparison {
+                other,
+                better: score > other,
+            });
+        }
+    }
     Ok(trace)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn refuses_unsupported_rules() -> Result<(), Box<dyn std::error::Error>> {
+        let p = validate(serde_json::from_str(include_str!(
+            "../../../packs/valley/rules.json"
+        ))?)?;
+        let setup = Setup {
+            seed: 1,
+            scenario: Scenario::Trail,
+        };
+        let day = Session::new(&p, setup)?;
+        assert!(matches!(
+            trace("trail".into(), &p, day.journal()),
+            Err(TraceError::UnsupportedRules)
+        ));
+        let mut raw = p.rules().clone();
+        raw.tuning.spread = Spread::None;
+        let alt = validate(raw)?;
+        let day = Session::new(
+            &alt,
+            Setup {
+                scenario: Scenario::Rescue,
+                ..setup
+            },
+        )?;
+        assert!(matches!(
+            trace("alt".into(), &alt, day.journal()),
+            Err(TraceError::UnsupportedRules)
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn trace_includes_public_choices_rejections_and_consumed_resources()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let p = validate(serde_json::from_str(include_str!(
+            "../../../packs/valley/rules.json"
+        ))?)?;
+        let mut day = Session::new(
+            &p,
+            Setup {
+                seed: 3,
+                scenario: Scenario::Quiet,
+            },
+        )?;
+        day.submit(Deploy(0, cell("G6").ok_or("missing G6")?))?;
+        day.submit(EndHour)?;
+        let projection = serde_json::to_value(trace("deploy".into(), &p, day.journal())?)?;
+        let events = &projection["events"];
+        assert_eq!(events[0]["command"], json!({"Deploy":[0,62]}));
+        assert!(
+            events[0]["choices"]
+                .as_array()
+                .is_some_and(|xs| xs.contains(&json!({"Ranged":p.opening})))
+        );
+        assert!(events[0]["probes"].as_array().is_some_and(|xs|
+            xs.contains(&json!({"command":{"Ranged":127},"reason":"Target"}))));
+        assert!(
+            events[0]["probes"]
+                .as_array()
+                .is_some_and(|xs| xs.contains(&json!({"command":{"Observe":3},"reason":"Unit"})))
+        );
+        assert_eq!(events[0]["after"]["assets"]["crew"][0]["fatigue"], 5);
+        assert_eq!(events[0]["after"]["assets"]["units"][0]["endurance"], 7);
+        assert_eq!(events[1]["after"]["assets"]["units"][0]["endurance"], 6);
+        assert_eq!(events[1]["after"]["memory"]["seen"][62]["hour"], 2);
+        Ok(())
+    }
 }

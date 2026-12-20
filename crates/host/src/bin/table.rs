@@ -19,6 +19,8 @@ enum Failure {
     Busy,
     #[error("invalid scenario pack")]
     Load(#[from] LoadError),
+    #[error("invalid story scene: {0}")]
+    Story(&'static str),
     #[error("invalid rules")]
     Rules(#[from] PackError),
     #[error("invalid or outdated session")]
@@ -309,7 +311,8 @@ fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value,
             .filter_map(|(i, e)| Some((i + 1, &e.command, e.event.as_ref()?))),
         causes.as_deref(),
         entries.len(),
-    );
+    )
+    .map_err(Failure::Story)?;
     Ok(json!({
         "story": story,
         "mode": room.mode, "pack": room.pack, "day": day, "days": if campaign {3} else {1},

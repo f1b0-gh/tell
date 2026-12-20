@@ -1,0 +1,24 @@
+{
+  "default": "play",
+  "featured": [
+    {
+      "id": "glen", "title": "Learn", "detail": "Guided first hour", "guide": "first-watch",
+      "inputs": { "pack": "glen", "scenario": "trail", "mode": "solo", "seed": 1 }
+    },
+    {
+      "id": "investigate", "title": "Investigate", "detail": "The Second Arrow · Marta’s case",
+      "inputs": { "pack": "glen", "scenario": "trail", "mode": "solo", "seed": 6, "opening": "watchtower" },
+      "orders": [{ "Close": [14, 0, 9] }, { "Patrol": 4 }, "EndHour"]
+    },
+    {
+      "id": "play", "title": "Play", "detail": "A new day in the glen",
+      "inputs": { "pack": "glen", "scenario": "trail", "mode": "solo" }
+    }
+  ],
+  "experiments": [
+    {
+      "id": "ridge", "title": "Ridge Pass", "detail": "Explore 37 hexes",
+      "inputs": { "pack": "ridge", "scenario": "trail", "mode": "solo", "seed": 4 }
+    }
+  ]
+}

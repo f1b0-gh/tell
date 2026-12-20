@@ -1,4 +1,4 @@
-import { place, units } from './display.js';
+import { councilLabels, place, units } from './display.js';
 
 // Use the same public neighbourhood for the proposed survey and the map outline.
 export function inSight(cells, view, unit, target) {
@@ -16,11 +16,13 @@ export function followUp({ game, view, cells, actions, current, fires, flareChan
   const { hour, orders, briefing } = view;
   const id = (name) => cells.findIndex((c) => c.label === name);
   const name = (i) => place(game.pack, cells[i]) || cells[i].label;
+  const cast = view.council && councilLabels(view.council);
+  const gate = view.council && name(view.council.gate);
   const preview = (kind, accepts) => actions.find((a) => a.kind === kind && accepts(a.arg));
   const dusk = {
     title: 'Before dusk',
     text: view.council
-      ? 'Review Marta’s case in the Journal. End the hour to report on the fires and decide what to tell the council about her.'
+      ? `Review ${cast.name}’s case in the Journal. End the hour to report on the fires and give your testimony.`
       : 'Check the Journal before ending the hour. The council wants a cause for each fire and a separate judgment about the arsonist. A hidden arsonist can wait all day.',
   };
   const listening = {
@@ -37,7 +39,7 @@ export function followUp({ game, view, cells, actions, current, fires, flareChan
         target: incident.first, title: 'What can you tell the council?',
         text: view.council && surveyed === view.council.case && hour < view.council.deadline
           ? (incident.clue === 'Trace' ? 'Boot prints identify nobody. ' : 'This clue identifies nobody. ') +
-            'Gessler blames Marta. End the hour to check the register at North Gate before the courier leaves.'
+            `${cast.accuser} blames ${cast.name}. End the hour to check the register at ${gate} before the courier leaves.`
           : conflict
           ? 'Weather suggested lightning. Boot prints now point to a passerby. Compare both clues in the Journal before blaming anyone. End the hour for fresh orders.'
           : 'Compare the new clue with the first impression in the Journal. A lead names possible zones, never a culprit. End the hour for fresh orders.',
@@ -51,13 +53,13 @@ export function followUp({ game, view, cells, actions, current, fires, flareChan
   }
   const record = actions.find((a) => a.kind === 'CheckRegister');
   if (record) return {
-    target: record.arg, action: record, title: 'Who saw Marta?',
+    target: record.arg, action: record, title: `Who saw ${cast.name}?`,
     text: fires().length
-      ? 'Fire still threatens the valley. Spend an order checking the witnesses at North Gate or keep it for the fire. The courier leaves this hour.'
-      : 'Konrad puts her at the tower. Elsi puts her at the mill. Spend one order to check North Gate’s register or keep it for the valley. The courier leaves this hour.',
+      ? `Fire still threatens the valley. Spend an order checking the witnesses at ${gate} or keep it for the fire. The courier leaves this hour.`
+      : `${cast.conflict} Spend one order to check ${gate}’s register or keep it for the valley. The courier leaves this hour.`,
   };
   if (view.council?.finding && game.events.at(-1)?.command.CheckRegister != null) return {
-    target: view.council.gate, title: 'North Gate · Register copied',
+    target: view.council.gate, title: gate + ' · Register copied',
     text: game.story.find((n) => n.id === 'register').text + ' Mark your sources in the Journal.',
   };
   const active = fires();
@@ -76,7 +78,7 @@ export function followUp({ game, view, cells, actions, current, fires, flareChan
       text: newCase
         ? (handover ? 'Pine Wood is contained. One crew member fell. ' : '') +
           (signal ? 'A watch signal could mean an attack. ' : '') +
-          (view.council?.case === handle ? 'Gessler blames Marta. Contain the fire first.' : orders > 1 ? 'Contain this fire, then investigate its cause.' : 'Use your last order to contain this fire.')
+          (view.council?.case === handle ? `${cast.accuser} blames ${cast.name}. Contain the fire first.` : orders > 1 ? 'Contain this fire, then investigate its cause.' : 'Use your last order to contain this fire.')
         : sameFire
         ? 'The crew linked this fire to Pine Wood. It belongs to the same case, so it adds no evidence of arson. Contain it before it spreads.'
         : `Intensity ${level}. Close removes one level and puts a responder at risk. Ranged can clear the whole fire but can miss. Compare the previews before committing.`,

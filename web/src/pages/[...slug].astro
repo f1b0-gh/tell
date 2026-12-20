@@ -9,6 +9,7 @@ import ProofTrail from '../layouts/ProofTrail.astro';
 import { evidenceFor, exampleLink } from '@astrokjs/okf/browser';
 export async function getStaticPaths() {
   const guide = await manual(import.meta.env.BASE_URL);
+  const lesson = await lessonForGuide(guide.get('practice').source);
   const entries = [...guide.values()].map(({ id, url, title }) => ({ id, url, title }));
   return Promise.all(
     [...guide].map(async ([id, doc]) => ({
@@ -19,7 +20,7 @@ export async function getStaticPaths() {
           title: doc.title,
           sourceUrl: doc.sourceUrl,
           html: await doc.render(),
-          lesson: id === 'practice' ? await lessonForGuide(doc.source) : undefined,
+          lesson: id === 'practice' || id === 'guide' ? lesson : undefined,
           metadata: doc.metadata,
         },
         entries,
@@ -44,6 +45,25 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
   <main class="folio">
     <article>
       <div set:html={article.html} />
+      {article.id === 'guide' && (
+        <section aria-labelledby="watch-checks">
+          <h2 id="watch-checks">What has been checked?</h2>
+          {article.lesson.status === 'checked' ? (
+            <details>
+              <summary>Kessel Glen · Checked with lo-spec</summary>
+              <p>
+                {article.lesson.watches} examples compare the native and browser engines.
+                They cover the first hour’s limited orders, survival and defeat,
+                the courier’s deadline, testimony and replay in The Second Arrow.
+                Other seeds can play out differently.
+              </p>
+              <p><small>Specification SHA-256 <code>{article.lesson.spec}</code></small></p>
+            </details>
+          ) : (
+            <p>The checks for this build are unverified. You can still play the watch.</p>
+          )}
+        </section>
+      )}
       {article.id === 'practice' && <PracticeCheck lesson={article.lesson} />}
       {article.id === 'practice' && (
         <p>

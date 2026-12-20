@@ -11,7 +11,7 @@ function native(request) {
   );
 }
 
-async function savedGame(page) {
+export async function savedGame(page) {
   return page.evaluate(async () => {
     const read = (request) =>
       new Promise((resolve, reject) => {

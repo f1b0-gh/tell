@@ -7,7 +7,7 @@ import {
   createZoomableSurface,
 } from '@astrokjs/runtime/mobile';
 import { exampleInputs } from '@astrokjs/okf/browser';
-import { modes, packs, place, units } from './display.js';
+import { defaultDay, firstWatchId, modes, packs, place, units } from './display.js';
 import { boardAspect, boardSvg } from './board.js';
 import { firstWatch } from './first-watch.js';
 import { followUp } from './follow-up.js';
@@ -267,7 +267,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       learning: aids && learning,
       follow: aids && follow,
     };
-    lesson = learning === 'glen' && firstWatch(state);
+    lesson = learning === firstWatchId && firstWatch(state);
     if (lesson && surface) {
       // Returning to a guided decision replaces the board and bottom sheet.
       controls.abort();
@@ -353,7 +353,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
         if (op === 'view' || (prior && op !== 'branch')) learning = savedGuide(game.token);
         sessionStorage.setItem('tell-solo-seat', game.token);
         if (learning) sessionStorage.setItem('tell-guide:' + game.token, learning);
-        if (learning === 'glen') sessionStorage.setItem('tell-first-watch', game.token);
+        if (learning === firstWatchId) sessionStorage.setItem('tell-first-watch', game.token);
       }
       surface?.zoom(1);
       unit = 0;
@@ -553,7 +553,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
   }
   function savedGuide(token) {
     return sessionStorage.getItem('tell-guide:' + token) ||
-      (token && token === sessionStorage.getItem('tell-first-watch') ? 'glen' : undefined);
+      (token && token === sessionStorage.getItem('tell-first-watch') ? firstWatchId : undefined);
   }
   async function connect() {
     let token;
@@ -574,13 +574,13 @@ export function startSession(root, publish, showDialog, report, examples, local 
     if (resumeLesson) token = sessionStorage.getItem('tell-first-watch') || token;
     if (local) {
       learning = practice
-        ? location.hash === '#example=glen' ? 'glen' : practice.opening
+        ? location.hash === '#example=' + firstWatchId ? firstWatchId : practice.opening
         : savedGuide(token);
     }
     if (practice || resumeLesson || (local && location.hash === '#resume'))
       history.replaceState(null, '', location.pathname);
     if (token && !(local && practice)) return request('view', { token });
-    return request('start', practice ?? { pack: 'valley', mode: 'solo', scenario: 'trail' });
+    return request('start', practice ?? defaultDay);
   }
   // Reconcile public state without changing the map or draft when nothing changed.
   async function reconcile(afterGrant = false) {

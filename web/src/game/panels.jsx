@@ -1,5 +1,5 @@
 import { CouncilResult, Testimony } from './Council.jsx';
-import { lockedVote, pct, unique, clues, icon as glyph, origins, readSign, roles, place, units, tactics, policyNotes } from './display.js';
+import { councilLabels, lockedVote, pct, unique, clues, icon as glyph, origins, readSign, roles, place, units, tactics, policyNotes } from './display.js';
 import { meter } from './reports.jsx';
 import { alpine as isAlpine, synopsis } from './scenario.js';
 
@@ -357,7 +357,7 @@ export function panelContent({
         )}
         {view.council && (view.hour <= view.council.deadline || focusCell === view.council.gate) && (
           <button class="case-link" data-do="inquiry">
-            {icon('journal')} Marta · {view.council.finding ? 'Read the gate record' :
+            {icon('journal')} {councilLabels(view.council).name} · {view.council.finding ? 'Read the gate record' :
               view.hour < view.council.deadline ? 'Two conflicting accounts' :
               view.orders ? 'Courier leaves this hour' : 'No copy of the register'} {icon('arrow', 16)}
           </button>

@@ -1,21 +1,63 @@
 {
   "profile": "lo-spec-native/1",
-  "spec": "4ef3f3ed920065f68cbb05ed5c8e8357221822c381c04061f0fd69ae307ff65a",
-  "bindings": "bc529c66f42d841af7967d32460b9f7738fc74b5b7d3f5478c4820bd2c4deb7a",
+  "spec": "156132960a64ca99e361aef9160d7832e97f87440e1a788784a12f624f41aeaa",
+  "bindings": "4ee3cbecbf3fc7ea884915f09301180d44e1b8007cb3fdeadb93f8293c663cd0",
   "cases": [
     {
       "id": "close.h3",
       "line": 33,
       "binding": "close.preview.web",
-      "artifact": "4f31cd3e0a59d934811c086a812e063e03334bf5ba43aabf2bb32cb2c307f70f",
+      "artifact": "06d122e06a470017f4e6bc7dd6032fadf5016383904853453b096801c506356a",
       "digest": "79affb08e6d5c46ca5e5ceb863e22e3e29e4ebb3e79c4dcdd1ff63ccd2b55bd4"
     },
     {
       "id": "close.i2",
       "line": 34,
       "binding": "close.preview.web",
-      "artifact": "4f31cd3e0a59d934811c086a812e063e03334bf5ba43aabf2bb32cb2c307f70f",
+      "artifact": "06d122e06a470017f4e6bc7dd6032fadf5016383904853453b096801c506356a",
       "digest": "4dae984543f6cd30fe62331e9e23ad8a30c3fe5cbd4c99cbd0c4d9121d2441e8"
+    },
+    {
+      "id": "glen.learn",
+      "line": 18,
+      "binding": "glen.watch.web",
+      "artifact": "00856fe3dd8de48de472c0d83ff57ed9df756821a4c41881c4bef2329e94dff6",
+      "digest": "af204a3fb1e9bfddc099fad63db56b996ee40489165e82e8cc119ec368279b24"
+    },
+    {
+      "id": "glen.play",
+      "line": 47,
+      "binding": "glen.watch.web",
+      "artifact": "00856fe3dd8de48de472c0d83ff57ed9df756821a4c41881c4bef2329e94dff6",
+      "digest": "827096b46a9dc9f0a8462e6506214a12a67206c4d518d18f6d02d10a6651ae4d"
+    },
+    {
+      "id": "arrow.alibi",
+      "line": 64,
+      "binding": "glen.watch.web",
+      "artifact": "00856fe3dd8de48de472c0d83ff57ed9df756821a4c41881c4bef2329e94dff6",
+      "digest": "433daed136e2bd4508cb4bcb12a4242fc877ff73e6770771ddb1125a9ca55d9c"
+    },
+    {
+      "id": "arrow.missed",
+      "line": 98,
+      "binding": "glen.watch.web",
+      "artifact": "00856fe3dd8de48de472c0d83ff57ed9df756821a4c41881c4bef2329e94dff6",
+      "digest": "2c2e1755d6d7ca81c19e0fd41b4ed630fc3eea6bd2156b07d8152aaf56dc69b4"
+    },
+    {
+      "id": "arrow.identification",
+      "line": 132,
+      "binding": "glen.watch.web",
+      "artifact": "00856fe3dd8de48de472c0d83ff57ed9df756821a4c41881c4bef2329e94dff6",
+      "digest": "f5a3867f62493acd302ebe24eafd230831c8c0be942cb7db108bdfce3216dba8"
+    },
+    {
+      "id": "arrow.passage",
+      "line": 166,
+      "binding": "glen.watch.web",
+      "artifact": "00856fe3dd8de48de472c0d83ff57ed9df756821a4c41881c4bef2329e94dff6",
+      "digest": "9c93c3b39200a0d2a5e297f3043727c98f89bf24b2598639cf1f9bbac53be31c"
     }
   ]
 }

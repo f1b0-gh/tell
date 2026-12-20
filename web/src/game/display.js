@@ -1,3 +1,8 @@
+import starts from './starts.json' with { type: 'json' };
+import councils from './councils.json' with { type: 'json' };
+
+export const councilLabels = (council) => councils[council.subject];
+
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -27,19 +32,17 @@ export const packs = {
 const glen = { C3: 'Watchtower', E2: 'Pine End', A4: 'Millford', D2: 'North Gate', B5: 'High Fold', D3: 'Pine Wood' };
 export const place = (pack, cell) => pack === 'glen' ? glen[cell.label] : undefined;
 export const siteName = (pack, cell) => [cell.label, place(pack, cell), cell.terrain].filter(Boolean).join(' · ');
-// URLs choose a reviewed start. Only Play omits the seed, which the queue draws once.
-const glenDay = { pack: 'glen', scenario: 'trail', mode: 'solo' };
-export const training = [
-  { id: 'glen', title: 'Learn', detail: 'Guided first hour', inputs: { ...glenDay, seed: 1 } },
-  { id: 'investigate', title: 'Investigate', detail: 'The Second Arrow · Marta’s case', inputs: { ...glenDay, seed: 6, opening: 'watchtower' } },
-  { id: 'play', title: 'Play', detail: 'A new day in the glen', inputs: glenDay },
-  { id: 'ridge', title: 'Ridge Pass', detail: 'Explore 37 hexes', inputs: { pack: 'ridge', scenario: 'trail', mode: 'solo', seed: 4 } },
-];
+// Visibility is independent of the reviewed URLs and the engine's set of packs.
+export const { featured, experiments } = starts;
+export const training = [...featured, ...experiments];
+export const defaultDay = featured.find(({ id }) => id === starts.default).inputs;
+export const firstWatchId = training.find(({ guide }) => guide === 'first-watch').id;
 export function lockedVote(game) {
   const cmd = game.events.find((e) => e.command.Ballot || e.command.Testify)?.command;
   return cmd?.Ballot || cmd?.Testify;
 }
 export const modes = { solo: 'Solo', campaign: 'Campaign', coop: 'Local co-op' };
+export const featuredTitle = [packs[defaultDay.pack], modes[defaultDay.mode]].join(' · ');
 export const scenarios = {
   trail: 'Trail · Follow the clues',
   mystery: 'Mystery · Hidden opponent',

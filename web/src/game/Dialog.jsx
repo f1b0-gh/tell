@@ -1,7 +1,7 @@
 import { exampleLink, resolveArticle } from '@astrokjs/okf/browser';
 import { bindRuleSearch } from '../search.js';
 import { createSignal, onSettled } from 'solid-js';
-import { icon, modes, packs, scenarios, training } from './display.js';
+import { defaultDay, featured, experiments, featuredTitle, icon, modes, packs, scenarios } from './display.js';
 import { synopsis } from './scenario.js';
 import { Records } from './Records.jsx';
 
@@ -11,22 +11,19 @@ const notes = {
   coop: 'Two seats alternate orders and share a budget. Open this site in another tab to join with an invite.',
 };
 
-function Setup(props) {
+function Experiments(props) {
   const base = import.meta.env.BASE_URL;
-  const [pack, setPack] = createSignal(props.data.pack || 'valley');
-  const [mode, setMode] = createSignal(props.data.mode || 'solo');
-  const [scenario, setScenario] = createSignal(props.data.scenario?.toLowerCase() || 'trail');
+  const [pack, setPack] = createSignal(props.data.pack || defaultDay.pack);
+  const [mode, setMode] = createSignal(props.data.mode || defaultDay.mode);
+  const [scenario, setScenario] = createSignal(props.data.scenario?.toLowerCase() || defaultDay.scenario);
   const chapter = () => synopsis(pack(), mode() === 'campaign' ? 'trail' : scenario());
   return (
-    <>
-      <div class="training">
-        {training.map(({ id, title, detail }) => (
-          <a {...exampleLink(base + 'solo/', id)}>
-            <strong>{title} ↗</strong>
-            <small>{detail}</small>
-          </a>
-        ))}
-      </div>
+    <details class="experiments">
+      <summary>Experiments</summary>
+      <p>Try other maps and rules, or replay a seed. These setups are still in development.</p>
+      {experiments.map(({ id, title, detail }) => (
+        <a {...exampleLink(base + 'solo/', id)}>{title} · {detail} ↗</a>
+      ))}
       <form id="new">
         <label>
           Map
@@ -89,20 +86,41 @@ function Setup(props) {
           Start game <span class="glyph" innerHTML={icon('arrow')} />
         </button>
       </form>
-      {props.data.local ? (
-        <p>
-          Solo games stay in this browser. <a href={base + 'guide/'}>Save Tell for offline play</a> or{' '}
-          <a href={base}>open the live watch</a>.
-        </p>
-      ) : (
+      {!props.data.local && (
         <>
-          <a href={base + 'solo/'}>Play solo offline</a>
           <h3>Join a local partner</h3>
           <form id="join" class="row">
             <input required name="invite" aria-label="Invite code" placeholder="Invite code" />
             <button>Join</button>
           </form>
         </>
+      )}
+    </details>
+  );
+}
+
+function Setup(props) {
+  const base = import.meta.env.BASE_URL;
+  return (
+    <>
+      <div class="training">
+        <h3>{featuredTitle}</h3>
+        {featured.map(({ id, title, detail }) => (
+          <a {...exampleLink(base + 'solo/', id)}>
+            <strong>{title}</strong>
+            <small>{detail}</small>
+            <span aria-hidden="true">↗</span>
+          </a>
+        ))}
+      </div>
+      <Experiments data={props.data} />
+      {props.data.local ? (
+        <p>
+          Solo games stay in this browser. <a href={base + 'guide/'}>Save Tell for offline play</a> or{' '}
+          <a href={base}>open the live watch</a>.
+        </p>
+      ) : (
+        <a href={base + 'solo/'}>Play solo offline</a>
       )}
       {props.data.seats.length > 0 && (
         <>

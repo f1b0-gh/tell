@@ -1,16 +1,23 @@
 # Learning on smaller boards
 
-In the experimental workspace, follow the [browser setup](../README.md#play-in-the-browser) once. Run `npm --prefix web start -- --port 8860` from the workspace root. Each link opens a separate solo game on this device. The map menu also lets you choose any pack and seed.
+Follow the [browser setup](../README.md#play-in-the-browser) once. Run `npm --prefix web start -- --port 8860` from the workspace root. Each link opens a separate solo game on this device. The default is Kessel Glen. **Investigate** opens The Second Arrow.
 
 | Start | Board | What to try |
 | --- | --- | --- |
 | [Learn](http://127.0.0.1:8860/solo/#example=glen) | Kessel Glen, 19 hexes, Trail seed 1 | Spend four orders and try another allocation. |
 | [Investigate](http://127.0.0.1:8860/solo/#example=investigate) | Kessel Glen, 19 hexes, Trail seed 6 | Take over the watch in hour two. Compare the signal with the clues from the Watchtower. |
 | [Play](http://127.0.0.1:8860/solo/#example=play) | Kessel Glen, 19 hexes, fresh Trail seed | Play a different day. An opponent might wait, strike or be absent. |
+
+### Experiments
+
+Open **Tell → Experiments** to choose a different map, scenario or practice seed. The live watch also offers campaign and co-op there. Saved games stay in the Tell menu. The [start catalog](../web/src/game/starts.json) controls the default, the featured openings and the optional shortcuts.
+
+| Start | Board | What to try |
+| --- | --- | --- |
 | [Ridge Pass](http://127.0.0.1:8860/solo/#example=ridge) | 37 hexes, radius 3, Trail seed 4 | Explore an intensity-two fire. What is the value of a spare order? |
 | [Val d’Arven](http://127.0.0.1:8860/solo/#example=valley-opening) | 127 hexes, radius 6, Trail seed 4 | Try the [verified preview lesson](http://127.0.0.1:8860/practice/). |
 
-The Val d’Arven opening map and the **Tell** menu link to all three Kessel Glen starts. The menu’s setup form also lets you choose a map, a scenario and a practice seed. Disable field aids in the guide to hide the estimates.
+Disable field aids in the guide to hide the estimates.
 
 ## Take over the watch
 
@@ -29,9 +36,9 @@ This fictional dispute centres on Millford. The other settlements still need pro
 - **At dusk.** Mark the sources you want to cite. Clearing Marta releases her. Keeping the inquiry open leaves her under suspicion and holds an officer for a hearing. Supporting the charge sends her to a tribunal. These are one-day endings. They do not change the safety ranking or carry over into campaigns.
 - **Afterwards.** Compare accuracy against justification, then use **Revisit the courier’s hour** to branch. Citations are an unsubmitted draft in the current tab. The locked ballot, its sources and its outcome survive a reload.
 
-For two more cases, open **Tell** and choose Solo, Kessel Glen, Trail and seed **11** or **87**. End the first two hours without giving orders, then check North Gate. Compare the records before deciding what you can support. Waiting exposes the valley, so try a branch that protects it too.
+For two more cases, open **Tell → Experiments** and choose Solo, Kessel Glen, Trail and seed **11** or **87**. End the first two hours without giving orders, then check North Gate. Compare the records before deciding what you can support. Waiting exposes the valley, so try a branch that protects it too.
 
-The [scene](../packs/glen/story.md) contains spoilers. Rust selects the public paragraphs and supplies the story links. The [case](../crates/sim/src/council.rs) uses a separate draw domain. Only a hostile ignition at the tower can implicate Marta. On some days the record shows only passage through the gate. That leaves the accounts in conflict.
+The [OKF scene](../packs/glen/story.md) contains spoilers. Its [graph](story-scenes.md) describes the accounts and which sources challenge or corroborate each other. Rust selects the public paragraphs and attaches actual decisions and citations. The [case](../crates/sim/src/council.rs) uses a separate draw domain. Only a hostile ignition at the tower can implicate Marta. On some days the record shows only passage through the gate. That leaves the accounts in conflict.
 
 The table host starts these solo days with journal version 5. Earlier journals, other scenarios, co-op and campaigns retain their existing formats. A valid vote includes one cause per case and, only when the charge was made, the named subject and unique disclosed sources. Fabricated citations fail validation. An unsupported verdict is a playable choice. [Lean checks](formal-v2.md#direct-rust-proofs) the three justification rules against the translated Rust function.
 

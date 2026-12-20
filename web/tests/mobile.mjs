@@ -492,6 +492,8 @@ async function run(engine, url) {
     assert.equal(orders.length, 16);
     console.log(engine.name(), 'touch watch completed at hour 12, including receipt recovery');
     await page.locator('#head [data-do=setup]').tap();
+    assert.equal(await page.locator('#new').isVisible(), false);
+    await page.locator('.experiments > summary').tap();
     await page.locator('#new summary').tap();
     await page.locator('[name=seed]').fill('1234');
     await page.setViewportSize({ width: 320, height: 345 });

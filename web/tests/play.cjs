@@ -41,10 +41,11 @@ async function openPage(browser, url) {
     } catch (e) { failures.push(e.message); }
   });
   await p.goto(url);
-  await p.waitForSelector('#cell-84').catch(async error => {
+  await p.waitForSelector('body[data-pack="glen"] #world').catch(async error => {
     console.error(await p.locator('#error').textContent());
     throw error;
   });
+  assert.equal(await p.locator('#world .site').count(),19);
   return p;
 }
 async function send(p,op,fn) {
@@ -59,6 +60,7 @@ async function send(p,op,fn) {
 }
 async function start(p,mode,scenario,seed,pack='valley') {
   await p.getByRole('button',{name:'New game and session settings'}).click();
+  await p.locator('.experiments > summary').click();
   await p.selectOption('[name=pack]',pack);
   await p.selectOption('#mode',mode);
   if (mode !== 'campaign') await p.selectOption('#scenario',scenario);
@@ -135,6 +137,7 @@ async function help(p) {
 }
 async function retryFromDialog(p) {
   await press(p,'setup');
+  await p.locator('.experiments > summary').click();
   const attempts = [];
   await p.route('**/api', async route => {
     attempts.push(route.request().postData());
@@ -357,6 +360,7 @@ async function coop(p,q) {
   const invite = await p.locator('.coop input').inputValue();
   await tab(p,'agent');
   await press(q,'setup');
+  await q.locator('.experiments > summary').click();
   await q.fill('[name=invite]',invite);
   const second = await send(q,'join',() => q.click('#join button'));
   assert.equal(second.seat,1);
@@ -526,9 +530,13 @@ async function staticGuide(url,browser) {
 }
 async function training(p) {
   await p.getByRole('button',{name:'New game and session settings'}).click();
+  assert.equal(await p.locator('#new').isVisible(), false);
+  assert.equal(await p.locator('#join').isVisible(), false);
+  assert.equal(await p.locator('.training a').count(), 3);
+  await p.locator('.experiments > summary').click();
   const story = () => p.locator('#new .synopsis').innerText();
   for (const [scenario, phrase] of [['quiet','hat on the pole'], ['rescue','The crossing'],
-      ['mystery','second arrow'], ['trail','apple shot']]) {
+      ['mystery','Rumours of revenge'], ['trail','apple shot']]) {
     await p.selectOption('#scenario',scenario);
     assert((await story()).includes(phrase));
   }
@@ -539,7 +547,7 @@ async function training(p) {
   assert.match(await story(),/Guillaume Tell/);
   for (const [pack, count, height] of [['glen',19,216],['ridge',37,288]]) {
     const [day] = await Promise.all([
-      p.context().waitForEvent('page'), p.locator('.training a[href$="=' + pack + '"]').click()
+      p.context().waitForEvent('page'), p.locator('#modal a[href$="=' + pack + '"]').click()
     ]);
     try {
       day.setDefaultTimeout(10000);

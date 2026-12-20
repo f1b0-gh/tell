@@ -9,7 +9,7 @@ const revision = '063811a0692d3b693bd67eb49bcf409a96a9414c';
 const rust = 'crates/mechanics/src/response.rs';
 const binding = 'close.preview.web';
 
-// This is the entire reviewed classroom profile. Markdown cannot name an
+// This is the reviewed Valley profile. Markdown cannot name an
 // adapter, URL, program or source path outside these two public examples.
 export function practiceCases(source) {
   const lines = source.split(/\r?\n/);
@@ -48,6 +48,32 @@ export function practiceCases(source) {
       expect: { rust: +match[3], browser: +match[4], ordersSpent: 0, journalEntries: 0 },
     };
   });
+}
+
+// Only the typed local driver is allowed. Check the source lines against the
+// native baseline before invoking anything, including in portable CI.
+export function glenCases(source, catalog) {
+  const cases = [];
+  const starts = new Set(catalog.featured.map((item) => item.id));
+  const seen = new Set();
+  const lines = source.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i] !== '```lo-spec') continue;
+    const end = lines.indexOf('```', i + 1);
+    if (end < 0) throw Error('Missing end of scenario');
+    const { id, targets } = JSON.parse(lines.slice(i + 1, end).join('\n'));
+    const { binding, input, expect } = targets.web;
+    if (Object.keys(targets).length !== 1 || binding !== 'glen.watch.web' || seen.has(id) ||
+        !starts.has(input.start) || !Number.isSafeInteger(input.seed) || input.seed < 0 ||
+        !['learn', 'play', 'council'].includes(input.path) || !expect)
+      throw Error('Review Glen case ' + id);
+    cases.push({ id, source: 'glen.md', line: i + 1, binding, input, expect });
+    seen.add(id);
+    i = end;
+  }
+  for (const id of starts)
+    if (!cases.some((row) => row.input.start === id)) throw Error('Uncovered start ' + id);
+  return cases;
 }
 
 // Include added and removed modules as well as edited files. Keep receipts,
@@ -117,11 +143,20 @@ async function implementation(root) {
 
 export async function lessonBundle(root, article) {
   const read = (file) => readFile(join(root, lessonDir, file), 'utf8');
-  const documents = { 'index.md': await read('index.md'), 'practice.md': article };
-  const inputs = await implementation(root);
-  const files = { 'preview.mjs': await read('preview.mjs'), 'implementation.json': JSON.stringify(inputs) };
+  const game = (file) => readFile(join(root, 'web/src/game', file), 'utf8');
+  const glen = await read('glen.md');
+  const documents = { 'index.md': await read('index.md'), 'practice.md': article, 'glen.md': glen };
+  const files = {
+    'preview.mjs': await read('preview.mjs'),
+    'watch.mjs': await read('watch.mjs'),
+    'table.mjs': await game('table.js'),
+    'starts.json': await game('starts.json'),
+    'councils.json': await game('councils.json'),
+    'implementation.json': JSON.stringify(await implementation(root)),
+  };
   const declarations = JSON.parse(await read('bindings.json'));
-  return { documents, declarations, files, cases: practiceCases(article) };
+  const cases = [...practiceCases(article), ...glenCases(glen, JSON.parse(files['starts.json']))];
+  return { documents, declarations, files, cases };
 }
 
 export async function lessonForGuide(article) {
@@ -134,7 +169,9 @@ export async function lessonForGuide(article) {
     const receipt = await read('checked.json');
     if (!review.current(receipt)) return { status: 'stale' };
     const { location, sha256 } = JSON.parse(bundle.files['implementation.json']);
-    return { status: 'checked', rows: bundle.cases, location, sha256, spec: receipt.spec };
+    const rows = bundle.cases.filter((row) => row.source === 'practice.md');
+    // Keep alternative findings and verdicts out of the public guide.
+    return { status: 'checked', rows, watches: bundle.cases.length - rows.length, location, sha256, spec: receipt.spec };
   } catch {
     // A partial archive or an edit can still publish the ordinary practice lesson.
     return { status: 'unverified' };

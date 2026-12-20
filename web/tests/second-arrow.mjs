@@ -78,6 +78,39 @@ async function watch(t, width = 1280) {
   return { page, el, act, at, start, spend, seek, ballot, revision, submit, contain, morning };
 }
 
+test('new solo watches focus on Kessel Glen and experiments stay opt-in on a phone', async (t) => {
+  const { page, el, act, at } = await watch(t, 320);
+  await page.goto(origin);
+  await at(0);
+  assert.equal(await el('body').getAttribute('data-pack'), 'glen');
+  assert.equal(await el('#world .site').count(), 19);
+  assert.match(await el('#head').textContent(), /Trail/);
+  const menu = async () => {
+    await act('setup');
+    await el('#modal[open]').waitFor();
+    assert.deepEqual(await el('.training a').evaluateAll((links) => links.map((a) => a.hash)),
+      ['#example=glen', '#example=investigate', '#example=play']);
+    assert.match(await el('.training').innerText(), /The Second Arrow/);
+    assert.equal(await el('#new').isVisible(), false);
+    assert.equal(await el('#modal').evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth), true);
+  };
+  await menu();
+  await el('.experiments > summary').click();
+  assert.equal(await el('#new').isVisible(), true);
+  assert.equal(await el('#mode, #join').count(), 0);
+  await page.selectOption('[name=pack]', 'ridge');
+  await page.selectOption('#scenario', 'quiet');
+  await el('#new button').click();
+  await el('body[data-pack=ridge] #head').waitFor();
+  await page.reload();
+  await el('body[data-pack=ridge] #head').waitFor();
+  assert.match(await el('#head').textContent(), /Quiet/);
+  await menu();
+  assert.ok(await el('[data-do=resume]').count() >= 2);
+  await el('[data-do=resume]').filter({ hasText: 'Kessel Glen' }).click();
+  await el('body[data-pack=glen] #head').waitFor();
+});
+
 test('the saved investigation is exactly the native replay of the outgoing watch', async (t) => {
   const { start, page } = await watch(t);
   await start('investigate');

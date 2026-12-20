@@ -2,9 +2,13 @@
 
 The current build is a local practice game. [Play it](../README.md#play-in-the-browser) or [inspect the evidence](strategy.md). The [roadmap after v4](roadmap.md) prioritizes proving the response odds, testing the opening choice and observing first-time players before qualifying the solo campaign.
 
-For guided play on 19 hexes or a more open exploration on 37, try the [small-board experiment](small-boards.md). Its scripted results are separate from the full-size studies below.
+The browser opens in [Kessel Glen](small-boards.md). Choose **Investigate** for The Second Arrow. Open **Tell → Experiments** for other maps, rule variants and practice seeds. Its scripted results are separate from the full-size studies below.
 
-## Try a checked opening
+## What the game checks
+
+The [executable specification](executable-lessons.md) follows all three featured starts. It compares native Rust and browser WebAssembly across the resource choices, the ordinary ballot and the four council evidence states. The [field guide](http://127.0.0.1:8859/guide/#watch-checks) reports the status without spoiling the case.
+
+## Try a checked Valley opening
 
 The [guide](../web/knowledge/practice.md) and offline solo game share a practice setup for
 Valley, Trail, seed 4. At hour one, a Close preview from H3 shows a 10% injury risk for the
@@ -46,6 +50,8 @@ The [gameplay layers](layers.md) separate deterministic operations, reusable mec
 
 | Pack | Scenario difference |
 |---|---|
+| [glen](../packs/glen/rules.json) | Kessel Glen, the featured 19-hex watch with the Millford council case in solo Trail. |
+| [ridge](../packs/ridge/rules.json) | Ridge Pass, an experimental 37-hex board. |
 | [valley](../packs/valley/rules.json) | Val d’Arven, the reference map with directional spread and one long link. |
 | [test-basin](../packs/test-basin/rules.json) | A second layout with lower severity for matched comparisons. |
 | [wildfire](../packs/wildfire/rules.json) | Redwood Ridge increases natural starts and spread severity. |

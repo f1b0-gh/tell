@@ -271,16 +271,24 @@ dialog:not([open]) { display:none }
 dialog::backdrop { background:#17100773; backdrop-filter:blur(3px) }
 dialog>* { flex-shrink:0 }
 dialog input { font:inherit }
-.training { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+.training { display:grid; gap:8px }
 .training a {
-  display:grid; gap:4px; padding:12px; color:var(--ink); text-decoration:none;
+  display:grid; grid-template-columns:6.5rem minmax(0,1fr) auto; align-items:center;
+  gap:8px; padding:12px; color:var(--ink); text-decoration:none;
   background:var(--map); border:1px solid var(--line); border-radius:10px
 }
 .training a:hover,.training a:focus-visible { border-color:var(--green) }
 .training small { color:var(--green); font-weight:700 }
 .training strong { font:700 19px/1.1 var(--display) }
+.experiments { border-block:1px solid var(--line) }
+.experiments > summary { color:var(--green); font-weight:650 }
+.experiments > p { font-size:14px; color:var(--sub) }
+.experiments > a { display:inline-flex; align-items:center; min-height:44px }
+.experiments > form { margin-bottom:16px }
 @media (max-width:380px) {
-  .training a { padding:8px }
+  .training a { grid-template-columns:minmax(0,1fr) auto; padding:8px; gap:3px }
+  .training small { grid-column:1 }
+  .training span { grid-column:2; grid-row:1 / 3 }
   .training strong { font-size:17px }
   .learn-link { font-size:14px; gap:3px }
 }
@@ -788,8 +796,8 @@ dialog>div:first-child { position:sticky; top:-1px; background:var(--paper); z-i
 .testimony { margin:20px 0; padding-top:16px; border-top:3px solid var(--accent) }
 .testimony h3,.council-result h3 { font:700 23px/1.16 var(--display) }
 .testimony p,.courier p,.council-result p { margin:8px 0 12px }
-.millford:focus { outline:2px solid var(--focus); outline-offset:-2px }
+.council-inquiry:focus { outline:2px solid var(--focus); outline-offset:-2px }
 @media(max-width:760px) {
-  .casebook:has(.millford) .watch-notes { display:contents }
-  .casebook .millford { order:-2 }
+  .casebook:has(.council-inquiry) .watch-notes { display:contents }
+  .casebook .council-inquiry { order:-2 }
 }

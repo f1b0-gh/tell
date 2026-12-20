@@ -1,6 +1,12 @@
 import { taskHandler } from '@astrokjs/worker';
 import { soloTask } from './solo-task.js';
 import { runTable } from './table.js';
+import starts from './starts.json' with { type: 'json' };
+
+// The client may select a reviewed opening, never supply its commands.
+const openings = [...starts.featured, ...starts.experiments].filter((item) => item.inputs.opening);
+const openingOrders = (body) => openings.find(({ inputs }) =>
+  ['opening', 'pack', 'scenario', 'seed'].every((key) => inputs[key] === body[key]))?.orders;
 
 const base = import.meta.env.BASE_URL;
 const writes = new Set(['start', 'order', 'advance', 'auto', 'branch']);
@@ -74,11 +80,9 @@ function deliver(db, module, raw, body) {
           ? { op, mode: 'solo', pack, scenario, seed: body.seed }
           : { op, room: current.room, command, policy, at };
       let result = runTable(module, request);
-      // The outgoing watch contained Pine Wood from C3, patrolled Pine End and
-      // ended hour one. Replay normal Rust commands inside the same transaction.
-      // A retry reads the saved journal and never plays the opening twice.
-      if (!retry && op === 'start' && body.opening === 'watchtower') {
-        for (const command of [{ Close: [14, 0, 9] }, { Patrol: 4 }, 'EndHour']) {
+      // Replay ordinary orders once in the transaction. A retry reads the saved journal.
+      if (!retry && op === 'start' && body.opening !== undefined) {
+        for (const command of openingOrders(body)) {
           if (result.error) break;
           result = runTable(module, { op: 'order', room: result.room, command });
         }
@@ -106,14 +110,13 @@ function deliver(db, module, raw, body) {
   });
 }
 
-function permitted({ op, mode, seed, token, requestId, opening, pack, scenario }) {
+function permitted(body) {
+  const { op, mode, seed, token, requestId, opening } = body;
   if (!reads.has(op) && !writes.has(op)) return false;
   if (mode !== undefined && mode !== 'solo') return false;
   if (op === 'start' && (!Number.isSafeInteger(seed) || seed < 0)) return false;
   if (writes.has(op) && (typeof requestId !== 'string' || !/^[a-f0-9-]{36}$/.test(requestId))) return false;
-  if (op === 'start' && opening !== undefined &&
-      (opening !== 'watchtower' || pack !== 'glen' ||
-       scenario !== 'trail' || seed !== 6)) return false;
+  if (op === 'start' && opening !== undefined && !openingOrders(body)) return false;
   if (op === 'start' || op === 'list') return token === undefined;
   return typeof token === 'string' && /^local-[a-f0-9-]{36}$/.test(token);
 }

@@ -9,6 +9,9 @@ import { reviewWebExamples } from '@astrokjs/testing/examples';
 import { lessonBundle, lessonDir } from './src/lesson.mjs';
 import { createFrontend } from './frontend.mjs';
 import { observe } from './tests/lesson/preview.mjs';
+import { observe as watch } from './tests/lesson/watch.mjs';
+
+const drivers = new Map([['close.preview.web', observe], ['glen.watch.web', watch]]);
 
 const mode = process.argv[2];
 if (!['--baseline', '--record', '--check', '--test'].includes(mode) || process.argv.length !== 3)
@@ -26,16 +29,16 @@ const snapshot = async () => lessonBundle(root, await readFile('knowledge/practi
 const pretty = (value) => JSON.stringify(value, null, 2) + '\n';
 const buildSite = () => run('npm', ['run', 'build'], { maxBuffer: 8 * 1024 * 1024 });
 
-async function portable(cases) {
+async function portable({ cases, files }) {
   // Repeat the same reviewed adapter in ordinary Tell CI. This cannot issue a receipt.
   const browser = await chromium.launch({ executablePath: browserPath });
   try {
     for (const row of cases) {
       const page = await browser.newPage({ serviceWorkers: 'block' });
       try {
-        const result = await observe({ page, input: row.input });
+        const result = await drivers.get(row.binding)({ page, input: row.input }, files);
         assert.deepEqual(result, row.expect, row.id);
-        console.log(row.id, result);
+        console.log(row.id, 'passed');
       } finally {
         await page.close();
       }
@@ -75,7 +78,8 @@ async function native(bundle, directory, review) {
   if (mode === '--record') {
     await writeFile(recordPath, pretty(receipt));
     await buildSite();
-    assert.match(await readFile('dist/practice/index.html', 'utf8'), /Checked with lo-spec/);
+    for (const page of ['practice', 'guide'])
+      assert.match(await readFile('dist/' + page + '/index.html', 'utf8'), /Checked with lo-spec/);
   }
   assert.deepEqual(await read(recordPath), receipt, 'Recorded lesson needs review');
 }
@@ -119,7 +123,7 @@ async function verify(directory) {
     await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
     process.env.TELL_SPEC_ORIGIN = 'http://127.0.0.1:' + server.address().port;
     if (mode === '--test') {
-      await portable(bundle.cases);
+      await portable(bundle);
       assert.ok(review.current(await read(recordPath)), 'Stale lo-spec receipt');
     } else await native(bundle, directory, review);
   } finally {

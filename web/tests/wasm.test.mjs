@@ -232,39 +232,66 @@ test('Glen follow-up uses legal previews and fresh observations on all six paths
   }
 });
 
-test('the council shares identical public prefixes and testimony on native Rust and WASM', async () => {
+async function councilScene() {
   const { documents, warnings, errors } = await readBundle('../packs/glen');
   assert.deepEqual([...warnings, ...errors], []);
   const scene = documents.find((doc) => doc.metadata.id === 'millford-inquiry');
   assert.equal(scene.type, 'Scene');
   assert.deepEqual(scene.metadata.actors, ['marta-millford', 'konrad', 'elsi']);
+  const graph = JSON.parse(scene.body.split('```story-graph\n')[1].split('\n```')[0]);
   const paragraphs = new Map(scene.body.split('\n## ').slice(1).map((section) => {
     const [key, text] = section.trim().split('\n\n');
     return [key, text];
   }));
+  return (game) => {
+    const { council } = game.view;
+    const vote = game.outcome?.council?.testimony;
+    const active = graph.filter(({ when }) => when === 'reported' ||
+      (when.finding && when.finding === council.finding) || (when.verdict && when.verdict === vote?.verdict));
+    const accounts = game.story.filter((node) => graph.some((rule) => rule.id === node.id));
+    assert.deepEqual(accounts.map((n) => n.id), active.map((rule) => rule.id));
+    for (const rule of active) {
+      const node = accounts.find((n) => n.id === rule.id);
+      assert.equal(node.kind, rule.kind);
+      assert.equal(node.text, paragraphs.get(rule.paragraph ?? rule.id));
+      assert.equal(node.cell, rule.at === 'site' ? game.view.cases[council.case].first : council[rule.at]);
+      const links = rule.links.map(([relation, target]) =>
+        ({ relation, target: target === '$case' ? 'case-' + council.case : target }));
+      if (rule.when !== 'reported') links.unshift({ relation: 'revealed_by', target: 'decision-' + node.revision });
+      if (rule.when.verdict) links.push(...vote.citations.map((target) => ({ relation: 'cites', target })));
+      assert.deepEqual(node.links, links);
+      for (const { target } of links)
+        assert.ok(game.story.some((n) => n.id === target && n.revision <= node.revision), target);
+    }
+    for (const [key, body] of paragraphs)
+      if (!active.some((r) => (r.paragraph ?? r.id) === key)) assert.equal(JSON.stringify(game).includes(body), false);
+  };
+}
+
+test('the council shares identical public prefixes and testimony on native Rust and WASM', async () => {
+  const checkScene = await councilScene();
   let day = compare({ op: 'start', pack: 'glen', mode: 'solo', scenario: 'trail', seed: 6 });
   const issue = (command) => { day = compare({ op: 'order', room: day.room, command }); };
   for (const command of [{ Close: [14, 0, 9] }, { Patrol: 4 }, 'EndHour', { Ranged: 9 }, { Investigate: 1 }, 'EndHour'])
     issue(command);
-  for (const id of ['charge', 'konrad', 'elsi'])
-    assert.equal(day.public.story.find((n) => n.id === id).text, paragraphs.get(id));
-  for (const key of ['alibi', 'identification', 'passage', 'released', 'hearing', 'tribunal'])
-    assert.equal(JSON.stringify(day.public).includes(paragraphs.get(key)), false);
+  checkScene(day.public);
   const gate = day.public.view.council.gate;
   const before = day;
   issue({ CheckRegister: gate });
   assert.deepEqual(compare({ op: 'branch', room: day.room, at: 6 }), before);
   const record = day.public.story.find((n) => n.id === 'register');
+  checkScene(day.public);
   assert.equal(record.revision, 7);
-  assert.equal(record.text, paragraphs.get('alibi'));
   while (day.public.view.phase === 'Playing') issue('EndHour');
   issue({ Testify: { present: true, calls: day.public.view.cases.map(() => null),
     testimony: { subject: 'marta-millford', citations: ['elsi', 'register'], verdict: 'Clear' } } });
+  checkScene(day.public);
   assert.equal(day.public.outcome.council.warranted, true);
   assert.deepEqual(compare({ op: 'view', room: day.room }), day);
 });
 
-test('other public records can justify a charge or leave the witnesses in conflict', () => {
+test('other public records can justify a charge or leave the witnesses in conflict', async () => {
+  const checkScene = await councilScene();
   for (const [seed, finding, verdict, citations] of [
     [11, 'Identification', 'Charge', ['konrad', 'register']],
     [87, 'Passage', 'Inquire', []],
@@ -274,11 +301,14 @@ test('other public records can justify a charge or leave the witnesses in confli
     issue('EndHour');
     issue('EndHour');
     assert.equal(day.public.view.council.finding, null);
-    issue({ CheckRegister: 13 });
+    checkScene(day.public);
+    issue({ CheckRegister: day.public.view.council.gate });
+    checkScene(day.public);
     assert.equal(day.public.view.council.finding, finding);
     while (day.public.view.phase === 'Playing') issue('EndHour');
     issue({ Testify: { present: true, calls: day.public.view.cases.map(() => null),
       testimony: { subject: 'marta-millford', citations, verdict } } });
+    checkScene(day.public);
     assert.equal(day.public.outcome.council.warranted, true);
     assert.equal(day.public.outcome.council.accurate, verdict === 'Inquire' ? null : true);
   }

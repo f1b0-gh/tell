@@ -1,7 +1,7 @@
 import { createSignal, flush, onSettled } from 'solid-js';
 import { Show } from '@solidjs/web';
 import { startSession } from './session.js';
-import { apple, hasTrace, icon, modes, packs, place, siteName, training, wind } from './display.js';
+import { apple, defaultDay, featured, featuredTitle, hasTrace, icon, modes, packs, place, siteName, wind } from './display.js';
 import { boardBox, magnifiedCell } from './board.js';
 import { openKnowledge } from '@astrokjs/runtime/mobile';
 import { exampleLink } from '@astrokjs/okf/browser';
@@ -94,8 +94,8 @@ function Atlas(props) {
   const tip = () => props.screen.panel.follow;
   const firstDay = () => {
     const { game, view, aids } = props.screen;
-    return aids && !game.local && game.pack === 'valley' && game.mode === 'solo' &&
-      game.at === 0 && game.revision === 0 && view.scenario === 'Trail';
+    return aids && game.pack === defaultDay.pack && game.mode === defaultDay.mode &&
+      game.at === 0 && game.revision === 0 && view.scenario.toLowerCase() === defaultDay.scenario;
   };
   return (
     <section class="atlas" aria-label="Tactical map">
@@ -134,10 +134,10 @@ function Atlas(props) {
           />
         </div>
         <Show when={firstDay()}>
-          <div class="starts" role="group" aria-label="Kessel Glen · Solo">
-            {training.filter((entry) => entry.inputs.pack === 'glen').map(({ id, title, detail }) => (
+          <div class="starts" role="group" aria-label={featuredTitle}>
+            {featured.map(({ id, title, detail }) => (
               <a class="learn-link" title={detail} {...exampleLink(import.meta.env.BASE_URL + 'solo/', id)}>
-                {title}<span class="sr"> · {detail} in Kessel Glen</span><Icon name="arrow" size={16} />
+                {title}<span class="sr"> · {detail} in {packs[defaultDay.pack]}</span><Icon name="arrow" size={16} />
               </a>
             ))}
           </div>
@@ -284,7 +284,9 @@ function FirstWatch(props) {
   return (
     <>
       <header id="head" class="first-head" data-step={game.at}>
-        <span class="brand"><span innerHTML={apple} /> <span class="title">Tell</span></span>
+        <button class="brand plain" data-do="setup" aria-label="New game and session settings">
+          <span innerHTML={apple} /> <span class="title">Tell</span>
+        </button>
         <span class="meta">Kessel Glen</span>
         <WatchViews />
         <button class="plain" data-do="snapshot" disabled={props.screen.reviewing} aria-label="Share a public snapshot">Share</button>

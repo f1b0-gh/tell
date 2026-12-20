@@ -7,6 +7,16 @@ The [local game](../README.md#play-in-the-browser) is playable through the final
 **The eight-player pilot has yet to start.** Keep the v4 rules fixed while we test
 what people understand and whether investigation changes their defence.
 
+## One playable setting
+
+Focus the browser on **Kessel Glen**. Learn, Investigate and Play offer three ways into the same setting. **Investigate** always opens [The Second Arrow](small-boards.md#the-second-arrow). Other maps, alternate rules and the shared modes stay under **Experiments**. Keep the existing Val d’Arven pilot reproducible through the practice seed controls there.
+
+The [executable specification](executable-lessons.md) covers the three featured starts. Keep a reproducible path for every featured start and each council finding. When a new path is added, check the cost of the decision, the information available before committing and the result after rewinding.
+
+Before featuring another setting, check whether a new player can start unaided, describe what an order would displace and explain the ending from the Journal. For The Second Arrow, record whether the player separates evidence of arson from evidence against Marta. Keep those observations separate from the v4 Valley study.
+
+The [current story graph](story-scenes.md) reads authored accounts and relationships. The next test for reuse is a different case fixture using the same interpreter. Keep gameplay authority in Rust and require new scenes to replay without exposing future evidence.
+
 ## What to do next
 
 | When | Action | Result to record |

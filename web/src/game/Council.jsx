@@ -1,14 +1,16 @@
 // The same public paragraphs and stable IDs drive the Journal and the ballot.
-const sourceNames = { konrad: 'Konrad · Watchtower', elsi: 'Elsi · Millford', register: 'North Gate · Register' };
-const options = [
-  ['Clear', 'Clear Marta', 'Drop the charge and let her go home.'],
+import { councilLabels, place } from './display.js';
+
+const options = (name) => [
+  ['Clear', 'Clear ' + name, 'Drop the charge and allow a return home.'],
   ['Inquire', 'Keep the inquiry open', 'Name no culprit. Reserve an officer for a hearing.'],
-  ['Charge', 'Support the charge', 'Hand Marta over to the bailiff for trial.'],
+  ['Charge', 'Support the charge', 'Hand ' + name + ' over to the bailiff for trial.'],
 ];
 
 export function Sources(props) {
   const { game } = props;
   const locked = game.outcome?.council?.testimony;
+  const { sources: sourceNames } = councilLabels(game.view.council);
   const entries = game.story.filter((n) => Object.hasOwn(sourceNames, n.id));
   return (
     <fieldset class="council-sources">
@@ -27,16 +29,18 @@ export function Sources(props) {
 export function Inquiry(props) {
   const { game, readOnly } = props.data;
   const { council, phase, hour, orders } = game.view;
+  const { claim, decision } = councilLabels(council);
+  const gate = game.cells[council.gate];
   const playing = phase === 'Playing';
   const open = playing && hour === council.deadline && orders > 0;
   return (
-    <section class="dispute millford" tabindex="-1">
+    <section class="dispute council-inquiry" tabindex="-1">
       <h3>Disputed charge · Case {council.case}</h3>
-      <p>{game.story.find((n) => n.id === 'charge').text}</p>
+      <p>{game.story.find((n) => n.id === claim).text}</p>
       <Sources game={game} citations={props.data.citations} readOnly={readOnly} />
       {!council.finding && (
         <div class="courier">
-          <strong>North Gate · D2</strong>
+          <strong>{place(game.pack, gate)} · {gate.label}</strong>
           {playing && hour < council.deadline ?
             <p>The register arrives in hour {council.deadline}. Spend one order that hour to check the accounts.</p> :
             open ? <>
@@ -46,23 +50,24 @@ export function Inquiry(props) {
             <p>You have no copy of the register. The two accounts still conflict.</p>}
         </div>
       )}
-      {game.outcome?.council && <p>{game.story.find((n) => n.id === 'council').text}</p>}
-      <button class="plain follow-evidence" onClick={() => props.trace('charge')}>Trace the charge →</button>
+      {game.outcome?.council && <p>{game.story.find((n) => n.id === decision).text}</p>}
+      <button class="plain follow-evidence" onClick={() => props.trace(claim)}>Trace the charge →</button>
     </section>
   );
 }
 
 export function Testimony(props) {
   const { game } = props;
+  const { name, claim } = councilLabels(game.view.council);
   return (
     <section class="testimony">
-      <h3>What should the council do about Marta?</h3>
-      <p>{game.story.find((n) => n.id === 'charge').text}</p>
-      <p>To clear or charge her, cite a witness and an independent record that confirms their account. You may withhold judgment without citing anyone.</p>
+      <h3>What should the council do about {name}?</h3>
+      <p>{game.story.find((n) => n.id === claim).text}</p>
+      <p>To clear or charge {name}, cite a witness and an independent record that confirms their account. You may withhold judgment without citing anyone.</p>
       <Sources game={game} readOnly={props.readOnly} />
       <fieldset class="verdict">
         <legend>Your recommendation</legend>
-        {options.map(([id, title, detail]) => (
+        {options(name).map(([id, title, detail]) => (
           <label>
             <input type="radio" name="verdict" value={id} required disabled={props.readOnly} />
             <span><strong>{title}</strong>{detail}</span>
@@ -76,21 +81,20 @@ export function Testimony(props) {
 export function CouncilResult(props) {
   const { game } = props;
   const { testimony, warranted, accurate, responsible } = game.outcome.council;
-  const { finding, deadline } = game.view.council;
-  const decisive = finding === 'Alibi' || finding === 'Identification';
-  const reason = !decisive
-    ? (finding ? 'The register showed passage alone.' : 'The witnesses disagreed and you had no independent record.')
-    : finding === 'Alibi' ? 'The register confirmed Elsi’s alibi for Marta.'
-    : 'The gate guard confirmed Konrad’s account and ruled out Elsi’s alibi.';
+  const { deadline, mill, case: handle } = game.view.council;
+  const { name, decision, sources: sourceNames } = councilLabels(game.view.council);
+  const fire = game.cells[game.view.cases[handle].first];
+  const record = game.story.find((n) => n.id === 'register');
+  const reason = record?.text ?? 'The witnesses disagreed and you had no independent record.';
   const hour = game.view.hour >= deadline && game.events.find((e) => e.command === 'EndHour' && e.hour === deadline - 1);
   return (
     <section class="council-result">
-      <h3>The council at Millford</h3>
-      <p>{game.story.find((n) => n.id === 'council').text}</p>
+      <h3>The council at {place(game.pack, game.cells[mill])}</h3>
+      <p>{game.story.find((n) => n.id === decision).text}</p>
       <p><strong>{accurate == null ? 'Judgment withheld' : accurate ? 'Factually correct' : 'Factually incorrect'}</strong>
-        {' '}{responsible ? 'Marta set the Watchtower fire.' : 'Marta did not start the Watchtower fire.'}</p>
+        {' '}{name} {responsible ? 'set' : 'did not start'} the {place(game.pack, fire) || fire.label} fire.</p>
       <p><strong>{warranted ? 'Evidence supported your decision.' : 'Your decision was unsupported.'}</strong> {reason}
-        {!warranted && decisive && accurate && ' Your testimony needed both sources.'}</p>
+        {!warranted && accurate && ' Your testimony needed independent support.'}</p>
       <p class="meta">Cited · {testimony.citations.map((id) => sourceNames[id]).join(', ') || 'No sources'}</p>
       {hour && <button data-do="replay" data-id={hour.revision}>Revisit the courier’s hour →</button>}
     </section>

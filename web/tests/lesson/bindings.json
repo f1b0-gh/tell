@@ -1,6 +1,12 @@
 {
   "format": 1,
   "bindings": {
+    "glen.watch.web": {
+      "target": "web",
+      "module": "watch.mjs",
+      "export": "observe",
+      "files": ["implementation.json", "preview.mjs", "table.mjs", "starts.json", "councils.json"]
+    },
     "close.preview.web": {
       "target": "web",
       "module": "preview.mjs",

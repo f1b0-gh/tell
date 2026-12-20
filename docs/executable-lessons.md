@@ -1,4 +1,20 @@
-# Checking the practice lesson
+# Checking the supported game with lo-spec
+
+The [Kessel Glen specification](../web/tests/lesson/glen.md) contains spoilers. It covers the solo Trail game, including The Second Arrow. The [field guide](http://127.0.0.1:8859/guide/#watch-checks) shows the current result without revealing the findings. The [receipt](../web/tests/lesson/checked.json) records the inputs to all six examples and the two separate Valley previews.
+
+| Start | What the examples require |
+| --- | --- |
+| Learn | Compare both routes. Track the changing estimate of a natural fire. Spend the last two orders in all six possible sequences, reject the third job and branch to protect the mill or wait. |
+| Play | Reconstruct the fresh browser day from its saved seed. On a fixed day, compare survival through dusk with an early defeat. Replay both endings. |
+| Investigate | Reproduce the outgoing watch from ordinary orders. Test an alibi, an independent identification, an ambiguous sighting and a missed courier. Trace the register back to the charge. |
+
+Each of the four council paths checks all three verdicts against all eight subsets of the three citable sources. That makes 96 combinations, including 12 inadmissible attempts to cite an unseen register. Duplicate and invented citations must also fail. Changing the vote can change the council’s decision. The opponent, the fire’s origin and the person responsible must remain the same for that day.
+
+The [watch adapter](../web/tests/lesson/watch.mjs) opens the selected game in an isolated Chromium context and checks the actual IndexedDB room against Rust. The two alternate investigations use fixed days from Play. To compare the commands it executes each request on the native host, then replays the requests in the browser’s dedicated solo worker with the deployed WebAssembly binary and the production [WASI bridge](../web/src/game/table.js). A digest covers the complete sequence of JSON replies, including rejections. The adapter checks the game state directly. The separate [interaction tests](../web/tests/second-arrow.mjs) exercise the controls, citations and mobile layout.
+
+These are selected paths through a deterministic game. They do not exhaust all seeds, possible command histories or experiments. The standard of evidence also has [direct Rust proofs](formal-v2.md#direct-rust-proofs).
+
+## Valley practice
 
 The [practice article](../web/knowledge/practice.md) asks which approach to I3 is safer.
 For Valley, Trail, seed 4, hour one, the head scout sees 10% injury risk from H3 and
@@ -16,9 +32,8 @@ npm --prefix web run build
 npm --prefix web run test:lesson
 ```
 
-CI runs the same [adapter](../web/tests/lesson/preview.mjs) as lo-spec. It starts a
-fresh native game for each row and opens the offline solo game in an isolated Chromium
-context. It compares the initial saved room to the native room, selects I3, Close,
+CI runs both reviewed adapters. For Valley, the [preview adapter](../web/tests/lesson/preview.mjs)
+starts a fresh game for each row. It compares the initial saved room to the native room, selects I3, Close,
 responder zero and the specified approach, then reads the displayed percentage.
 All four order markers must remain, the saved room must match exactly, and the journal
 must still be empty. No live room, API credentials or network service is needed.
@@ -42,18 +57,18 @@ npm --prefix web run verify:lesson
 ```
 
 The [verification script](../web/verify-lesson.mjs) builds the site and native engine,
-serves the site on a temporary loopback port and runs lo-spec's web target. One adapter
-observes both the native engine and the browser's WebAssembly engine. The original article
-is copied byte for byte beside a small [OKF 0.2 index](../web/tests/lesson/index.md).
+serves the site on a temporary loopback port and runs lo-spec's web target. The two
+Markdown documents are copied byte for byte beside an [OKF 0.2 index](../web/tests/lesson/index.md).
+Each binding receives only the declared input. The verifier retains the expected result.
 Only trusted code chooses the binding, program and origin. Run this on a reviewed checkout.
 Private reports and traces stay under ignored `local/lo-spec/`. The guide works without
 the CLI, its assets, a sibling checkout or access to private reports.
 
 ## Review a change
 
-1. Review the expectations in the marked table. The two IDs, opening, columns and
-   binding form a narrow [Tell profile](../web/src/lesson.mjs). Expand it deliberately
-   when adding new cases. A change to prose, the index or the binding declaration also
+1. Review the expectations in the Glen cases and the Valley table. The
+   [Tell profile](../web/src/lesson.mjs) requires coverage for each featured start.
+   A change to the specification, article, index or binding declaration
    requires `npm --prefix web run baseline:lesson`. Inspect the change to
    [lo-spec.lock.json](../web/tests/lesson/lo-spec.lock.json) before continuing.
 2. Check the Rust and browser changes and the adapter. If `response.rs` changed, point
@@ -66,10 +81,9 @@ the CLI, its assets, a sibling checkout or access to private reports.
 
 Astrok checks the complete case list, declared bindings, source lines, observations
 and file digests. The adapter declares an implementation fingerprint covering the Rust
-sources and manifests, Valley rules, frontend code and dependency locks. The npm lockfile
+sources and manifests, Glen and Valley rules, the authored council scene, frontend code and dependency locks. The npm lockfile
 includes the registry URL and integrity hash of each Astrok package. An update to any of
-these inputs hides the checked answer on the next build and shows a review
-notice. CI rejects an outdated result. The receipt is an unsigned record of reviewed
+these inputs withholds both results on the next build and shows a review notice. CI rejects an outdated result. The receipt is an unsigned record of reviewed
 inputs. Its digests cannot authenticate the person or machine that ran the checks.
 
 The [Aeneas and Lean checks](formal-v2.md#direct-rust-proofs) have their own inputs

@@ -1,0 +1,46 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readBundle } from '@astrokjs/okf';
+import { defaultDay, experiments, featured, firstWatchId, packs, scenarios, training } from '../src/game/display.js';
+import councils from '../src/game/councils.json' with { type: 'json' };
+
+test('opening links are unique, including experiments, and the default is a fresh featured day', () => {
+  const all = [...featured, ...experiments];
+  assert.deepEqual(training, all);
+  assert.equal(new Set(all.map(({ id }) => id)).size, all.length);
+  assert.equal(all.filter(({ guide }) => guide === 'first-watch').length, 1);
+  assert.ok(featured.some(({ id }) => id === firstWatchId));
+  assert.ok(featured.some(({ inputs }) => inputs === defaultDay));
+  assert.equal(defaultDay.seed, undefined);
+  const openings = new Set();
+  for (const { id, title, detail, inputs, orders } of all) {
+    if (inputs.opening) {
+      assert.ok(!openings.has(inputs.opening) && Number.isSafeInteger(inputs.seed) && orders?.length);
+      openings.add(inputs.opening);
+    } else assert.equal(orders, undefined);
+    assert.match(id, /^[a-z][a-z0-9-]*$/);
+    assert.ok(title && detail && Object.hasOwn(packs, inputs.pack) && Object.hasOwn(scenarios, inputs.scenario));
+    assert.equal(inputs.mode, 'solo');
+  }
+  for (const { inputs } of featured) {
+    assert.equal(inputs.pack, defaultDay.pack);
+    assert.equal(inputs.scenario, defaultDay.scenario);
+  }
+});
+
+test('each public scene has labels for its parties and every citable source', async () => {
+  const { documents } = await readBundle('../packs/' + defaultDay.pack);
+  const scenes = documents.filter((doc) => doc.type === 'Scene');
+  assert.ok(scenes.length);
+  for (const { metadata, body } of scenes) {
+    const graph = JSON.parse(body.split('```story-graph\n')[1].split('\n```')[0]);
+    const [subject, ...witnesses] = metadata.actors;
+    const labels = councils[subject];
+    assert.ok(labels?.name && labels.accuser && labels.conflict);
+    const evidence = graph.filter((rule) => rule.kind === 'evidence');
+    assert.deepEqual(new Set(evidence.map((n) => n.id)), new Set(Object.keys(labels.sources)));
+    assert.deepEqual(evidence.filter((rule) => rule.when === 'reported').map((n) => n.id), witnesses);
+    assert.deepEqual(graph.filter((n) => n.kind === 'allegation').map((n) => n.id), [labels.claim]);
+    assert.deepEqual(new Set(graph.filter((n) => n.kind === 'disclosure').map((n) => n.id)), new Set([labels.decision]));
+  }
+});

@@ -253,6 +253,7 @@ try {
   await page.locator('[data-do=resume]').nth(1).tap();
   await step(page, 1);
   await page.locator('#head [data-do=setup]').tap();
+  await page.locator('.experiments > summary').tap();
   await page.selectOption('[name=pack]', 'climate');
   await page.locator('#new button').tap();
   await step(page, 0);

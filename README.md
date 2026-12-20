@@ -25,11 +25,11 @@ The same Rust engine runs on the room server and in the offline solo game. The i
 
 For a path prefix, build with `npm --prefix web run build -- --base /training/` and open the address printed at startup. The room API stays at `/api`. Run the usual build again to restore the default paths below.
 
-### Try a smaller board
+### Start in Kessel Glen
 
 Guillaume Tell has just shot the apple from his son’s head. A bell rings at Pine End. The woods are burning, and Bailiff Gessler’s men blame Tell’s friends. You lead the valley watch. Protect five villages until dusk, then tell the council what the evidence supports.
 
-Choose a 19-hex solo game from the opening map or the **Tell** menu. Each opens in a separate tab.
+A new browser session starts a day on the 19 hexes of Kessel Glen. Open **Tell** to resume a saved watch or choose one of these solo starts in a separate tab. Choose **Investigate** to play **The Second Arrow**.
 
 | Start | Your first decision |
 | --- | --- |
@@ -51,7 +51,7 @@ You have four orders this hour. Select **Watchtower · C3** or **Pine End · E2*
 
 Hour two opens the full controls with a guide that follows your decisions. Tap the green village label for a free preview. Tap the amber footprints at Pine Wood (D3) to review the trace and the weather signs. If you left Millford exposed, try saving it now. Even an hour-old sighting needs checking before you can build. Confirm an order, choose another move or select **Hide guide**. The [field guide](web/knowledge/guide.md) explains how to read the watch through dusk.
 
-**Ridge Pass** in the map menu opens the regular game on 37 hexes. See the [small-board experiment](docs/small-boards.md) for launch links, results and Lean checks.
+Open **Tell → Experiments** for the other maps, alternate rules and practice seeds. The live watch also offers campaigns and local co-op there. These setups are still in development. Existing games, replay files and direct lesson links continue to work. See the [small-board guide](docs/small-boards.md) for launch links, results and Lean checks.
 
 ### Try the practice lesson
 
@@ -59,15 +59,15 @@ Open [An approach to I3](http://127.0.0.1:8859/practice/) and choose **Practice 
 
 ### Play a full day
 
-Open [the local game](http://127.0.0.1:8859/). The default is **Trail** in Val d’Arven. Select the fire at I3, compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
+Open [the local game](http://127.0.0.1:8859/). A fresh watch uses **Trail** in Kessel Glen. Select the fire at Pine Wood (D3), compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
 
 At dawn, open **Journal** to check the fire intensity and the opening flare chance of **5%, 35% or 65%**. The first flare is due at the end of hour 2, even if you skip the survey. A fire at intensity 2 takes two successful Close orders or one successful Ranged order to clear. Later cases have a 35% flare chance. A flare needs a clear, unprotected site. You start with four orders, four ranged shots and four close kits. You can build two barriers per hour.
 
 A **Patrol** listens for attacks this hour. An active **lookout** listens each hour after arrival. Check the **Journal** for signals and quiet readings. A signal is possible even on a day without an opponent. Watching the same hour twice gives one reading.
 
 - **Solo** lets you review the Journal, replay an earlier decision and branch into an independent game.
-- **Campaign** follows the same hidden threat and crew fatigue for up to three days. Daily results withhold the answer until defeat or the final ballot.
-- **Co-op** gives two seats the same public board. Open a second tab on the same machine and join with the invitation. Seats take turns after each command.
+- **Experiments → Campaign** follows the same hidden threat and crew fatigue for up to three days. Daily results withhold the answer until defeat or the final ballot.
+- **Experiments → Local co-op** gives two seats the same public board. Open a second tab on the same machine and join with the invitation. Seats take turns after each command.
 
 ### Where to look
 
@@ -158,7 +158,7 @@ End the hour even if you have orders left or no visible fires. Losing all four c
 
 The [opening, monitoring and targeting rules](docs/strategy.md) apply to Mystery and Trail in valley, test-basin, wildfire and climate. Network and frontier keep their own spread rules. Existing journals retain their original rules.
 
-Choose a [pack](docs/current.md#packs) with `--pack valley`, `test-basin`, `wildfire`, `network`, `frontier` or `climate`. The terminal defaults to valley and seed 19. To automate a full day, add `--policy mixed`, `saved`, `response`, `blind`, `always`, `skip-dawn` or `wait`. Compare `always` and `skip-dawn` to test spending an order on case 0.
+Choose a [pack](docs/current.md#packs) with `--pack valley`, `glen`, `ridge`, `test-basin`, `wildfire`, `network`, `frontier` or `climate`. The terminal defaults to valley and seed 19. To automate a full day, add `--policy mixed`, `saved`, `response`, `blind`, `always`, `skip-dawn` or `wait`. Compare `always` and `skip-dawn` to test spending an order on case 0.
 
 ```sh
 cargo run --locked --bin tell -- play --scenario quiet --seed 20 --save day.journal.json
@@ -188,7 +188,7 @@ For direct checks of Rust gameplay functions, [install the pinned Charon toolcha
 
 Open [How we check the rules](http://127.0.0.1:8859/evidence/) to follow the response check from the Rust function to the Aeneas translation, Lean theorem and axiom report. After installing the web dependencies, run `npm --prefix web run verify:proof` to repeat the verification and compare the [reviewed record](web/src/verified.json). See [updating a source reference](docs/formal-v2.md#updating-a-source-reference) when a proof input changes.
 
-The [executable lesson](docs/executable-lessons.md) checks two previews in Chromium and native Rust. CI repeats both examples. When the article or an implementation input changes, the next guide build withholds the checked answer until a fresh lo-spec run confirms it.
+The [executable specification](docs/executable-lessons.md) compares Chromium and native Rust across Learn, Play and The Second Arrow. It checks scarce orders, survival, defeat, all 96 combinations of council evidence and verdict, and replay. The [Glen cases](web/tests/lesson/glen.md) contain spoilers. Two separate Valley cases check the injury previews. CI repeats all eight examples with `npm --prefix web run test:lesson`. Changes to a verified input withhold the result until lo-spec checks it again.
 
 For the browser suite, build the release engine and the frontend. Use Node 26 LTS and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
 

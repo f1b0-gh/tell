@@ -9,6 +9,29 @@ actors: [marta-millford, konrad, elsi]
 
 # The Second Arrow
 
+```story-graph
+[
+  {"id":"charge", "when":"reported", "kind":"allegation", "at":"site",
+   "links":[["same_case_as","$case"]]},
+  {"id":"konrad", "when":"reported", "kind":"evidence", "at":"site",
+   "links":[["qualifies","charge"]]},
+  {"id":"elsi", "when":"reported", "kind":"evidence", "at":"mill",
+   "links":[["challenges","charge"],["challenges","konrad"]]},
+  {"id":"register", "when":{"finding":"Alibi"}, "paragraph":"alibi", "kind":"evidence", "at":"gate",
+   "links":[["challenges","charge"],["challenges","konrad"],["corroborates","elsi"]]},
+  {"id":"register", "when":{"finding":"Identification"}, "paragraph":"identification", "kind":"evidence", "at":"gate",
+   "links":[["corroborates","charge"],["challenges","elsi"],["corroborates","konrad"]]},
+  {"id":"register", "when":{"finding":"Passage"}, "paragraph":"passage", "kind":"evidence", "at":"gate",
+   "links":[["qualifies","charge"]]},
+  {"id":"council", "when":{"verdict":"Clear"}, "paragraph":"released", "kind":"disclosure", "at":"mill",
+   "links":[["qualifies","charge"]]},
+  {"id":"council", "when":{"verdict":"Inquire"}, "paragraph":"hearing", "kind":"disclosure", "at":"mill",
+   "links":[["qualifies","charge"]]},
+  {"id":"council", "when":{"verdict":"Charge"}, "paragraph":"tribunal", "kind":"disclosure", "at":"mill",
+   "links":[["qualifies","charge"]]}
+]
+```
+
 ## charge
 
 Marta, the miller’s daughter, hid Tell’s son after the apple shot. Gessler accuses her of setting the Watchtower fire.

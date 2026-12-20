@@ -1,0 +1,14 @@
+{
+  "marta-millford": {
+    "name": "Marta",
+    "accuser": "Gessler",
+    "claim": "charge",
+    "decision": "council",
+    "sources": {
+      "konrad": "Konrad · Watchtower",
+      "elsi": "Elsi · Millford",
+      "register": "North Gate · Register"
+    },
+    "conflict": "Konrad puts her at the tower. Elsi puts her at the mill."
+  }
+}

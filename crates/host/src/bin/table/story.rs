@@ -1,10 +1,10 @@
 //! Interpret only the public prefix. No seed, private journal or command authority.
-use serde::Serialize;
-use tell_sim::{
-    CaseTimes, Cell, Citation, Clue, Command, Event, Finding, Origin, PlayerView, Scenario, Verdict,
-};
+#[path = "scene.rs"]
+mod scene;
+use serde::{Deserialize, Serialize};
+use tell_sim::{CaseTimes, Cell, Clue, Command, Event, Origin, PlayerView, Scenario};
 
-#[derive(Serialize)]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum Kind {
     Observation,
@@ -15,7 +15,7 @@ enum Kind {
     Disclosure,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Relation {
     Follows,
@@ -81,17 +81,6 @@ fn evidence(sign: Clue, alpine: bool) -> &'static str {
     }
 }
 
-// The scene is compiled into both hosts. Only selected paragraphs enter the
-// projection. Metadata and alternative findings stay out of public snapshots.
-fn paragraph(id: &str) -> &'static str {
-    include_str!("../../../../../packs/glen/story.md")
-        .split("\n## ")
-        .skip(1)
-        .filter_map(|s| s.split_once('\n'))
-        .find_map(|(key, text)| (key == id).then_some(text.trim()))
-        .unwrap_or("The account is unavailable.")
-}
-
 /// The host supplies causes only after disclosure. Stable order puts decisions
 /// before the observations they reveal at the same revision.
 pub(super) fn project<'a>(
@@ -101,7 +90,7 @@ pub(super) fn project<'a>(
     events: impl Iterator<Item = (usize, &'a Command, &'a Event)>,
     revealed: Option<&[Origin]>,
     at: usize,
-) -> Vec<Node> {
+) -> Result<Vec<Node>, &'static str> {
     use Kind::*;
     use Relation::*;
     let alpine = matches!(pack, "glen" | "ridge" | "valley");
@@ -153,75 +142,14 @@ pub(super) fn project<'a>(
         }
         nodes.push(incident);
         if let Some(inquiry) = view.council.filter(|c| c.case == i) {
-            nodes.push(
-                Node::new("charge", time.seen, Allegation, site, paragraph("charge"))
-                    .link(SameCaseAs, &id),
-            );
-            nodes.push(
-                Node::new("konrad", time.seen, Evidence, site, paragraph("konrad"))
-                    .link(Qualifies, "charge"),
-            );
-            nodes.push(
-                Node::new(
-                    "elsi",
-                    time.seen,
-                    Evidence,
-                    Some(inquiry.mill),
-                    paragraph("elsi"),
-                )
-                .link(Challenges, "charge")
-                .link(Challenges, "konrad"),
-            );
-            if let (Some(rev), Some(finding)) = (checked, inquiry.finding) {
-                let (key, relation) = match finding {
-                    Finding::Alibi => ("alibi", Challenges),
-                    Finding::Identification => ("identification", Corroborates),
-                    Finding::Passage => ("passage", Qualifies),
-                };
-                let record = Node::new(
-                    "register",
-                    rev,
-                    Evidence,
-                    Some(inquiry.gate),
-                    paragraph(key),
-                )
-                .link(RevealedBy, format!("decision-{rev}"))
-                .link(relation, "charge");
-                nodes.push(match finding {
-                    Finding::Alibi => record.link(Challenges, "konrad").link(Corroborates, "elsi"),
-                    Finding::Identification => {
-                        record.link(Challenges, "elsi").link(Corroborates, "konrad")
-                    }
-                    Finding::Passage => record,
-                });
-            }
-            if let (Some(testimony), Some(_)) = (vote, revealed) {
-                let key = match testimony.verdict {
-                    Verdict::Clear => "released",
-                    Verdict::Inquire => "hearing",
-                    Verdict::Charge => "tribunal",
-                };
-                let mut ending = Node::new(
-                    "council",
-                    at,
-                    Disclosure,
-                    Some(inquiry.mill),
-                    paragraph(key),
-                )
-                .link(RevealedBy, format!("decision-{at}"))
-                .link(Qualifies, "charge");
-                for source in &testimony.citations {
-                    ending = ending.link(
-                        Cites,
-                        match source {
-                            Citation::Konrad => "konrad",
-                            Citation::Elsi => "elsi",
-                            Citation::Register => "register",
-                        },
-                    );
-                }
-                nodes.push(ending);
-            }
+            nodes.extend(scene::project(scene::Context {
+                incident: &id,
+                site: case.first,
+                case: inquiry,
+                seen: time.seen,
+                checked,
+                disclosed: revealed.and(vote).map(|testimony| (at, testimony)),
+            })?);
         }
         let disputed = alpine && view.scenario == Scenario::Trail && i == 0;
         if disputed {
@@ -303,25 +231,5 @@ pub(super) fn project<'a>(
         }
     }
     nodes.sort_by_key(|n| n.revision);
-    nodes
-}
-
-#[test]
-fn every_millford_branch_has_a_unique_paragraph() {
-    let source = include_str!("../../../../../packs/glen/story.md");
-    for id in [
-        "charge",
-        "konrad",
-        "elsi",
-        "alibi",
-        "identification",
-        "passage",
-        "released",
-        "hearing",
-        "tribunal",
-    ] {
-        assert_eq!(source.matches(&format!("\n## {id}\n")).count(), 1);
-        // The strict observer protocol bounds public text in Unicode characters.
-        assert!((31..=128).contains(&paragraph(id).chars().count()), "{id}");
-    }
+    Ok(nodes)
 }

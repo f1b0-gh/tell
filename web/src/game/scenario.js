@@ -12,7 +12,7 @@ const chapters = {
     story: 'A storm gives Guillaume Tell a chance to escape from Gessler’s boat. Ashore, five villages need your crew. Weather and accidents can start new fires. Who gets help first?',
   },
   mystery: {
-    title: 'The second arrow',
+    title: 'Rumours of revenge',
     story: 'Guillaume Tell kept a second arrow for the bailiff in case the apple shot killed his son. Rumours of revenge spread with the smoke. Is someone setting fires or could each have an innocent cause?',
   },
   trail: {

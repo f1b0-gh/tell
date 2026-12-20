@@ -9,16 +9,17 @@ description: Protect five settlements, keep your crew fit and identify the cause
 
 Keep your crew alive and guard five settlements for twelve hours. If all four crew or three settlements fall, the watch ends early.
 
-The Alpine maps tell four fictional stories inspired by the legend of Guillaume Tell.
-
-- **Quiet · The hat on the pole.** As Tell defies the bailiff, one fire threatens the villages. Keep it from spreading.
-- **Rescue · The crossing.** A storm helps Tell escape across the lake. Your crew must decide which villages to help first. All fires have innocent causes.
-- **Mystery · The second arrow.** The valley whispers about revenge. Is someone taking advantage of the panic?
-- **Trail · After the apple shot.** Gessler’s men accuse Tell’s friends of arson. You lead the watch. Protect the villages and testify at dusk. Even proof of arson cannot identify a culprit.
+Guillaume Tell has survived the apple shot. Now a fire threatens Kessel Glen, and Gessler’s men blame Tell’s friends. You lead the village watch. Can you protect the valley without condemning an innocent person?
 
 ## Choose a start in Kessel Glen
 
-Open the map menu and choose **Learn** for a guided first hour. **Investigate** starts in hour two after the first watch heard a signal. Contain the Watchtower fire and decide whether to spend another order investigating. Both lessons repeat the same opening. Choose **Play** for a fresh day with the full controls. You may face an arsonist, even on a day without a deliberate fire.
+Open **Tell** to choose a start on the same 19 hexes.
+
+- **Learn** guides you through the first hour. You have two orders left for three jobs. Who will have to wait?
+- **Investigate** opens **The Second Arrow** in hour two. Konrad and Elsi disagree about where Marta was when the Watchtower burned. Decide whether to spend an order on the North Gate register. Even proof of arson cannot identify a culprit.
+- **Play** draws a fresh day with full controls. You may face an arsonist, even on a day without a deliberate fire. Marta’s case only opens on some days.
+
+Learn and Investigate repeat their openings. To try unfinished maps, other rules or a fixed seed, open **Tell → Experiments**. Saved games remain in the Tell menu.
 
 ## First orders
 

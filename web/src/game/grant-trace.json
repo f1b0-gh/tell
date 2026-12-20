@@ -1,0 +1,62 @@
+{
+  "policy": "8ec65c522bc2b1f3e572cc76141db39bc9d967f7ab8747f7daea13231144c655",
+  "remaining": 1,
+  "steps": [
+    {
+      "action": "grant",
+      "status": 200,
+      "revision": 6,
+      "orders": 3,
+      "receipts": 0,
+      "debits": 0
+    },
+    {
+      "action": "deny-register",
+      "status": 403,
+      "revision": 6,
+      "orders": 3,
+      "receipts": 0,
+      "debits": 0
+    },
+    {
+      "action": "deny-testimony",
+      "status": 403,
+      "revision": 6,
+      "orders": 3,
+      "receipts": 0,
+      "debits": 0
+    },
+    {
+      "action": "lose-after-commit",
+      "status": "lost",
+      "revision": 7,
+      "orders": 2,
+      "receipts": 1,
+      "debits": 1
+    },
+    {
+      "action": "restart",
+      "status": "restarted",
+      "revision": 7,
+      "orders": 2,
+      "receipts": 1,
+      "debits": 1
+    },
+    {
+      "action": "retry",
+      "status": 200,
+      "revision": 7,
+      "orders": 2,
+      "receipts": 1,
+      "debits": 1
+    },
+    {
+      "action": "revoke",
+      "status": 403,
+      "revision": 7,
+      "orders": 2,
+      "receipts": 1,
+      "debits": 1
+    }
+  ]
+}

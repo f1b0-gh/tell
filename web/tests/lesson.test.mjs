@@ -69,6 +69,8 @@ test('the supported starts and every council evidence state have reviewed covera
   assert.equal(evidence.threshold, 2);
   assert.match(guide, /at 2 loss units/);
   assert.ok(guide.includes('/solo/#example=last-order'));
+  assert.ok(guide.includes('/solo/#how-it-works'));
+  assert.match(guide, /How Tell works/);
   const solo = await readFile('dist/solo/index.html', 'utf8');
   assert.ok(solo.includes('data-implementation="' + evidence.sha256 + '"'));
   assert.ok(solo.includes('data-spec="' + evidence.spec + '"'));

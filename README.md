@@ -49,6 +49,17 @@ For a short decision, try [One order left](http://127.0.0.1:8859/solo/#example=l
 
 For a five-minute comparison, [jump to the courier’s hour](http://127.0.0.1:8859/solo/#example=courier). Try the decision first. Then open **Journal → Inspect this decision** to see how much an independent source might be worth. The [walkthrough](docs/demonstrator.md) shows how to compare the same recommendation with different evidence, reproduce the checks and run a first-time playtest.
 
+#### How Tell works
+
+Choose **Tell → How Tell works** or [open the practice game](http://127.0.0.1:8859/solo/#how-it-works) on the port printed by your server. You have one order left. Would you protect the village or check Marta’s alibi?
+
+Use **Map** to play, **Journal** to review what the watch knows and **How Tell works** to explore the reasoning. Both reading pages share a decision slider. Rewind in one and switch to the other to examine the same moment.
+
+- **Your game** lets you compare the orders, follow the evidence and replay your choices.
+- **Test room** lets you explore an investigator’s permissions and see what happens when the server’s reply is lost. The recording works offline. For a fresh run, start `npm --prefix web start -- --demo` and select **Run locally**. This optional flag builds the policy worker and the lo-sim probe. Each run uses its own temporary database.
+
+See the [walkthrough](docs/demonstrator.md#how-tell-works).
+
 #### Your first hour in Learn
 
 You have four orders this hour. Select **Watchtower · C3** or **Pine End · E2** to preview a route for free. Press **Send crew** to spend your first order, then **Investigate the fire** to spend your second. That leaves two orders for three jobs. Will you protect the mill, patrol the pass or send a scout to the shepherds? Choose **Try another plan** to compare outcomes. **Skip guide** opens the full controls in the same game.

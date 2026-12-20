@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBundle } from '@astrokjs/okf';
 import { defaultDay, experiments, featured, firstWatchId, packs, scenarios, training } from '../src/game/display.js';
-import { checkpoints, exercises, exerciseAt, openingOrders } from '../src/game/openings.js';
+import { checkpoints, exercises, exerciseAt, demonstration, openingOrders } from '../src/game/openings.js';
 import councils from '../src/game/councils.json' with { type: 'json' };
 
 test('opening links are unique, including experiments, and the default is a fresh featured day', () => {
@@ -43,7 +43,8 @@ test('a checkpoint only plays the published orders of the matching watch', () =>
 });
 
 test('an exercise requires its published checkpoint and the same sequence of orders', () => {
-  assert.ok(exercises.length);
+  assert.ok(demonstration);
+  assert.deepEqual(exercises.filter((item) => item.demonstrator), [demonstration]);
   for (const { id, inputs, orders, protect } of exercises) {
     const parent = checkpoints.find((item) => item.exercise?.id === id);
     const expected = [...parent.orders, ...parent.exercise.orders];

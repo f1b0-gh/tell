@@ -1,5 +1,8 @@
 // One loopback origin for Astrok, the browser game and MCP.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
@@ -11,11 +14,12 @@ const { values } = parseArgs({
     db: { type: 'string' },
     engine: { type: 'string' },
     pdp: { type: 'boolean' },
+    demo: { type: 'boolean' },
     help: { type: 'boolean' },
   },
 });
 if (values.help) {
-  console.log('npm start -- [--port 8859] [--db PATH] [--engine PATH] [--pdp]');
+  console.log('npm start -- [--port 8859] [--db PATH] [--engine PATH] [--pdp] [--demo]');
   process.exit(0);
 }
 const port = Number(values.port);
@@ -23,8 +27,24 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('Invalid po
 const args = ['run', '--locked', 'python', '-B', 'tools/serve.py', '--port', '0'];
 for (const name of ['db', 'engine']) if (values[name]) args.push('--' + name, values[name]);
 if (values.pdp) args.push('--pdp');
+const cwd = new URL('../', import.meta.url);
+let experiment;
+if (values.demo) {
+  const run = promisify(execFile);
+  const target = process.env.CARGO_TARGET_DIR || 'target';
+  await run('cargo', ['build', '--locked', '--manifest-path', 'tools/pdp/Cargo.toml',
+    '--target-dir', target, '--bins', '--example', 'demonstrator'], { cwd });
+  const env = { ...process.env };
+  if (values.engine) env.TELL_ENGINE = resolve(fileURLToPath(cwd), values.engine);
+  else delete env.TELL_ENGINE;
+  experiment = async () => {
+    const { stdout } = await run('uv', ['run', '--locked', 'python', '-B', 'tools/demo.py'],
+      { cwd, env, maxBuffer: 32768 });
+    return JSON.parse(stdout);
+  };
+}
 const backend = spawn('uv', args, {
-  cwd: new URL('../', import.meta.url),
+  cwd,
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 let app;
@@ -53,7 +73,7 @@ try {
   const first = await lines[Symbol.asyncIterator]().next();
   const match = first.value?.match(/^Tell API at http:\/\/127\.0\.0\.1:(\d+)\/api$/);
   if (!match) throw Error('Could not start Tell API');
-  app = await createFrontend(Number(match[1]));
+  app = await createFrontend(Number(match[1]), undefined, experiment);
   if (!closing) {
     app.listen(port, '127.0.0.1');
     await once(app, 'listening');

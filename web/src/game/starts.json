@@ -13,7 +13,7 @@
         "id": "courier", "title": "The courier’s hour",
         "orders": [{ "Ranged": 9 }, { "Investigate": 1 }, "EndHour"],
         "exercise": {
-          "id": "last-order", "title": "One order left", "protect": "E2",
+          "id": "last-order", "demonstrator": true, "title": "One order left", "protect": "E2",
           "orders": [{ "Deploy": [0, 14] }, { "Observe": 0 }]
         }
       }

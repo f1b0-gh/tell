@@ -1,10 +1,12 @@
 import { exampleLink, resolveArticle } from '@astrokjs/okf/browser';
 import { bindRuleSearch } from '../search.js';
 import { createSignal, onSettled } from 'solid-js';
-import { exercises } from './openings.js';
+import { exercises, howItWorks } from './openings.js';
 import { defaultDay, featured, experiments, featuredTitle, icon, modes, packs, scenarios } from './display.js';
 import { synopsis } from './scenario.js';
 import { Records } from './Records.jsx';
+import { WatchPage } from './WatchViews.jsx';
+import Demonstrator from './Demonstrator.jsx';
 
 const notes = {
   solo: 'One day, twelve hours. Revisit decisions and branch to compare strategies.',
@@ -117,6 +119,10 @@ function Setup(props) {
       {exercises.map(({ id, title }) => (
         <p>Short practice · <a {...exampleLink(base + 'solo/', id)}>{title} ↗</a></p>
       ))}
+      <a class="demo-launch" href={base + 'solo/' + howItWorks.hash} target="_blank" rel="noopener">
+        <strong>{howItWorks.title} ↗</strong>
+        <small>{howItWorks.detail}</small>
+      </a>
       <Experiments data={props.data} />
       {props.data.local ? (
         <p>
@@ -241,7 +247,13 @@ function Guide(props) {
 }
 
 export default function Dialog(props) {
-  if (props.data.kind === 'records') return <Records data={props.data} />;
+  if (props.data.kind === 'records' || props.data.kind === 'demonstrator') {
+    return (
+      <WatchPage data={props.data}>
+        {props.data.kind === 'records' ? <Records data={props.data} /> : <Demonstrator data={props.data} />}
+      </WatchPage>
+    );
+  }
   return (
     <>
       <div class="row spread">

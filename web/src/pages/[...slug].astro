@@ -1,6 +1,6 @@
 ---
 import Page from '../layouts/Page.astro';
-import { checkpoints, exercises } from '../game/openings.js';
+import { checkpoints, exercises, howItWorks } from '../game/openings.js';
 import { manual } from '../manual.mjs';
 import { currentRules } from '../publication.mjs';
 import { publishedProof } from '../proof.mjs';
@@ -49,6 +49,7 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
       {article.id === 'guide' && (
         <section aria-labelledby="watch-checks">
           <h2 id="watch-checks">What has been checked?</h2>
+          <p><a href={base + 'solo/' + howItWorks.hash} target="_blank" rel="noopener">{howItWorks.title} ↗</a> · {howItWorks.detail}</p>
           {exercises.map(({ id, title }) => (
             <p><a {...exampleLink(base + 'solo/', id)}>{title} ↗</a> · Choose between a village and a witness check. Let the watch handle the remaining hours, then try the other order.</p>
           ))}

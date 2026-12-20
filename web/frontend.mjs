@@ -39,9 +39,10 @@ export async function loadSite(directory = dist) {
   };
 }
 
-export async function createFrontend(apiPort, directory = dist) {
+export async function createFrontend(apiPort, directory = dist, experiment = null) {
   const site = await loadSite(directory);
   const api = 'http://127.0.0.1:' + apiPort + '/api';
+  let running = false;
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
@@ -62,6 +63,25 @@ export async function createFrontend(apiPort, directory = dist) {
       if (!asset) return error(404, 'Unknown page');
       res.writeHead(200, { ...asset.headers, 'Content-Length': asset.body.length });
       return res.end(asset.body);
+    }
+    // The opt-in experiment accepts no game data and never reaches the room API.
+    if (experiment && req.method === 'POST' && req.url === site.base + 'demo-run') {
+      if (origin !== 'http://' + host || req.headers['x-tell-experiment'] !== 'investigator')
+        return error(403, 'Use the local demonstrator');
+      if (req.headers['transfer-encoding'] || req.headers['content-length'] !== '0')
+        return error(400, 'No payload accepted');
+      if (running) return error(409, 'Experiment already running');
+      running = true;
+      try {
+        const trace = await experiment();
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(trace));
+      } catch {
+        error(503, 'Experiment unavailable');
+      } finally {
+        running = false;
+      }
+      return;
     }
     if (req.method !== 'POST' || req.url !== '/api') return error(404, 'Unknown route');
     if (

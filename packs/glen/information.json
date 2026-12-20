@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "actorOdds": [1, 2],
+  "states": ["Not responsible", "Responsible"],
+  "actions": ["Clear", "Charge", "Inquire"],
+  "readings": ["Alibi", "Identification", "Passage"],
+  "losses": [[0, 12], [24, 0], [3, 3]],
+  "scale": 3,
+  "models": [
+    { "name": "Gate register", "likelihoods": [[2, 0], [0, 2], [1, 1]] },
+    { "name": "Uninformative record", "likelihoods": [[1, 1], [1, 1], [1, 1]] }
+  ],
+  "prices": [0, 1, 2, 3, 6]
+}

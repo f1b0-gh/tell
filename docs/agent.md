@@ -56,6 +56,17 @@ Ladyness retains selected public data and an applicable OKF article through `rea
 
 In Alpine Trail, compare snapshots taken after containment and investigation. Tell follows the links from `accusation` in the disclosed graph. Ladyness records that chain in `accusation.json` and creates a draft `finding.md` citing the retained evidence. Footprints do not identify a person. Weather signs can make a natural cause more plausible. Neither observation establishes who supports Tell. The first fire cannot be deliberate under the rules, even before those clues arrive.
 
+For [the courier decision](demonstrator.md), download public snapshots at decisions 6 and 7. Adjust the paths to the files you saved.
+
+```sh
+uv run --locked python tools/agent.py \
+  --snapshot "$HOME/Downloads/tell-glen-r7.json" \
+  --compare-from "$HOME/Downloads/tell-glen-r6.json" \
+  --ladyness local/courier-r7
+```
+
+Open `finding.md` and compare the witnesses and links with the Journal. Ladyness reads `changes.json` with the added and withdrawn evidence. It cites the retained comparison and the disclosed claim chain. During play the earlier events and story must be a prefix of the selected watch. Divergent paths can be compared after both endings are public. Use the original ending as the earlier file and the second ending as the selected file. Matching public snapshots cannot certify that two files came from the same private save.
+
 This is a local handoff using the Ladyness CLI. The generated profile has no model, credentials or remote tools. Drafts remain unreviewed. A saved study persists after live access is revoked. Share only the intended data with any external model.
 
 ## Delegate investigations
@@ -81,7 +92,7 @@ The [server](../tools/serve.py) resolves the token to its room in a SQLite write
 
 The [worker](../tools/pdp/src/main.rs) uses `lo_pdp::dogwood::Policy` to validate and evaluate a [Cedar permit and Dogwood temporal forbid](../tools/pdp/investigator.dw) locally. The server supplies the complete history of successful investigations for the authenticated grant, retained separately from ordinary retry receipts. The worker validates the revisions and the [event schema](../tools/pdp/events.dwschema) and replays at most two observations per decision. Logical ticks 1 and 2 precede the request at tick 3, keeping both records inside the temporal window. Only the game hour controls expiration. There is no wall clock, seed, private board or bearer credential in the decision input.
 
-The server commits the order, spent revision and retry receipt together. It checks read access before returning an old receipt. A missing, failed or malformed worker response blocks delegated access. Starting without `--pdp` disables grants for that run. Existing grants persist across restarts, so use **Revoke** for permanent withdrawal.
+The server commits the order, spent revision, retry receipt and grant decision evidence together. The worker uses lo-policy-journal to identify the policy, schemas, worker source and locked dependencies by a content digest. An owner can open **Journal → Inspect this decision** on the live board to see which investigation succeeded, which policy applied and how many investigations remained at that point. The digest identifies a build input set. It grants no access. Delegates, observer snapshots and historical seeks omit this record. It checks read access before returning an old receipt. A missing, failed or malformed worker response blocks delegated access. Starting without `--pdp` disables grants for that run. Existing grants persist across restarts, so use **Revoke** for permanent withdrawal.
 
 Keep the database and adapter environment private. The worker trusts the host to supply complete history. Direct Lean proofs of policy evaluation, storage and revocation remain open.
 

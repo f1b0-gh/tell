@@ -1,4 +1,5 @@
 import { Inquiry } from './Council.jsx';
+import Inspector from './Inspector.jsx';
 import { lockedVote, apple, clues, icon, origins, packs, pct, place } from './display.js';
 import { openingTradeoff } from './first-watch.js';
 import { meter, opponentEstimate, watchReport } from './reports.jsx';
@@ -278,6 +279,8 @@ export function Records(props) {
             <h2 id="dialog-title">Journal</h2>
             <Replay data={props.data} />
           </div>
+          {(view.council || game.authority?.length > 0) &&
+            <Inspector data={props.data} trace={trace} />}
           {tradeoff && playing && view.hour <= 2 && !recent &&
             <section class="tradeoff"><h3>Your last two orders in hour one</h3><p>{tradeoff}</p></section>}
           <div class={'casebook' + (playing ? '' : ' closed')}>

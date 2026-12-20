@@ -159,9 +159,9 @@ export function startSession(root, publish, showDialog, report, examples, local 
   function guide(opener, article = 'guide') {
     showDialog({ kind: 'guide', article, game, aids, opening: flareChance(0) }, opener);
   }
-  function journal(opener, target) {
+  function journal(opener, target, inspecting = false) {
     showDialog({
-      kind: 'records', game, actions, aids, current, flareChance, zoneTitle, zoneName, zones,
+      kind: 'records', game, inspecting, actions, aids, current, flareChance, zoneTitle, zoneName, zones,
       citations: reviewing() ? [] : [...citations],
       readOnly: readOnly(),
       canBranch: reviewing() && view.phase === 'Playing' && (game.mode === 'solo' || completedCoop),
@@ -509,6 +509,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       report(null);
       const browsing = op === 'seek' && $('modal').open && $('scrub');
       const scrubFocus = browsing && document.activeElement?.closest('.scrubber');
+      const inspecting = browsing && !!$('modal').querySelector('.inspector[open]');
       const fromLog = browsing && document.activeElement?.closest('.decision-log');
       if (open && !browsing) $('modal').close();
       const grant = data.delegateToken ?? data.observerToken;
@@ -517,7 +518,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       delete data.observerToken;
       adopt(data, op);
       if (browsing) {
-        journal();
+        journal(undefined, undefined, inspecting);
         if (fromLog) {
           const log = root.querySelector('.decision-log');
           log.open = true;

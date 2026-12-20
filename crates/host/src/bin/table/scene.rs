@@ -9,15 +9,25 @@ use tell_sim::{Cell, Citation, CouncilCase, Finding, Testimony, Verdict};
 enum When {
     Reported,
     Finding(String),
-    Verdict(Verdict),
+    Verdict(String),
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Place {
-    Site,
-    Mill,
-    Gate,
+// The host supplies a closed vocabulary and a projection of already public facts.
+// A second case can change actors, places and branches without adding a trigger.
+struct Vocabulary {
+    places: BTreeSet<&'static str>,
+    witnesses: BTreeSet<String>,
+    record: String,
+    findings: BTreeSet<String>,
+    verdicts: BTreeSet<String>,
+}
+
+struct Facts<'a> {
+    incident: &'a str,
+    places: BTreeMap<&'a str, Cell>,
+    seen: usize,
+    finding: Option<(usize, String)>,
+    disclosure: Option<(usize, String, Vec<String>)>,
 }
 
 #[derive(Deserialize)]
@@ -26,7 +36,7 @@ struct Rule {
     id: String,
     when: When,
     kind: Kind,
-    at: Place,
+    at: String,
     paragraph: Option<String>,
     links: Vec<(Relation, String)>,
 }
@@ -39,6 +49,31 @@ fn name(value: impl serde::Serialize) -> Result<String, &'static str> {
 
 impl<'a> Scene<'a> {
     fn compile(source: &'a str) -> Result<Self, &'static str> {
+        Self::parse(
+            source,
+            Vocabulary {
+                places: BTreeSet::from(["site", "mill", "gate"]),
+                witnesses: [Citation::Konrad, Citation::Elsi]
+                    .into_iter()
+                    .map(name)
+                    .collect::<Result<_, _>>()?,
+                record: name(Citation::Register)?,
+                findings: [Finding::Alibi, Finding::Identification, Finding::Passage]
+                    .into_iter()
+                    .map(name)
+                    .collect::<Result<_, _>>()?,
+                verdicts: [Verdict::Clear, Verdict::Inquire, Verdict::Charge]
+                    .into_iter()
+                    .map(name)
+                    .collect::<Result<_, _>>()?,
+            },
+        )
+    }
+
+    fn parse(source: &'a str, mut vocabulary: Vocabulary) -> Result<Self, &'static str> {
+        if source.len() > 32768 {
+            return Err("scene exceeds size limit");
+        }
         let mut sections = source.split("\n## ");
         let mut header = sections
             .next()
@@ -65,19 +100,17 @@ impl<'a> Scene<'a> {
             }
         }
         let mut public = BTreeSet::from(["$case".to_owned()]);
-        let mut findings = [Finding::Alibi, Finding::Identification, Finding::Passage]
-            .into_iter()
-            .map(name)
-            .collect::<Result<BTreeSet<_>, _>>()?;
-        let mut verdicts = vec![Verdict::Clear, Verdict::Inquire, Verdict::Charge];
-        let register = name(Citation::Register)?;
+        if rules.len() > 128 {
+            return Err("too many rules");
+        }
         let mut nodes: Vec<(Rule, &str)> = Vec::new();
         for rule in rules {
             let key = rule.paragraph.as_deref().unwrap_or(&rule.id);
             let text = paragraphs
                 .remove(key)
                 .ok_or("unknown or reused paragraph")?;
-            if rule.id.is_empty()
+            if !vocabulary.places.contains(rule.at.as_str())
+                || rule.id.is_empty()
                 || rule.id.len() > 128
                 || !rule.id.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
                 || nodes
@@ -99,24 +132,19 @@ impl<'a> Scene<'a> {
                 (When::Reported, Kind::Allegation) => {
                     public.insert(rule.id.clone());
                 }
-                (When::Reported, Kind::Evidence)
-                    if rule.id != register
-                        && serde_json::from_value::<Citation>(serde_json::json!(rule.id))
-                            .is_ok() =>
-                {
+                (When::Reported, Kind::Evidence) if vocabulary.witnesses.remove(&rule.id) => {
                     public.insert(rule.id.clone());
                 }
                 (When::Finding(key), Kind::Evidence)
-                    if rule.id == register && findings.remove(key) => {}
-                (When::Verdict(key), Kind::Disclosure) if verdicts.contains(key) => {
-                    verdicts.retain(|v| v != key);
-                }
+                    if rule.id == vocabulary.record && vocabulary.findings.remove(key) => {}
+                (When::Verdict(key), Kind::Disclosure) if vocabulary.verdicts.remove(key) => {}
                 _ => return Err("unsupported disclosure"),
             }
             nodes.push((rule, text));
         }
-        if !findings.is_empty()
-            || !verdicts.is_empty()
+        if !vocabulary.findings.is_empty()
+            || !vocabulary.witnesses.is_empty()
+            || !vocabulary.verdicts.is_empty()
             || !paragraphs.is_empty()
             || nodes
                 .iter()
@@ -130,25 +158,51 @@ impl<'a> Scene<'a> {
     }
 
     fn render(&self, context: Context<'_>) -> Result<Vec<Node>, &'static str> {
+        let disclosure = match context.disclosed {
+            Some((rev, statement)) => Some((
+                rev,
+                name(statement.verdict)?,
+                statement
+                    .citations
+                    .iter()
+                    .map(name)
+                    .collect::<Result<_, _>>()?,
+            )),
+            None => None,
+        };
+        self.activate(Facts {
+            incident: context.incident,
+            places: BTreeMap::from([
+                ("site", context.site),
+                ("mill", context.case.mill),
+                ("gate", context.case.gate),
+            ]),
+            seen: context.seen,
+            finding: context
+                .checked
+                .zip(context.case.finding.map(name).transpose()?),
+            disclosure,
+        })
+    }
+
+    fn activate(&self, context: Facts<'_>) -> Result<Vec<Node>, &'static str> {
         let mut nodes = vec![];
-        let finding = context.case.finding.map(name).transpose()?;
         for (rule, text) in &self.0 {
             let revision = match &rule.when {
                 When::Reported => context.seen,
-                When::Finding(key) => match (context.checked, &finding) {
-                    (Some(rev), Some(f)) if f == key => rev,
+                When::Finding(key) => match &context.finding {
+                    Some((rev, f)) if f == key => *rev,
                     _ => continue,
                 },
-                When::Verdict(key) => match context.disclosed {
-                    Some((rev, statement)) if statement.verdict == *key => rev,
+                When::Verdict(key) => match &context.disclosure {
+                    Some((rev, verdict, _)) if verdict == key => *rev,
                     _ => continue,
                 },
             };
-            let cell = match rule.at {
-                Place::Site => context.site,
-                Place::Mill => context.case.mill,
-                Place::Gate => context.case.gate,
-            };
+            let cell = *context
+                .places
+                .get(rule.at.as_str())
+                .ok_or("missing public location")?;
             let mut node = Node::new(&rule.id, revision, rule.kind, Some(cell), *text);
             if rule.when != When::Reported {
                 node = node.link(Relation::RevealedBy, format!("decision-{revision}"));
@@ -163,11 +217,10 @@ impl<'a> Scene<'a> {
                     },
                 );
             }
-            if let (When::Verdict(_), Some((_, statement))) = (&rule.when, context.disclosed) {
-                for citation in &statement.citations {
-                    let target = name(citation)?;
+            if let (When::Verdict(_), Some((_, _, citations))) = (&rule.when, &context.disclosure) {
+                for target in citations {
                     if !nodes.iter().any(|source: &Node| {
-                        source.id == target
+                        source.id == *target
                             && source.revision <= revision
                             && matches!(source.kind, Kind::Evidence)
                     }) {
@@ -227,13 +280,53 @@ mod tests {
             );
         }
         for verdict in [Verdict::Clear, Verdict::Inquire, Verdict::Charge] {
+            let key = name(verdict)?;
             assert!(
                 scene
                     .0
                     .iter()
-                    .any(|(n, _)| n.when == When::Verdict(verdict))
+                    .any(|(n, _)| n.when == When::Verdict(key.clone()))
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn the_crossing_reuses_the_reader_with_a_different_vocabulary() -> Result<(), &'static str> {
+        let scene = Scene::parse(
+            include_str!("../../../../../fixtures/story/crossing.md"),
+            Vocabulary {
+                places: BTreeSet::from(["landing", "quay"]),
+                witnesses: BTreeSet::from(["porter".into(), "baker".into()]),
+                record: "manifest".into(),
+                findings: BTreeSet::from(["Rescue".into()]),
+                verdicts: BTreeSet::from(["Restore".into()]),
+            },
+        )?;
+        let facts = || Facts {
+            incident: "case-2",
+            places: BTreeMap::from([("landing", 5), ("quay", 6)]),
+            seen: 1,
+            finding: None,
+            disclosure: None,
+        };
+        let report = scene.activate(facts())?;
+        assert_eq!(report.len(), 3);
+        let full = scene.activate(Facts {
+            finding: Some((3, "Rescue".into())),
+            disclosure: Some((6, "Restore".into(), vec!["manifest".into()])),
+            ..facts()
+        })?;
+        assert_eq!(full.len(), 5);
+        assert_eq!(full[3].cell, Some(6));
+        assert_eq!(
+            full[4].links.last().map(|l| l.target.as_str()),
+            Some("manifest")
+        );
+        assert_eq!(
+            serde_json::json!(scene.activate(facts())?),
+            serde_json::json!(report)
+        );
         Ok(())
     }
 

@@ -240,7 +240,12 @@ def main():
         metavar="NEW_DIR",
         help="Save a model-free Ladyness practice study and exit",
     )
+    parser.add_argument(
+        "--compare-from", type=Path, help="Earlier public snapshot for a Ladyness study"
+    )
     args = parser.parse_args()
+    if args.compare_from and not args.ladyness:
+        parser.error("--compare-from requires --ladyness")
     token = os.environ.pop("TELL_INVESTIGATOR_TOKEN", None)
     grant = os.environ.pop("TELL_OBSERVER_TOKEN", None)
     if (args.snapshot and grant is not None) or (
@@ -266,7 +271,10 @@ def main():
         from ladyness_study import create
 
         try:
-            print(json.dumps(create(args.ladyness, seat.position())))
+            previous = (
+                observer.load_snapshot(args.compare_from) if args.compare_from else None
+            )
+            print(json.dumps(create(args.ladyness, seat.position(), previous)))
         except FileExistsError:
             parser.error("Choose a new Ladyness directory")
         except (

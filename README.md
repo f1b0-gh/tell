@@ -45,6 +45,8 @@ Contain the Watchtower fire at C3. In **Journal**, compare Konrad’s account wi
 
 In hour three, tap **North Gate · D2** and preview the gate register. Confirm **Check register** to spend one order before the courier leaves, or use that order to protect the valley. Tick the sources you want to cite in the Journal. At dusk, answer the fire and opponent questions and decide whether to clear Marta, request a hearing or support the charge. The debrief separates what happened from what your sources supported. Select **Revisit the courier’s hour** and branch to compare decisions.
 
+For a five-minute comparison, [jump to the courier’s hour](http://127.0.0.1:8859/solo/#example=courier). Try the decision first. Then open **Journal → Inspect this decision** to see how much an independent source might be worth. The [walkthrough](docs/demonstrator.md) shows how to compare the same recommendation with different evidence, reproduce the checks and run a first-time playtest.
+
 #### Your first hour in Learn
 
 You have four orders this hour. Select **Watchtower · C3** or **Pine End · E2** to preview a route for free. Press **Send crew** to spend your first order, then **Investigate the fire** to spend your second. That leaves two orders for three jobs. Will you protect the mill, patrol the pass or send a scout to the shepherds? Choose **Try another plan** to compare outcomes. **Skip guide** opens the full controls in the same game.

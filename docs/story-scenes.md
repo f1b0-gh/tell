@@ -14,7 +14,7 @@ The Journal connects an allegation to the accounts that support or challenge it.
 | Change when the messenger arrives, who can be responsible or what checking the register costs | [Simulation](../crates/sim/src/council.rs) and [orders](../crates/sim/src/orders.rs) |
 | Change the standard of evidence for a verdict | [Rust mechanics](../crates/mechanics/src/council.rs) and [direct verification](formal-v2.md#direct-rust-proofs) |
 
-The start catalog lists featured openings and experiments separately. Its default points to a featured day without a fixed seed. For a midgame opening, keep the opening ID in its inputs and put the ordinary Rust commands in its `orders` list. The browser only accepts a matching map, scenario and seed. The [Glen specification](../web/tests/lesson/glen.md) independently reconstructs the handoff from place labels. Moving a shortcut keeps its ID and URL intact. Leave archived packs in the engine so that old games can still resume. The independent Val d’Arven practice link comes from the [executable lesson](../web/knowledge/practice.md).
+The start catalog lists featured openings and experiments separately. Its default points to a featured day without a fixed seed. For a midgame opening, keep the opening ID in its inputs and put the ordinary Rust commands in its `orders` list. A nested `checkpoint` adds further commands to that list and exposes a separate guide link. The browser only accepts a matching opening, map, scenario and seed. The [Glen specification](../web/tests/lesson/glen.md) independently reconstructs the handoff from place labels. Moving a shortcut keeps its ID and URL intact. Leave archived packs in the engine so that old games can still resume. The independent Val d’Arven practice link comes from the [executable lesson](../web/knowledge/practice.md).
 
 ## How an account becomes visible
 
@@ -55,4 +55,12 @@ The current host embeds one council scene. Its triggers, subject and permitted c
 
 The [native and WebAssembly tests](../web/tests/wasm.test.mjs) compare the projected accounts, locations and links with the scene for each finding and verdict. They also check that inactive paragraphs are absent from the public response.
 
-Before extracting a reusable library, try a second scene in a test fixture. It should need no change to the graph traversal code. Check that the same public prefix gives the same nodes, that a branch loses future links, and that changing an authored relationship leaves the command journal unchanged.
+## Reuse review
+
+[The empty ferry](../fixtures/story/crossing.md) is a second dispute in Millford. The porter and baker disagree about the ferryman. A manifest can resolve their accounts. This fixture runs through the same parser and activation code without adding a playable scenario.
+
+- The reader can share paragraph selection, named locations, mutually exclusive findings and verdicts, a check that each link refers to an earlier public source, and ordered activation from supplied public facts. The ferry test rewinds after a disclosure and reconstructs the original report.
+- The host binds a vocabulary and translates the simulation’s case, location IDs, finding, citations and disclosure time. Each game supplies its own bindings. The current reader still assumes one allegation, witness accounts, one optional record and a decision. A general library would need to separate those constraints from the graph and replace Tell’s cell and story node types.
+- Keep the reader in the host for now. Another council dispute tests vocabulary reuse. It gives little evidence about unrelated story structures or independent consumers.
+
+Run `cargo test --locked --bin table` to check both scenes. To test an edit end to end after [browser setup](../README.md#play-in-the-browser), run `node web/tests/scene-edit.mjs`. It builds both engines from a temporary copy, edits a witness relationship, then tries an invalid link to a future record. The original workspace stays untouched.

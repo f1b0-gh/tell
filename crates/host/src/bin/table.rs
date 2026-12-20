@@ -6,6 +6,8 @@ use std::io::{self, Read};
 use tell_host::*;
 use tell_sim::*;
 use thiserror::Error;
+#[path = "table/information.rs"]
+mod information;
 #[path = "table/story.rs"]
 mod story;
 
@@ -293,6 +295,13 @@ fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value,
             })
         })
         .collect();
+    let information = v.council.and_then(|case| {
+        if v.check(&Command::CheckRegister(case.gate)).is_err() || f.mismatches.contains(&case.case)
+        {
+            return None;
+        }
+        information::estimate(f.origins.get(case.case)?[2])
+    });
     let can_advance = quiet(&v) && room.mode != "coop";
     let causes = s.game().result().filter(|_| !sealed).map(|out| {
         out.observed
@@ -313,7 +322,7 @@ fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value,
         entries.len(),
     )
     .map_err(Failure::Story)?;
-    Ok(json!({
+    let mut public = json!({
         "story": story,
         "mode": room.mode, "pack": room.pack, "day": day, "days": if campaign {3} else {1},
         "history": history, "view": v, "forecast": f, "events": events,
@@ -322,7 +331,11 @@ fn report(room: &Room, s: &Session<'_>, verified: Vec<Outcome>) -> Result<Value,
         "rulesVersion": s.journal().version,
         "at": s.journal().entries.len(), "outcome": outcome, "insights": insights,
         "summary": summary, "canAdvance": can_advance, "listening": v.listening()
-    }))
+    });
+    if let Some(value) = information {
+        public["information"] = value;
+    }
+    Ok(public)
 }
 fn safe_score(s: &Score) -> Value {
     json!({"survived":s.survived,"loss":s.loss,"settlements":s.settlements,"casualties":s.casualties})

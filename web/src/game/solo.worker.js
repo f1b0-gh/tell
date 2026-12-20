@@ -1,12 +1,8 @@
 import { taskHandler } from '@astrokjs/worker';
 import { soloTask } from './solo-task.js';
 import { runTable } from './table.js';
-import starts from './starts.json' with { type: 'json' };
-
-// The client may select a reviewed opening, never supply its commands.
-const openings = [...starts.featured, ...starts.experiments].filter((item) => item.inputs.opening);
-const openingOrders = (body) => openings.find(({ inputs }) =>
-  ['opening', 'pack', 'scenario', 'seed'].every((key) => inputs[key] === body[key]))?.orders;
+import { compareEndings } from './inspect.js';
+import { openingOrders } from './openings.js';
 
 const base = import.meta.env.BASE_URL;
 const writes = new Set(['start', 'order', 'advance', 'auto', 'branch']);
@@ -92,7 +88,8 @@ function deliver(db, module, raw, body) {
         return;
       }
       const state = result.public;
-      if (write && !retry) games.put({ requestId, raw, room: result.room }, target);
+      const parent = retry ? prior.parent : op === 'branch' ? token : current?.parent;
+      if (write && !retry) games.put({ requestId, raw, room: result.room, parent }, target);
       if (remember && !retry) {
         const index = seats.findIndex((s) => s.token === target);
         if (index >= 0) seats.splice(index, 1);
@@ -106,6 +103,19 @@ function deliver(db, module, raw, body) {
         games.put(seats, 'recent');
       }
       reply = { status: 'accepted', value: { ...state, token: target, local: true, seats } };
+      // Only a completed council can compare with another completed council.
+      // No extra read on seek. The parent ID never leaves IndexedDB.
+      if (parent && op !== 'seek' && state.outcome?.council) {
+        const original = games.get(parent);
+        original.onsuccess = () => {
+          if (!original.result?.room) return;
+          try {
+            const other = runTable(module, { op: 'view', room: original.result.room }).public;
+            const comparison = other && compareEndings(other, state);
+            if (comparison) reply.value.comparison = comparison;
+          } catch { /* An older or damaged comparison must not block a vote. */ }
+        };
+      }
     };
   });
 }

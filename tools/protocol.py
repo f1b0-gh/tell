@@ -14,6 +14,15 @@ class Empty(TypedDict):
     pass
 
 
+class GrantDecision(Empty):
+    decision: Literal["deny", "read", "investigate"]
+    policy: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+    remaining: UInt
+
+
+GRANT_DECISION = TypeAdapter(GrantDecision)
+
+
 class NewGame(Empty):
     pack: NotRequired[Text]
     scenario: NotRequired[Text]

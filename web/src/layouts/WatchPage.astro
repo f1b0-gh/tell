@@ -1,5 +1,7 @@
 ---
 import Page from './Page.astro';
+import { lessonForGuide } from '../lesson.mjs';
+import { checkpoints } from '../game/openings.js';
 import { training } from '../game/display.js';
 import Watch from '../game/Watch.jsx';
 import { manual, helpArticles } from '../manual.mjs';
@@ -7,10 +9,12 @@ const { local = false } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const guide = await manual(base);
 const articles = await helpArticles(guide);
-const examples = [guide.get('practice').metadata.example, ...(local ? training : [])];
+const checks = await lessonForGuide(guide.get('practice').source);
+const examples = [guide.get('practice').metadata.example, ...(local ? [...training, ...checkpoints] : [])];
 ---
 
 <Page title={local ? "Offline solo" : "The watch"}>
+  <span hidden id="watch-verification" data-status={checks.status} data-spec={checks.spec} data-implementation={checks.sha256}></span>
   <a class="skip" href="#panel">
     Skip to orders
   </a>

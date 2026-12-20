@@ -146,6 +146,22 @@ class PolicyTest(test_serve.RoomServer):
             self.post("order", token=owner, revision=rev, command="EndHour")
         self.denied("view", token=token)
 
+    def test_a_policy_change_or_inconsistent_debit_cannot_commit(self):
+        owner, token = self.quiet_grant()
+        before = self.post("view", token=owner)
+        permission = {"decision": "investigate", "policy": "a" * 64, "remaining": 2}
+        for change in ({"policy": "b" * 64, "remaining": 1}, {"remaining": 0}):
+            with patch("serve.rights", side_effect=[permission, permission | change]):
+                self.denied(
+                    "order",
+                    status=503,
+                    token=token,
+                    revision=3,
+                    command={"Investigate": 0},
+                    requestId="policy-race",
+                )
+            self.assertEqual(self.post("view", token=owner), before)
+
     def test_receipt_write_failure_rolls_back_order_and_spend(self):
         owner, token = self.quiet_grant()
         order = {
@@ -156,16 +172,20 @@ class PolicyTest(test_serve.RoomServer):
         }
         before = self.post("view", token=owner)
         with closing(sqlite3.connect(self.db)) as db:
-            db.execute("""
-                CREATE TRIGGER fail_receipt AFTER INSERT ON investigations
-                BEGIN SELECT RAISE(ABORT, 'simulated failure'); END
-                """)
-            self.denied("order", status=503, **order)
-            self.assertEqual(self.post("view", token=owner), before)
-            self.assertEqual(
-                db.execute("SELECT COUNT(*) FROM investigations").fetchone(), (0,)
-            )
-            db.execute("DROP TRIGGER fail_receipt")
+            tables = ("investigations", "investigation_evidence")
+            for table in tables:
+                with self.subTest(table=table):
+                    db.execute(f"""
+                        CREATE TRIGGER fail_receipt AFTER INSERT ON {table}
+                        BEGIN SELECT RAISE(ABORT, 'simulated failure'); END
+                        """)
+                    self.denied("order", status=503, **order)
+                    self.assertEqual(self.post("view", token=owner), before)
+                    for name in tables:
+                        self.assertEqual(
+                            db.execute(f"SELECT COUNT(*) FROM {name}").fetchone(), (0,)
+                        )
+                    db.execute("DROP TRIGGER fail_receipt")
             result = self.post("order", **order)
             self.assertEqual(result["revision"], 4)
             self.assertEqual(self.post("order", **order), result)

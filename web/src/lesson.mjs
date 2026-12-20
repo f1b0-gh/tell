@@ -86,6 +86,11 @@ async function implementation(root) {
     'packs/valley/rules.json',
     'packs/glen/rules.json',
     'packs/glen/story.md',
+    'packs/glen/information.json',
+    'fixtures/replay/v5.json',
+    'fixtures/replay/v5-missed.json',
+    'lean/rust/Refinement.lean',
+    'docs/evidence/rust-council-v5.txt',
     'web/astro.config.mjs',
     'web/package.json',
     'web/package-lock.json',
@@ -171,7 +176,8 @@ export async function lessonForGuide(article) {
     const { location, sha256 } = JSON.parse(bundle.files['implementation.json']);
     const rows = bundle.cases.filter((row) => row.source === 'practice.md');
     // Keep alternative findings and verdicts out of the public guide.
-    return { status: 'checked', rows, watches: bundle.cases.length - rows.length, location, sha256, spec: receipt.spec };
+    const [loss, scale] = bundle.cases.find((row) => row.input.recommendation).expect.example.threshold;
+    return { status: 'checked', threshold: loss / scale, rows, watches: bundle.cases.length - rows.length, location, sha256, spec: receipt.spec };
   } catch {
     // A partial archive or an edit can still publish the ordinary practice lesson.
     return { status: 'unverified' };

@@ -1,0 +1,379 @@
+{
+  "entries": [
+    {
+      "after": "cb2c593926b098296ef400ecde9e119f25defd3e6ed0f7ee7ea09845dbc49cbe",
+      "command": {
+        "Close": [
+          14,
+          0,
+          9
+        ]
+      },
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 1,
+        "hour": 1,
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "text": "Close response at D3 · contained",
+        "visibility": [
+          5,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "f329c9f1a77efe59d0a6f4a50aa3d983981f60b5a51dd5f66c8a8fe6eb1ca611",
+      "command": {
+        "Patrol": 4
+      },
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 1,
+        "orders_left": 2,
+        "ranged_spent": 0,
+        "text": "Zone 4 patrolled · visibility 8",
+        "visibility": [
+          5,
+          0,
+          0,
+          0,
+          8
+        ]
+      }
+    },
+    {
+      "after": "d8dde922d149fa9da6c7629948a339927d8b73d2d4b01fdc27a4e8a13803ef25",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 1,
+        "casualties": 1,
+        "close_spent": 0,
+        "hour": 1,
+        "orders_left": 2,
+        "ranged_spent": 1,
+        "text": "Hour 2 opened · 2 orders · new cases 1 · crew lost 1",
+        "visibility": [
+          1,
+          0,
+          0,
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "after": "3220a96ec1af9d40797e88fc990d4a132016d5052232325deede397a44e7e601",
+      "command": {
+        "Ranged": 9
+      },
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 2,
+        "orders_left": 1,
+        "ranged_spent": 1,
+        "text": "Ranged response at C3 · contained",
+        "visibility": [
+          5,
+          0,
+          0,
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "after": "b4279916fa759ba56ca0a02b331e7896e733a58c3a1d43101f8e21862c45e075",
+      "command": {
+        "Investigate": 1
+      },
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 2,
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "text": "Case 1 investigated",
+        "visibility": [
+          5,
+          0,
+          0,
+          0,
+          4
+        ]
+      }
+    },
+    {
+      "after": "793a811a4d0b0333accd728b274219dce0f6a264f67d7ce96cbc2fdbb4172662",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 2,
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "text": "Hour 3 opened · 3 orders",
+        "visibility": [
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "fd3b5df500e049b15ac11c47b9f80e657bf158cb25f9a6607bb71eea5461edee",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 3,
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "text": "Hour 4 opened · 3 orders",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "066dee097bfef5b0887182a7d14a98412e3811d0a85ecc7bb89e0d9399f00ee7",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 4,
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "text": "Hour 5 opened · 3 orders",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "d192d3c3a660c0054a6281c605e3b1f8901c6c6e422a4029b6d806efe30f1214",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 5,
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "text": "Hour 6 opened · 3 orders",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "ec07b867569845a8caae049689c00f379de339997927feedcd5c737d92882e50",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 6,
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "text": "Hour 7 opened · 3 orders",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "4f34ca7d8076f40651e681d180c4d778f867009f7fd2b3ddf448df8e5c29c1a2",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 7,
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "text": "Hour 8 opened · 3 orders",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "2c020a59439d076deb31d485c2a0582eca2ae72efa127a597a821f7a82b753ec",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 8,
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "text": "Hour 9 opened · 3 orders",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "cc1624824bf8127cae6927cb94ca832b040d37a7dfc44d0e5b468e5a8e83d5dd",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 9,
+        "orders_left": 3,
+        "ranged_spent": 0,
+        "text": "Hour 10 opened · 3 orders",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "f00b8606648a5c41ee1acfdbe7d2079007a1290151a1736d02fc85e23933f25d",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 1,
+        "casualties": 1,
+        "close_spent": 0,
+        "hour": 10,
+        "orders_left": 1,
+        "ranged_spent": 1,
+        "text": "Hour 11 opened · 1 orders · new cases 1 · crew lost 1",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "7bf7b16a1840d47277024e03fb6d56d743040992252b74e3871d1ea34be0c2e6",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 1,
+        "close_spent": 0,
+        "hour": 11,
+        "orders_left": 0,
+        "ranged_spent": 1,
+        "text": "Hour 12 opened · 0 orders · crew lost 1",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "a6072ce88dd6aaf80f91e930c1a37f7a71dff5d7934f74aaa370e70a06007170",
+      "command": "EndHour",
+      "event": {
+        "cases_found": 0,
+        "casualties": 1,
+        "close_spent": 1,
+        "hour": 12,
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "text": "Day ended · attribution open · crew lost 1",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "after": "e7f9e25682d3f96d911ee5abaa4a8354d493dbd66a97cfb29095e2a7fa38eb33",
+      "command": {
+        "Testify": {
+          "calls": [
+            null,
+            null,
+            null
+          ],
+          "present": true,
+          "testimony": {
+            "citations": [
+              "elsi"
+            ],
+            "subject": "marta-millford",
+            "verdict": "Clear"
+          }
+        }
+      },
+      "event": {
+        "cases_found": 0,
+        "casualties": 0,
+        "close_spent": 0,
+        "hour": 12,
+        "orders_left": 0,
+        "ranged_spent": 0,
+        "text": "Attribution and council testimony locked",
+        "visibility": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "head": "e7f9e25682d3f96d911ee5abaa4a8354d493dbd66a97cfb29095e2a7fa38eb33",
+  "pack": "e76db7f4c52713234b4b1a686306fe88df9af813a36b7425f9aadbd0e5358618",
+  "setup": {
+    "scenario": "Trail",
+    "seed": 6
+  },
+  "version": 5
+}

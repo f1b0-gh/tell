@@ -111,6 +111,19 @@ function council(day, state, input, labels) {
   assert.equal(before.public.canAdvance, false);
   assert.ok(submit(before, { CheckRegister: site }).error);
   assert.ok(!entry(before, 'register'));
+  let example;
+  if (input.recommendation) {
+    const info = before.public.information;
+    const [normal, blind] = info.models;
+    const reread = rewind(before, before);
+    assert.deepEqual(reread.public.information, info);
+    example = {
+      revision: before.public.at, orders: before.public.view.orders, prior: info.prior,
+      chances: normal.branches.map(({ probability }) => probability),
+      before: info.before.loss, after: normal.after, threshold: normal.breakEven.amount,
+      uninformative: blind.breakEven.amount,
+    };
+  }
   let cost = 0;
   if (input.read) {
     state = order(before, check);
@@ -174,11 +187,19 @@ function council(day, state, input, labels) {
         rewind(result, before);
       }
       assert.deepEqual(observed, effect);
+      if (verdict === input.recommendation?.verdict && citations.join('+') === input.recommendation.citations.join('+')) {
+        replay(result);
+        example.result = {
+          revision: result.public.at, verdict: account.testimony.verdict,
+          citations: account.testimony.citations, accurate: account.accurate, warranted: account.warranted,
+        };
+      }
       if (account.warranted) justified.push(citations.join('+'));
     }
     verdicts[verdict] = { effect, justified };
   }
   return {
+    ...(example ? { example } : {}),
     hour: state.public.view.hour, orders, deadline: c.deadline, site: cells[site].label,
     gate: cells[c.gate].label, clue, cost, finding: view.council.finding, impact, truth, rejected, verdicts,
   };

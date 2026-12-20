@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBundle } from '@astrokjs/okf';
 import { defaultDay, experiments, featured, firstWatchId, packs, scenarios, training } from '../src/game/display.js';
+import { checkpoints, openingOrders } from '../src/game/openings.js';
 import councils from '../src/game/councils.json' with { type: 'json' };
 
 test('opening links are unique, including experiments, and the default is a fresh featured day', () => {
@@ -25,6 +26,19 @@ test('opening links are unique, including experiments, and the default is a fres
   for (const { inputs } of featured) {
     assert.equal(inputs.pack, defaultDay.pack);
     assert.equal(inputs.scenario, defaultDay.scenario);
+  }
+});
+
+test('a checkpoint only plays the published orders of the matching watch', () => {
+  const all = [...training, ...checkpoints];
+  assert.equal(new Set(all.map(({ id }) => id)).size, all.length);
+  assert.ok(checkpoints.length);
+  for (const { id, inputs, orders } of checkpoints) {
+    const parent = featured.find((item) => item.checkpoint?.id === id);
+    assert.deepEqual(openingOrders({ ...inputs, orders: ['EndHour'] }), [...parent.orders, ...parent.checkpoint.orders]);
+    assert.deepEqual(openingOrders(inputs), orders);
+    for (const key of ['opening', 'pack', 'scenario', 'seed'])
+      assert.equal(openingOrders({ ...inputs, [key]: null }), undefined);
   }
 });
 

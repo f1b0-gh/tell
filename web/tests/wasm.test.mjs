@@ -232,6 +232,50 @@ test('Glen follow-up uses legal previews and fresh observations on all six paths
   }
 });
 
+test('different private registers give identical public previews until checked', () => {
+  const games = [414, 994].map((seed) => {
+    let day = compare({ op: 'start', pack: 'glen', mode: 'solo', scenario: 'trail', seed });
+    for (let hour = 1; hour <= 2; hour++)
+      day = compare({ op: 'order', room: day.room, command: 'EndHour' });
+    return day;
+  });
+  assert.ok(games[0].public.information);
+  assert.deepEqual(games[0].public, games[1].public);
+  const findings = games.map(({ room, public: prefix }) => {
+    const checked = compare({ op: 'order', room, command: { CheckRegister: prefix.view.council.gate } });
+    assert.equal(checked.public.information, undefined);
+    assert.deepEqual(compare({ op: 'branch', room: checked.room, at: prefix.at }).public, prefix);
+    return checked.public.view.council.finding;
+  });
+  assert.deepEqual(findings, ['Alibi', 'Identification']);
+});
+
+test('both courier fixtures replay the same prefix and judge the same verdict differently', async () => {
+  const checkScene = await councilScene();
+  let prefix;
+  for (const [file, warranted] of [['v5', true], ['v5-missed', false]]) {
+    const journal = JSON.parse(await readFile('../fixtures/replay/' + file + '.json', 'utf8'));
+    const room = { mode: 'solo', pack: 'glen', previous: [], scores: [], journal };
+    const game = compare({ op: 'view', room }).public;
+    checkScene(game);
+    const result = game.outcome.council;
+    assert.equal(result.testimony.verdict, 'Clear');
+    assert.equal(result.accurate, true);
+    assert.equal(result.warranted, warranted);
+    const copy = compare({ op: 'branch', room, at: 6 });
+    prefix ??= copy;
+    assert.deepEqual(copy, prefix);
+    const earlier = compare({ op: 'seek', room, at: 6 }).public;
+    assert.equal(earlier.outcome, null);
+    assert.deepEqual(earlier.information, prefix.public.information);
+    assert.deepEqual(earlier.story, prefix.public.story);
+    assert.equal(earlier.view.orders, 3);
+    const next = compare({ op: 'seek', room, at: 7 }).public;
+    assert.equal(next.information, undefined);
+    assert.equal(next.story.some((n) => n.id === 'register'), warranted);
+  }
+});
+
 async function councilScene() {
   const { documents, warnings, errors } = await readBundle('../packs/glen');
   assert.deepEqual([...warnings, ...errors], []);

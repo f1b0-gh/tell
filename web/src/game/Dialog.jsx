@@ -1,6 +1,7 @@
 import { exampleLink, resolveArticle } from '@astrokjs/okf/browser';
 import { bindRuleSearch } from '../search.js';
 import { createSignal, onSettled } from 'solid-js';
+import { exercises } from './openings.js';
 import { defaultDay, featured, experiments, featuredTitle, icon, modes, packs, scenarios } from './display.js';
 import { synopsis } from './scenario.js';
 import { Records } from './Records.jsx';
@@ -113,6 +114,9 @@ function Setup(props) {
           </a>
         ))}
       </div>
+      {exercises.map(({ id, title }) => (
+        <p>Short practice · <a {...exampleLink(base + 'solo/', id)}>{title} ↗</a></p>
+      ))}
       <Experiments data={props.data} />
       {props.data.local ? (
         <p>

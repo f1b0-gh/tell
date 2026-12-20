@@ -230,7 +230,7 @@ export function boardSvg({
       : `role="button" aria-label="${esc(description(i))}" aria-pressed="${selected}"
        tabindex="${selected ? '0' : '-1'}" data-do="cell" data-id="${i}"`;
     const style = (route ? (staged ? 'staged' : 'route') : selected ? 'selected' : '') +
-      (suggestion && follow.target === i ? ' suggested' : '');
+      ((suggestion && follow.target === i) || follow?.runner?.arg === i ? ' suggested' : '');
     return `<g class="site ${style}" transform="translate(${x} ${y})" id="cell-${i}" ${attrs}>
       <title>${esc(description(i))}</title>
       ${base ? '<circle r="19" fill="#fff3db"/><use href="#tower"/>' : ''}

@@ -144,9 +144,9 @@ function Atlas(props) {
         </Show>
         <Show keyed when={tip()}>
           {(advice) => (
-            <button class="map-brief" data-do={advice.action ? 'map-follow' : 'show-tip'}>
+            <button class="map-brief" data-do={advice.action && !advice.runner ? 'map-follow' : 'show-tip'}>
               <span>
-                <strong>{advice.title}</strong>
+                <strong>{advice.title}{advice.runner ? ' · Compare orders' : advice.relief ? ' · Next steps' : ''}</strong>
                 <small>{advice.text}</small>
               </span>
               <Icon name="arrow" size={18} />
@@ -219,7 +219,8 @@ function CommandPost(props) {
         : order.kind === 'Ranged'
           ? order.preview.success + '% to clear'
           : '';
-    return [order.kind, risk, '1 order'].filter(Boolean).join(' · ');
+    const label = { CheckRegister: 'Check register', Prevent: 'Build barrier', MovePost: 'Move post' };
+    return [label[order.kind] ?? order.kind, risk, '1 order'].filter(Boolean).join(' · ');
   };
   return (
     <aside id="panel" tabindex="-1" aria-label="Command post">

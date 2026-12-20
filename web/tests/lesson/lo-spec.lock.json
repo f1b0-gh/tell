@@ -3,6 +3,7 @@
   "coverage": {
     "arrow.alibi:web": "fb403204b99e08a5cae694a831641295eae0c159c8f427fac360f2c35de646b1",
     "arrow.identification:web": "12753286b337043448e6fefa063ca292a30603c7cf438e7ea928fb6d9d2fb638",
+    "arrow.last-order:web": "4e1766911b7aef542ee3452e75124117dde70934e5370bb84cd22c998c84e142",
     "arrow.missed:web": "0b39b329d685a1df1eef97bc5e5664c8ab096a5e62ec67a3530ce4aca77351b0",
     "arrow.passage:web": "23dd89475727bccebb11581480382bddceda51ed245b28704282dc5c03f10562",
     "close.h3:web": "79affb08e6d5c46ca5e5ceb863e22e3e29e4ebb3e79c4dcdd1ff63ccd2b55bd4",
@@ -11,5 +12,5 @@
     "glen.play:web": "827096b46a9dc9f0a8462e6506214a12a67206c4d518d18f6d02d10a6651ae4d"
   },
   "format": 1,
-  "spec_digest": "7623f56b954fbdf9166edfcf87a3e84220aa71395b69dcc3fb7a07e4eb0d603f"
+  "spec_digest": "929933de05a55941e582529c27b15bb73e2d87d6208d533d6358fe26a8b7a9ad"
 }

@@ -140,6 +140,39 @@ fn advance(s: &mut Session<'_>) -> Result<(), Failure> {
     Ok(())
 }
 
+/// The relief watch may only take over after the courier's last order.
+/// Record ordinary policy decisions so a player can replay or branch at any
+/// step. Testimony always belongs to the player.
+fn relief(s: &mut Session<'_>) -> Result<(), Failure> {
+    let v = s.view();
+    if v.phase != Phase::Playing
+        || v.orders != 0
+        || !v.council.is_some_and(|case| v.hour == case.deadline)
+    {
+        return Err(Failure::Phase);
+    }
+    while s.view().phase == Phase::Playing {
+        let v = s.view();
+        let prior = (v.hour, v.orders);
+        let command = decide(&v, Policy::Response);
+        if matches!(
+            command,
+            Command::Testify { .. } | Command::Ballot { .. } | Command::CheckRegister(_)
+        ) {
+            return Err(Failure::Phase);
+        }
+        s.submit(command)?;
+        let after = s.view();
+        if after.phase == Phase::Playing && after.hour == prior.0 && after.orders >= prior.1 {
+            return Err(Failure::Phase);
+        }
+    }
+    if s.view().phase != Phase::Ballot {
+        return Err(Failure::Phase);
+    }
+    Ok(())
+}
+
 fn debrief(out: &Outcome, v: &PlayerView<'_>, s: &Session<'_>) -> Vec<String> {
     let mut notes: Vec<_> = flare_report(out, v.pack.geometry()).collect();
     for (i, c) in v.cases.iter().enumerate() {
@@ -370,6 +403,14 @@ fn process(mut req: Request) -> Result<Value, Failure> {
                 return Err(Failure::Phase);
             }
             s.submit(decide(&s.view(), policy))?;
+        }
+        "relief"
+            if room.mode == "solo"
+                && req.command.is_none()
+                && req.policy.is_none()
+                && req.at.is_none() =>
+        {
+            relief(&mut s)?
         }
         "advance" if room.mode != "coop" => advance(&mut s)?,
         "seek" => {

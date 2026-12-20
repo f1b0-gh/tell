@@ -73,6 +73,48 @@ function learn(day, input) {
   };
 }
 
+// Hold the opening, response policy, verdict and all fire answers fixed.
+// Only the last order and the available citations differ.
+function lastOrder(day, call, state, input) {
+  const { order, submit, site, rewind, replay } = day;
+  const { council, orders, hour } = state.public.view;
+  assert.equal(orders, 1);
+  assert.equal(council.deadline, hour);
+  const relief = (s) => call({ op: 'relief', room: s.room });
+  assert.ok(relief(state).error);
+  const register = { CheckRegister: council.gate };
+  const barrier = { Prevent: site(input.protect) };
+  function path(first, other, citations) {
+    const spent = order(state, first);
+    assert.equal(spent.public.view.orders, 0);
+    assert.ok(submit(spent, other).error);
+    const ballot = relief(spent);
+    assert.equal(ballot.public.view.phase, 'Ballot');
+    assert.equal(ballot.public.outcome, null);
+    assert.deepEqual(ballot.public.view.council, spent.public.view.council);
+    assert.ok(relief(ballot).error);
+    const { verdict, present } = input;
+    const final = order(ballot, { Testify: {
+      present, calls: ballot.public.view.cases.map(() => null),
+      testimony: { subject: council.subject, verdict, citations },
+    } });
+    replay(final);
+    rewind(final, state);
+    const { score, council: result } = final.public.outcome;
+    return {
+      spentAt: spent.public.at, protected: spent.public.view.barriers[barrier.Prevent],
+      finding: spent.public.view.council.finding, ballotAt: ballot.public.at,
+      survived: score.survived, casualties: score.casualties, settlements: score.settlements,
+      accurate: result.accurate, warranted: result.warranted,
+    };
+  }
+  return {
+    at: state.public.at, hour, orders, prior: state.public.information.prior,
+    register: path(register, barrier, input.withRecord),
+    barrier: path(barrier, register, input.withoutRecord),
+  };
+}
+
 function play(day, call, policies) {
   return policies.map((policy) => {
     let state = day.opening;
@@ -238,7 +280,7 @@ export async function observe({ page, input }, files) {
   }
   const origin = process.env.TELL_SPEC_ORIGIN;
   assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
-  await page.goto(origin + '/solo/#example=' + encodeURIComponent(input.start));
+  await page.goto(origin + '/solo/#example=' + encodeURIComponent(input.path === 'exercise' ? input.exercise : input.start));
   await page.locator('#head[data-step]').waitFor();
   const saved = await savedGame(page);
   assert.equal(await page.locator('#head').getAttribute('data-step'), String(saved.journal.entries.length));
@@ -252,6 +294,15 @@ export async function observe({ page, input }, files) {
     state = day.order(state, 'EndHour');
     day.rewind(state, day.opening);
   }
+  if (input.path === 'exercise') {
+    const { council } = state.public.view;
+    const fire = state.public.view.cases[council.case].first;
+    state = day.order(state, { Ranged: fire });
+    state = day.order(state, { Investigate: council.case });
+    state = day.order(state, 'EndHour');
+    state = day.order(state, { Deploy: [input.unit, day.site(input.scout)] });
+    state = day.order(state, { Observe: input.unit });
+  }
   assert.equal(await page.locator('#world .site').count(), day.cells.length);
   if (inputs.seed !== undefined) {
     assert.deepEqual(saved, state.room);
@@ -263,6 +314,7 @@ export async function observe({ page, input }, files) {
   switch (input.path) {
     case 'learn': observed = learn(day, input); break;
     case 'play': observed = play(day, call, input.policies); break;
+    case 'exercise': observed = lastOrder(day, call, state, input); break;
     case 'council':
       if (!input.departure) state = day.order(state, 'EndHour');
       observed = council(day, state, input, JSON.parse(await read('councils.json')));

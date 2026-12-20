@@ -177,6 +177,8 @@ try {
       { op: 'start', mode: 'campaign', seed: 4 },
       { op: 'start', mode: 'solo', pack: 'glen', scenario: 'trail', seed: 1, opening: 'watchtower' },
       { op: 'start', mode: 'solo', pack: 'glen', scenario: 'trail', seed: 6, opening: 'unknown' },
+      { op: 'start', mode: 'solo', pack: 'glen', scenario: 'trail', seed: 1, opening: 'last-order' },
+      { op: 'relief', token: sessionStorage.getItem('tell-solo-seat'), revision: 1 },
       { op: 'delegate' },
       { op: 'view', token: 'live-seat-untouched' },
     ]) {
@@ -192,7 +194,7 @@ try {
     worker.terminate();
     return answers;
   }, workerURL);
-  assert.deepEqual(denied, Array(7).fill('rejected'));
+  assert.deepEqual(denied, Array(9).fill('rejected'));
   // Interrupt delivery after the whole opening was saved. Retrying must read
   // its single receipt, leaving no partial days or duplicate orders.
   const investigation = await context.newPage();
@@ -277,9 +279,28 @@ try {
   await courier.reload();
   await step(courier, 7);
   await courier.close();
+
+  // Drop the reply after the whole handover commits. A retry in a fresh
+  // worker must return that ballot without playing another move or voting.
+  const practice = await context.newPage();
+  await practice.addInitScript(dropOnce, null);
+  await practice.goto(root + 'solo/#example=last-order');
+  await step(practice, 8);
+  await practice.locator('.village-pin[data-do=register]').tap();
+  await practice.locator('[data-do=commit]').first().tap();
+  await step(practice, 9);
+  await practice.evaluate(() => { window.dropReply = 31; });
+  await practice.locator('[data-do=relief]').tap();
+  await practice.locator('[data-do=retry]').tap({ timeout: 15000 });
+  await step(practice, 31);
+  assert.equal(await practice.locator('[name=verdict]:checked').count(), 0);
+  await practice.reload();
+  await step(practice, 31);
+  assert.match(await practice.locator('#panel').innerText(), /decisions 10–31/);
+  await practice.close();
   assert.deepEqual(commands, []);
   console.log(
-    'Offline guide, courier, solo, lost reply, competing tabs, branch, upgrade and zero room requests verified.',
+    'Offline guide, courier, handover, solo, lost reply, competing tabs, branch, upgrade and zero room requests verified.',
   );
 } finally {
   await context?.close();

@@ -1,16 +1,19 @@
 # Checking the supported game with lo-spec
 
-The [Kessel Glen specification](../web/tests/lesson/glen.md) contains spoilers. It covers the solo Trail game, including The Second Arrow. The [field guide](http://127.0.0.1:8859/guide/#watch-checks) shows the current result without revealing the findings. The [receipt](../web/tests/lesson/checked.json) records the inputs to all six examples and the two separate Valley previews.
+The [Kessel Glen specification](../web/tests/lesson/glen.md) contains spoilers. It covers the solo Trail game, including The Second Arrow. The [field guide](http://127.0.0.1:8859/guide/#watch-checks) shows the current result without revealing the findings. The [receipt](../web/tests/lesson/checked.json) records the inputs to all seven Glen examples and the two separate Valley previews.
 
 | Start | What the examples require |
 | --- | --- |
 | Learn | Compare both routes. Track the changing estimate of a natural fire. Spend the last two orders in all six possible sequences, reject the third job and branch to protect the mill or wait. |
 | Play | Reconstruct the fresh browser day from its saved seed. On a fixed day, compare survival through dusk with an early defeat. Replay both endings. |
 | Investigate | Reproduce the outgoing watch from ordinary orders. Test an alibi, an independent identification, an ambiguous sighting and a missed courier. Trace the register back to the charge. |
+| Investigate · [One order left](demonstrator.md#one-order-left) | Start at decision 8. Spend the last order on the barrier or the register. Reject a second order. Hand over to the same response policy and check the vote, crew losses and replay for each ending. |
 
 Each of the four council paths checks all three verdicts against all eight subsets of the three citable sources. That makes 96 combinations, including 12 inadmissible attempts to cite an unseen register. Duplicate and invented citations must also fail. Changing the vote can change the council’s decision. The opponent, the fire’s origin and the person responsible must remain the same for that day.
 
 Two of these council paths also reproduce [the courier comparison](demonstrator.md). Both use the same opening, the same recommendation and the same public prior. The driver checks the three reading probabilities, expected losses, break-even price and zero-value control before committing. It checks the accuracy and support of each recommendation after the vote. The Inspector links the verified build to the guide without showing the private answers. Changes to the information model, either replay, the compiled story source, UI code or tracked proof inputs invalidate the checked receipt.
+
+The additional `arrow.last-order` example checks a separate pair of endings. It verifies the decision where each ballot opens and confirms that the relief watch leaves testimony to the player. Both branches must replay and rewind to exactly the same state at decision 8. The [offline test](../web/tests/offline.mjs) also drops the reply after the handover commits and retries in a new worker.
 
 The [watch adapter](../web/tests/lesson/watch.mjs) opens the selected game in an isolated Chromium context and checks the actual IndexedDB room against Rust. The two alternate investigations use fixed days from Play. To compare the commands it executes each request on the native host, then replays the requests in the browser’s dedicated solo worker with the deployed WebAssembly binary and the production [WASI bridge](../web/src/game/table.js). A digest covers the complete sequence of JSON replies, including rejections. The adapter checks the game state directly. The separate [interaction tests](../web/tests/second-arrow.mjs) exercise the controls, citations and mobile layout.
 

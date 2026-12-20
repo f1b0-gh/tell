@@ -1,3 +1,4 @@
+import { exerciseAt } from './openings.js';
 import { councilLabels, place, units } from './display.js';
 
 // Use the same public neighbourhood for the proposed survey and the map outline.
@@ -29,6 +30,28 @@ export function followUp({ game, view, cells, actions, current, fires, flareChan
     title: 'The watch is listening',
     text: 'End hour for a reading. A signal suggests an attempted attack, even if a patrol deterred it. False alarms are possible. Spare orders expire.',
   };
+  const exercise = exerciseAt(game);
+  if (exercise && hour === view.council.deadline) {
+    const village = name(exercise.protect);
+    const barrier = preview('Prevent', (cell) => cell === exercise.protect);
+    const runner = preview('CheckRegister', (cell) => cell === view.council.gate);
+    if (game.at === exercise.at && orders === 1 && barrier && runner) return {
+      target: exercise.protect, action: barrier, runner,
+      title: 'One order left',
+      text: `${cast.accuser} accuses ${cast.name} of arson. Protect ${village} or check her alibi at ${gate}? The courier leaves this hour.`,
+      detail: `The scout just found ${village} clear. You can build a barrier there now. ${cast.conflict} The register could settle their dispute.`,
+    };
+    if (game.at === exercise.at + 1 && !orders) {
+      const record = game.story.find((n) => n.id === 'register');
+      const protectedVillage = view.barriers[exercise.protect];
+      return {
+        relief: true, target: record ? view.council.gate : exercise.protect,
+        title: record ? 'Register copied' : protectedVillage ? village + ' protected' : 'Last order spent',
+        text: record ? record.text + ` No order remains to protect ${village} this hour.`
+          : 'The courier will leave without a copy for the council. The witnesses still disagree.',
+      };
+    }
+  }
   if (!orders) {
     if (hour === 12) return dusk;
     const surveyed = game.events.find((e) => e.revision === game.at)?.command.Investigate;

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBundle } from '@astrokjs/okf';
 import { defaultDay, experiments, featured, firstWatchId, packs, scenarios, training } from '../src/game/display.js';
-import { checkpoints, openingOrders } from '../src/game/openings.js';
+import { checkpoints, exercises, exerciseAt, openingOrders } from '../src/game/openings.js';
 import councils from '../src/game/councils.json' with { type: 'json' };
 
 test('opening links are unique, including experiments, and the default is a fresh featured day', () => {
@@ -30,7 +30,7 @@ test('opening links are unique, including experiments, and the default is a fres
 });
 
 test('a checkpoint only plays the published orders of the matching watch', () => {
-  const all = [...training, ...checkpoints];
+  const all = [...training, ...checkpoints, ...exercises];
   assert.equal(new Set(all.map(({ id }) => id)).size, all.length);
   assert.ok(checkpoints.length);
   for (const { id, inputs, orders } of checkpoints) {
@@ -39,6 +39,26 @@ test('a checkpoint only plays the published orders of the matching watch', () =>
     assert.deepEqual(openingOrders(inputs), orders);
     for (const key of ['opening', 'pack', 'scenario', 'seed'])
       assert.equal(openingOrders({ ...inputs, [key]: null }), undefined);
+  }
+});
+
+test('an exercise requires its published checkpoint and the same sequence of orders', () => {
+  assert.ok(exercises.length);
+  for (const { id, inputs, orders, protect } of exercises) {
+    const parent = checkpoints.find((item) => item.exercise?.id === id);
+    const expected = [...parent.orders, ...parent.exercise.orders];
+    assert.deepEqual(openingOrders({ ...inputs, orders: ['EndHour'] }), expected);
+    for (const key of ['opening', 'pack', 'scenario', 'seed'])
+      assert.equal(openingOrders({ ...inputs, [key]: null }), undefined);
+    const game = {
+      exercise: id, view: { council: {} }, cells: [{ label: protect }],
+      at: orders.length, events: expected.map((command) => ({ command })),
+    };
+    assert.deepEqual(exerciseAt(game), { at: orders.length, protect: 0 });
+    assert.equal(exerciseAt({ ...game, at: game.at - 1 }), undefined);
+    assert.equal(exerciseAt({ ...game, exercise: parent.id }), undefined);
+    assert.equal(exerciseAt({ ...game, cells: [] }), undefined);
+    assert.equal(exerciseAt({ ...game, events: game.events.with(0, { command: 'EndHour' }) }), undefined);
   }
 });
 

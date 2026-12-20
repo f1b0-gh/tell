@@ -1,7 +1,7 @@
 ---
 import Page from './Page.astro';
 import { lessonForGuide } from '../lesson.mjs';
-import { checkpoints } from '../game/openings.js';
+import { checkpoints, exercises } from '../game/openings.js';
 import { training } from '../game/display.js';
 import Watch from '../game/Watch.jsx';
 import { manual, helpArticles } from '../manual.mjs';
@@ -10,7 +10,7 @@ const base = import.meta.env.BASE_URL;
 const guide = await manual(base);
 const articles = await helpArticles(guide);
 const checks = await lessonForGuide(guide.get('practice').source);
-const examples = [guide.get('practice').metadata.example, ...(local ? [...training, ...checkpoints] : [])];
+const examples = [guide.get('practice').metadata.example, ...(local ? [...training, ...checkpoints, ...exercises] : [])];
 ---
 
 <Page title={local ? "Offline solo" : "The watch"}>

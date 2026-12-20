@@ -210,3 +210,34 @@ A sighting at North Gate establishes passage. It does not show who started the f
   }
 }
 ```
+
+## One order left
+
+Spend two of the courier hour’s three orders sending a scout to Pine Wood and observing Pine End. The remaining order buys either a barrier at Pine End or the gate record. From here let the same response policy run until the ballot. Clearing Marta with the same witness is accurate on both paths. Only one path has an independent record. Compare crew losses too. This is one selected day, so the difference does not predict the value of every barrier.
+
+```lo-spec
+{
+  "id": "arrow.last-order",
+  "targets": {
+    "web": {
+      "binding": "glen.watch.web",
+      "input": {
+        "path": "exercise", "start": "investigate", "exercise": "last-order", "seed": 6,
+        "departure": {"from":"C3","patrol":"E2"}, "scout": "D3", "unit": 0, "protect": "E2",
+        "verdict": "Clear", "present": true, "withRecord": ["elsi","register"], "withoutRecord": ["elsi"]
+      },
+      "expect": {
+        "at": 8, "hour": 3, "orders": 1, "prior": [253,625],
+        "register": {
+          "spentAt": 9, "protected": false, "finding": "Alibi", "ballotAt": 31,
+          "survived": true, "casualties": 2, "settlements": 0, "accurate": true, "warranted": true
+        },
+        "barrier": {
+          "spentAt": 9, "protected": true, "finding": null, "ballotAt": 32,
+          "survived": true, "casualties": 1, "settlements": 0, "accurate": true, "warranted": false
+        }
+      }
+    }
+  }
+}
+```

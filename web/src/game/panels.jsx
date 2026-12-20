@@ -355,7 +355,7 @@ export function panelContent({
             {alpine && <p>Protect five villages until dusk. {tell && 'The council will ask what started each fire and whether an arsonist was here.'}</p>}
           </div>
         )}
-        {view.council && (view.hour <= view.council.deadline || focusCell === view.council.gate) && (
+        {view.council && !follow?.runner && (view.hour <= view.council.deadline || focusCell === view.council.gate) && (
           <button class="case-link" data-do="inquiry">
             {icon('journal')} {councilLabels(view.council).name} · {view.council.finding ? 'Read the gate record' :
               view.hour < view.council.deadline ? 'Two conflicting accounts' :
@@ -524,6 +524,8 @@ export function panelContent({
     return (
       <>
         <h2>{view.hour < 12 ? 'Watch cut short' : 'At dusk'}</h2>
+        {game.relief && <p class="hint">The relief watch played decisions {game.relief.from + 1}–{game.relief.to}.
+          Review them in the Journal. You decide what to tell the council.</p>}
         <p>
           {tell && !view.council && 'Gessler wants a name. Your evidence can’t identify Tell’s supporters. '}
           {alpine
@@ -721,7 +723,23 @@ export function panelContent({
           <button class="plain" data-do="full">Hide guide</button>
         </div>
         <p aria-live="polite">{text}</p>
-        {action && (action === order ? (
+        {follow.runner && (
+          <>
+            <p>{follow.detail}</p>
+            <div class="practice-orders">
+              <button data-do="follow" aria-pressed={order === action}>Preview barrier · {label(target)}</button>
+              <button data-do="register" aria-pressed={order === follow.runner}>Preview register · {label(follow.runner.arg)}</button>
+            </div>
+            <button class="plain" data-do="inquiry">Read both witnesses in the Journal →</button>
+          </>
+        )}
+        {follow.relief && (
+          <>
+            <p>Use End hour to keep playing, or let the relief watch scout and fight fires until the ballot. You still vote.</p>
+            <button class="primary" data-do="relief">Hand over until the vote →</button>
+          </>
+        )}
+        {action && !follow.runner && (action === order ? (
           <small>Preview only · Confirm with {verbs[action.kind]} for 1 order.</small>
         ) : (
           <button data-do="follow">Preview · {names[action.kind]} {label(target)} {icon('arrow', 16)}</button>

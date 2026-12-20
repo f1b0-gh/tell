@@ -2,10 +2,10 @@ import { taskHandler } from '@astrokjs/worker';
 import { soloTask } from './solo-task.js';
 import { runTable } from './table.js';
 import { compareEndings } from './inspect.js';
-import { openingOrders } from './openings.js';
+import { openingOrders, exercises, matchingExercise } from './openings.js';
 
 const base = import.meta.env.BASE_URL;
-const writes = new Set(['start', 'order', 'advance', 'auto', 'branch']);
+const writes = new Set(['start', 'order', 'advance', 'auto', 'branch', 'relief']);
 const reads = new Set(['list', 'view', 'seek']);
 const reject = (message) => ({ status: 'rejected', message });
 const conflict = () => ({
@@ -70,6 +70,15 @@ function deliver(db, module, raw, body) {
           return;
         }
       }
+      const exercise = retry ? prior.exercise : op === 'start'
+        ? exercises.find((item) => item.id === body.opening)?.id : current?.exercise;
+      if (op === 'relief' && !retry) {
+        const opening = matchingExercise(exercise, current.room.journal.entries);
+        if (!opening || revision !== opening.orders.length + 1) {
+          reply = reject('Hand over just after the last order in this exercise.');
+          return;
+        }
+      }
       const request = retry
         ? { op: 'view', room: prior.room }
         : op === 'start'
@@ -89,7 +98,11 @@ function deliver(db, module, raw, body) {
       }
       const state = result.public;
       const parent = retry ? prior.parent : op === 'branch' ? token : current?.parent;
-      if (write && !retry) games.put({ requestId, raw, room: result.room, parent }, target);
+      // Keep the handover boundary beside the save, never in the command journal.
+      const relief = retry ? prior.relief : op === 'relief'
+        ? { from: revision, to: state.at }
+        : op === 'branch' || op === 'start' ? undefined : current?.relief;
+      if (write && !retry) games.put({ requestId, raw, room: result.room, parent, exercise, relief }, target);
       if (remember && !retry) {
         const index = seats.findIndex((s) => s.token === target);
         if (index >= 0) seats.splice(index, 1);
@@ -103,6 +116,8 @@ function deliver(db, module, raw, body) {
         games.put(seats, 'recent');
       }
       reply = { status: 'accepted', value: { ...state, token: target, local: true, seats } };
+      if (exercise) reply.value.exercise = exercise;
+      if (relief && state.at >= relief.to) reply.value.relief = relief;
       // Only a completed council can compare with another completed council.
       // No extra read on seek. The parent ID never leaves IndexedDB.
       if (parent && op !== 'seek' && state.outcome?.council) {
@@ -111,7 +126,9 @@ function deliver(db, module, raw, body) {
           if (!original.result?.room) return;
           try {
             const other = runTable(module, { op: 'view', room: original.result.room }).public;
-            const comparison = other && compareEndings(other, state);
+            const comparison = other && compareEndings(
+              { ...other, relief: original.result.relief }, { ...state, relief },
+            );
             if (comparison) reply.value.comparison = comparison;
           } catch { /* An older or damaged comparison must not block a vote. */ }
         };

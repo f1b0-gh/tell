@@ -19,6 +19,50 @@ fn new(mode: &str) -> Value {
     send(&json!({"op":"start","pack":"valley","mode":mode,"scenario":"trail","seed":10}))
 }
 #[test]
+fn relief_replays_the_response_policy_but_never_votes() {
+    let opening: Value =
+        serde_json::from_str(include_str!("../../../fixtures/replay/v5.json")).unwrap();
+    let mut watch = send(
+        &json!({"op":"start","pack":"glen","scenario":"trail","seed":opening["setup"]["seed"]}),
+    );
+    let order = |state: &Value, command: &Value| {
+        send(&json!({"op":"order","room":state["room"],"command":command}))
+    };
+    let handoff = |state: &Value| send(&json!({"op":"relief","room":state["room"]}));
+    for entry in &opening["entries"].as_array().unwrap()[..6] {
+        watch = order(&watch, &entry["command"]);
+    }
+    watch = order(&watch, &json!({"Deploy":[0,14]}));
+    watch = order(&watch, &json!({"Observe":0}));
+    assert_eq!(watch["public"]["view"]["orders"], 1);
+    assert!(handoff(&watch)["error"].is_string());
+    for last in [json!({"CheckRegister":13}), json!({"Prevent":17})] {
+        let spent = order(&watch, &last);
+        let result = handoff(&spent);
+        assert!(result["public"]["outcome"].is_null());
+        assert_eq!(result["public"]["view"]["phase"], "Ballot");
+        assert_eq!(
+            result["public"]["view"]["council"],
+            spent["public"]["view"]["council"]
+        );
+        assert!(handoff(&result)["error"].is_string());
+        assert!(
+            send(&json!({"op":"relief","room":spent["room"],"policy":"wait"}))["error"].is_string()
+        );
+        let mut single = spent.clone();
+        while single["public"]["view"]["phase"] == "Playing" {
+            single = send(&json!({"op":"auto","policy":"response","room":single["room"]}));
+        }
+        assert_eq!(single, result);
+        let at = &spent["public"]["at"];
+        assert_eq!(
+            send(&json!({"op":"branch","at":at,"room":result["room"]})),
+            spent
+        );
+    }
+}
+
+#[test]
 fn story_links_only_disclosed_clues_and_rewinds_them() {
     let dawn = send(&json!({"op":"start","pack":"glen","scenario":"trail","seed":1}));
     let seen = |p: &Value, id: &str| {

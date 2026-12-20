@@ -79,6 +79,21 @@ class RoomTest(RoomServer):
                 self.post(op, token=token, revision=0)
             self.assertEqual(err.exception.code, 403)
 
+    def test_offline_handover_is_not_a_room_operation(self):
+        day = self.post("start", mode="solo", pack="glen", scenario="trail", seed=6)
+        token = day["token"]
+        for command in [
+            {"Close": [14, 0, 9]}, {"Patrol": 4}, "EndHour",
+            {"Ranged": 9}, {"Investigate": 1}, "EndHour",
+            {"Deploy": [0, 14]}, {"Observe": 0}, {"CheckRegister": 13},
+        ]:
+            day = self.post("order", token=token, revision=day["revision"], command=command)
+        self.assertEqual(day["view"]["orders"], 0)
+        with self.assertRaises(HTTPError) as err:
+            self.post("relief", token=token, revision=day["revision"], requestId="handover")
+        self.assertEqual(err.exception.code, 400)
+        self.assertEqual(self.post("view", token=token)["revision"], day["revision"])
+
     def test_lost_start_receipt(self):
         key = "cbd67c34-a305-4d70-87f6-766160231dae"
         first = self.post("start", requestId=key)

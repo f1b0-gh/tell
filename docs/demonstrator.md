@@ -8,6 +8,41 @@ Gessler’s men want a name. Konrad and Elsi place Marta an hour’s walk apart 
 
 For a first-time player, use the [observation sheet](#first-time-player-observation-sheet) before reading the walkthrough.
 
+## How Tell works
+
+Choose **Tell → How Tell works** or [start the practice game](http://127.0.0.1:8859/solo/#how-it-works) on the port printed by your [local server](../README.md#play-in-the-browser). This opens a fresh solo watch at the [last order](#one-order-left).
+
+Use the top bar to switch between **Map**, **Journal** and **How Tell works**. The two reading pages share the same hour and decision slider. Rewind in **Journal**, then choose **How Tell works → Evidence** to see which links were available then. Select **Map** to return to the board. **Hide “How Tell works” for this game** removes that view and keeps your orders.
+
+### Your game
+
+| Topic | Try it | What to look for |
+| --- | --- | --- |
+| Orders | Set the price of one order to 1, then 3. Switch to an uninformative record. Preview either job. | libara calculates the break-even price from the public estimate and a teaching model. Only confirmation spends the order. |
+| Evidence | Select the charge and follow a witness link. Check the register on the map, then return to **How Tell works → Evidence**. Go back one decision and forward again. | Rust exposes only the OKF relationships available at each step. An allegation and its supporting evidence are distinct. Save the latest snapshot for an optional [Ladyness study](agent.md#practice-with-ladyness). |
+| Replay | Choose **Replay and compare**, then expand the links to the specification, Rust rule and Lean theorems. | The Astrok worker replays the saved prefix. lo-spec tests selected paths in two engines. Aeneas and Lean cover the council’s justification rule. Each check has a different scope. |
+
+### Test room
+
+| Topic | Try it | What to look for |
+| --- | --- | --- |
+| Permissions | Grant access, try the register and testimony, investigate, then revoke and retry. | lo-pdp evaluates Dogwood’s grant window and budget. Tell limits the command type. Only a successful investigation uses the allowance. lo-policy-journal supplies the policy digest. |
+| Lost reply | Follow the same investigation through **Drop the reply → Restart server → Retry same request**. | The SQLite receipt and grant debit survive a server restart. The retry returns the saved response. The lo-sim probe checks the sequence. |
+
+### Recorded and fresh experiments
+
+**Permissions** and **Lost reply** share [one recorded run](../web/src/game/grant-trace.json) from a separate room at the courier’s hour. The controls step through observations. They never delegate your own orders. You can explore the recording offline.
+
+After the browser setup, run the following command for a new experiment.
+
+```sh
+npm --prefix web start -- --demo
+```
+
+Select **Run locally** under either test room topic. The button requests the full experiment from the loopback server without a game payload or credentials. The [runner](../tools/demo.py) creates a disposable room, uses real HTTP requests, closes the connection after SQLite commits, reopens the database on a new server and retries the same request. It also checks that revocation blocks a retry and a new investigation. The browser replaces the recording only if all seven observations and the policy digest match. A failure leaves the previous result visible with an explanation.
+
+The standard server omits this endpoint. The `--demo` flag is independent of `--pdp`, which enables delegation in live player rooms. The local run exercises a lost reply and a clean server restart. It makes no claim about power failure. Use `tools/verify_pdp.sh` to compare the recording with a fresh run outside the browser. After the web build, `node web/tests/demo-live.mjs` runs the [complete browser check](../web/tests/demo-live.mjs) with the real local host, both endings and a final check that no live rooms were created.
+
 ## One order left
 
 [Jump to decision 8](http://127.0.0.1:8859/solo/#example=last-order) for a shorter version of the same day. The scout has used two orders to reach Pine Wood and check Pine End. The village is clear, so you can build a barrier there. The courier leaves this hour with the register. **You have one order left.**
@@ -89,6 +124,7 @@ node web/tests/scene-edit.mjs
 | D6 | [Repeat the executable cases](executable-lessons.md) | Compare native Rust with the deployed browser worker, including the two recommendations. Astrok withholds checked status on changed inputs. [Lean](formal-v2.md#direct-rust-proofs) covers the translated justification rules. UI, information prices, storage and replay have separate tests. |
 | D7 | [The empty ferry](story-scenes.md#reuse-review) | A second dispute tests the same interpreter, using different people, places, finding and verdict. It is an authoring fixture. |
 | D8 | [One order left](#one-order-left) | Preview both orders, spend one, hand over and vote. Compare both endings on phone and desktop. [Drop the reply offline](../web/tests/offline.mjs) and recover the same ballot with no vote cast. The live room rejects the handover. |
+| D9 | [How Tell works](#how-tell-works) | Switch full-page views at the same decision, keep later evidence hidden on rewind, replay without a write, verify the separate test room and keep the watch when hiding the view. |
 
 ### Optional live room and research checks
 

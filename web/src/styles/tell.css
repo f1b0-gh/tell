@@ -603,7 +603,7 @@ dialog>div:first-child { position:sticky; top:-1px; background:var(--paper); z-i
   .routes button { padding:7px 3px }
 }
 
-/* The watch keeps the same navigation while reading the Journal. */
+/* The watch keeps the same navigation on each full-page view. */
 #head,.records-head { position:relative; min-height:68px }
 #head:not(.first-head) { gap:8px }
 #head .end { flex:none; white-space:nowrap; margin-left:12px }
@@ -619,6 +619,7 @@ dialog>div:first-child { position:sticky; top:-1px; background:var(--paper); z-i
   background:linear-gradient(transparent,var(--selected)); color:var(--accent);
   box-shadow:inset 0 -3px currentColor;
 }
+.record-nav button[aria-pressed=false]:hover { color:var(--ink); background:var(--map) }
 .record-nav button:focus-visible { outline-offset:-3px }
 .story-site { pointer-events:none; fill:none; stroke:var(--focus); stroke-width:4 }
 
@@ -664,7 +665,7 @@ dialog>div:first-child { position:sticky; top:-1px; background:var(--paper); z-i
   align-items:start; gap:var(--gap);
 }
 .case-list { grid-area:1/1; display:grid; gap:var(--gap) }
-.case-note,.dispute,.watch-report {
+.case-note,.dispute,.watch-report,.demo-body {
   padding:clamp(16px,2.4vw,32px); background:var(--paper); border:1px solid var(--line);
   border-radius:12px; box-shadow:0 6px 16px #39270f08;
 }
@@ -827,4 +828,75 @@ dialog>div:first-child { position:sticky; top:-1px; background:var(--paper); z-i
 @media(max-width:500px){
   .info-readings>div { grid-template-columns:1fr auto }
   .info-readings>div :last-child { grid-column:1/-1; text-align:left }
+}
+
+/* How Tell works shares the Journal page, with a second level of topics. */
+.demo-launch {
+  display:grid; gap:4px; padding:12px; border-left:3px solid var(--green);
+  color:var(--green); background:var(--map); text-decoration:none
+}
+.demo-launch strong { font:700 18px/1.1 var(--display) }
+.demo-launch small { color:var(--ink); font-size:14px }
+.demo-launch:is(:hover,:focus-visible) strong { text-decoration:underline }
+@media (min-width:851px), (min-width:560px) and (orientation:landscape) {
+  #head:has(.demo-link),.records-head:has(.demo-link) { gap:8px }
+  .record-nav:has(.demo-link) { position:static; transform:none; margin-inline:auto }
+  #head:has(.demo-link) .stats { margin-left:0 }
+}
+@media (min-width:560px) and (max-width:785px) and (orientation:landscape) {
+  #head:has(.demo-link) .subtitle,#head:has(.demo-link) .brand .glyph { display:none }
+}
+@media (min-width:560px) and (max-width:640px) and (orientation:landscape) {
+  #head:has(.demo-link) .stats { gap:8px; padding-inline:0 }
+  #head:has(.demo-link) .stats strong { font-size:13px }
+  #head:has(.demo-link) .end { white-space:normal; flex-shrink:1; min-width:78px; padding-block:4px }
+}
+.demo-run,.demo-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.demo-nav { display:grid; grid-template-columns:3fr 2fr; border-block:1px solid var(--line); background:var(--map) }
+.demo-nav [role=group] { display:flex; flex-wrap:wrap; align-items:center }
+.demo-nav [role=group]+[role=group] { border-left:1px solid var(--line) }
+.demo-nav strong { flex-basis:100%; padding:8px 0 0; font-size:13px; text-align:center }
+.demo-nav button { flex:auto; padding:6px; border:0; border-radius:0; background:none; color:var(--sub) }
+.demo-nav [aria-pressed=true] { box-shadow:inset 0 -3px currentColor; color:var(--accent); background:var(--selected) }
+.demo-body { min-width:0; overflow-wrap:anywhere }
+.demonstrator { display:grid; gap:var(--gap); grid-template-columns:minmax(0,1fr); align-items:start }
+@media (min-width:761px) {
+  .demonstrator { grid-template-columns:minmax(160px,21%) minmax(0,1fr) }
+  .demo-nav { position:sticky; top:var(--gap); grid-template-columns:1fr; border:none; background:none }
+  .demo-nav [role=group] { display:grid; gap:2px }
+  .demo-nav [role=group]+[role=group] { margin-top:14px; padding-top:8px; border-left:0; border-top:1px solid var(--line) }
+  .demo-nav strong { padding:8px 12px; text-align:left; color:var(--sub) }
+  .demo-nav button { justify-content:flex-start; padding-inline:12px; font-size:16px; color:var(--ink) }
+  .demo-nav [aria-pressed=true] { box-shadow:inset 3px 0 currentColor; color:var(--accent); background:var(--paper) }
+}
+@media (max-height:490px) { .demo-nav { position:static } }
+.demo-panel,.demo-panel section,.demo-panel details[open],.demo-graph,.demo-node { display:grid; gap:12px; min-width:0 }
+.demo-panel { grid-template-columns:minmax(0,1fr) }
+.demo-panel :is(h3,h4,p,dl,dd) { margin:0 }
+.demo-panel h3 { font-size:clamp(21px,3vw,26px) }
+.demo-panel h4 { font-size:18px }
+.demo-tools { color:var(--green); font-size:14px; letter-spacing:.03em }
+.demo-panel .info-choice,.demo-observation,.demo-node { background:#edf2e7; padding:var(--gap); border-left:4px solid var(--green) }
+.demo-panel button { white-space:normal; overflow-wrap:normal }
+.demo-pair,.demo-steps { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr)) }
+.demo-panel details { padding-block:4px; border-top:1px solid var(--line) }
+.demo-panel details p { margin-bottom:8px }
+.demo-panel [role=status]:empty { display:none }
+.demo-panel code { font-size:13px; overflow-wrap:anywhere }
+.demo-node small,.demo-observation dt { text-transform:capitalize }
+.demo-edge { text-align:left; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-start; align-items:baseline }
+.demo-edge em { color:var(--green); font-weight:400 }
+.demo-run { padding:12px; border:1px solid var(--line); border-radius:8px }
+.demo-run small { margin-top:3px }
+.demo-run>div { flex:1 1 190px }
+.demo-observation dl { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; font-size:14px }
+.demo-observation dd { font-size:22px; font-variant-numeric:tabular-nums; font-weight:650 }
+.demo-footer { margin-top:12px; border-top:1px solid var(--line); padding-top:8px }
+@media (max-width:480px) {
+  .demo-nav { grid-template-columns:1fr }
+  .demo-nav [role=group]+[role=group] { border-left:0; border-top:1px solid var(--line) }
+  .demo-nav strong { flex:0 0 78px; padding:0 0 0 8px; text-align:left }
+  .demo-nav button { font-size:13px; padding:4px }
+  .demo-observation dl { grid-template-columns:1fr 1fr }
+  .demo-node,.demo-panel .info-choice { padding:10px }
 }

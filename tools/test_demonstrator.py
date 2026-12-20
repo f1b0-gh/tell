@@ -3,21 +3,16 @@
 import json
 import os
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
-import zlib
-from contextlib import closing
-from http.client import RemoteDisconnected
 from pathlib import Path
-from urllib.error import HTTPError
 
+import demo
 import ladyness_study
 import observer
 import serve
-import test_serve
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = os.environ.get("TELL_ENGINE")
@@ -144,103 +139,17 @@ class ProjectionTest(unittest.TestCase):
 
 
 @requires_probes
-class GrantTest(test_serve.RoomServer):
-    def setUp(self):
-        self.pdp = Path(os.environ["TELL_PDP"])
-        super().setUp()
-
-    def denied(self, command):
-        with self.assertRaises(HTTPError) as err:
-            self.post("order", **(self.order | {"command": command}))
-        self.assertEqual(err.exception.code, 403)
-
+class GrantTest(unittest.TestCase):
     def test_commit_loss_restart_retry_and_revocation(self):
-        journal = fixture("v5.json")
-        opening = self.post(
-            "start", pack="glen", scenario="trail", seed=journal["setup"]["seed"]
-        )
-        owner = opening["token"]
-        for revision, event in enumerate(journal["entries"]):
-            if "CheckRegister" in event["command"]:
-                break
-            self.post("order", token=owner, revision=revision, command=event["command"])
-
-        class DropAfterCommit(serve.Handler):
-            def send(self, status, result):
-                if status == 200:
-                    self.close_connection = True
-                    return
-                super().send(status, result)
-
-        observed = []
-        for step in probe("plan", None):
-            if step == "grant":
-                auth = self.post("delegate", token=owner, revision=revision)
-                grant = auth["delegateToken"]
-                before = self.post("view", token=grant)
-                self.assertEqual(before["view"]["hour"], 3)
-                command = before["actions"][0]["command"]
-                self.assertIn("Investigate", command)
-                self.order = {
-                    "token": grant,
-                    "revision": revision,
-                    "command": command,
-                    "requestId": "lost-reply",
-                }
-            elif step == "deny-register":
-                self.denied(event["command"])
-            elif step == "deny-testimony":
-                self.denied(journal["entries"][-1]["command"])
-            elif step == "lose-after-commit":
-                self.server.RequestHandlerClass = DropAfterCommit
-                with self.assertRaises(RemoteDisconnected):
-                    self.post("order", **self.order)
-            elif step == "restart":
-                self.stop()
-                self.start()
-                with closing(sqlite3.connect(self.db)) as db:
-                    rows = db.execute("SELECT response FROM investigations").fetchall()
-                    self.assertEqual(len(rows), 1)
-                    committed = json.loads(zlib.decompress(rows[0][0]))
-            elif step == "retry":
-                self.assertEqual(self.post("order", **self.order), committed)
-                self.assertNotIn("authority", committed)
-                after = self.post("view", token=owner)
-                self.assertEqual(after["revision"], revision + 1)
-                self.assertEqual(after["view"]["orders"], before["view"]["orders"] - 1)
-                self.assertEqual(after["events"][-1]["command"], command)
-                self.assertEqual(len(after["authority"]), 1)
-                evidence = after["authority"][0]
-                self.assertEqual(evidence["remaining"], 1)
-                self.assertEqual(evidence["decision"], "allowed")
-                self.assertRegex(evidence["policy"], r"^[0-9a-f]{64}$")
-                self.assertNotIn(grant, json.dumps(after))
-                self.assertNotIn(
-                    "authority", self.post("seek", token=owner, at=revision)
-                )
-                with closing(sqlite3.connect(self.db)) as db:
-                    self.assertEqual(
-                        db.execute("SELECT count(*) FROM investigations").fetchone(),
-                        (1,),
-                    )
-                    self.assertEqual(
-                        db.execute(
-                            "SELECT count(*) FROM investigation_evidence"
-                        ).fetchone(),
-                        (1,),
-                    )
-            elif step == "revoke":
-                revoked = self.post("revoke", token=owner, revision=revision + 1)
-                self.assertEqual(revoked["delegation"], "revoked")
-                self.denied(command)
-                self.order.update(revision=revision + 1, requestId="post-revocation")
-                self.denied(command)
-            else:
-                self.fail("unexpected trace step")
-            observed.append(step)
-        self.assertEqual(probe("observed", observed), observed)
+        trace = demo.experiment(Path(ENGINE), Path(os.environ["TELL_PDP"]), Path(PROBE))
+        self.assertEqual(trace.remaining, 1)
+        self.assertEqual([step.status for step in trace.steps],
+                         [200, 403, 403, "lost", "restarted", 200, 403])
+        recorded = (ROOT / "web/src/game/grant-trace.json").read_text()
+        self.assertEqual(json.loads(recorded), trace.model_dump())
+        self.assertNotRegex(recorded, r'"(seed|token|journal|grantId|room|command|subject)"')
         with self.assertRaises(subprocess.CalledProcessError):
-            probe("observed", observed[:-1])
+            probe("observed", [step.action for step in trace.steps[:-1]])
 
 
 if __name__ == "__main__":

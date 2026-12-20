@@ -12,6 +12,7 @@ import { boardAspect, boardSvg } from './board.js';
 import { firstWatch } from './first-watch.js';
 import { followUp } from './follow-up.js';
 import { soloTransport } from './solo.js';
+import { demonstration, howItWorks } from './openings.js';
 import { downloadSnapshot } from './snapshot.js';
 
 // One owner for requests, retries and navigation. The host supplies the
@@ -22,6 +23,22 @@ export function startSession(root, publish, showDialog, report, examples, local 
   const solo = local && soloTransport(signal);
   const available = () => local || navigator.onLine;
   let localSeats = [];
+  let demo, launchDemo = false;
+  function showDemo(opener) {
+    if (!demo) return;
+    const displayed = game;
+    const replay = async () => {
+      // The worker reconstructs the journal prefix in a read-only transaction.
+      const copy = await read({ op: 'seek', token: displayed.token, at: displayed.at });
+      if (copy.revision !== displayed.revision) return 'changed';
+      const fields = ['at', 'view', 'events', 'story', 'information', 'outcome'];
+      return fields.every((key) => JSON.stringify(copy[key]) === JSON.stringify(displayed[key]))
+        ? 'matched' : 'different';
+    };
+    showDialog({
+      kind: 'demonstrator', demo, game, actions, zoneTitle, replay, reviewing: reviewing(),
+    }, opener);
+  }
   const $ = (id) => root.querySelector('#' + CSS.escape(id));
   let game,
     view,
@@ -161,7 +178,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
   }
   function journal(opener, target, inspecting = false) {
     showDialog({
-      kind: 'records', game, inspecting, actions, aids, current, flareChance, zoneTitle, zoneName, zones,
+      kind: 'records', game, demo, inspecting, actions, aids, current, flareChance, zoneTitle, zoneName, zones,
       citations: reviewing() ? [] : [...citations],
       readOnly: readOnly(),
       canBranch: reviewing() && view.phase === 'Playing' && (game.mode === 'solo' || completedCoop),
@@ -274,6 +291,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       surface = expand = undefined;
     }
     publish({
+      demo: !!demo,
       lesson,
       game,
       view,
@@ -350,6 +368,10 @@ export function startSession(root, publish, showDialog, report, examples, local 
     }
     if (fresh) {
       if (local) {
+        const demoKey = 'tell-demo:' + game.token;
+        const enabled = launchDemo || (op === 'branch' && demo) || sessionStorage.getItem(demoKey);
+        demo = enabled && data.exercise === demonstration.id ? {} : undefined;
+        if (demo) sessionStorage.setItem(demoKey, 'on');
         if (op === 'view' || (prior && op !== 'branch')) learning = savedGuide(game.token) ?? data.exercise;
         sessionStorage.setItem('tell-solo-seat', game.token);
         if (learning) sessionStorage.setItem('tell-guide:' + game.token, learning);
@@ -507,7 +529,8 @@ export function startSession(root, publish, showDialog, report, examples, local 
       }
       if (signal.aborted) return;
       report(null);
-      const browsing = op === 'seek' && $('modal').open && $('scrub');
+      const browsing = op === 'seek' && $('modal').open && $('modal').querySelector('.records');
+      const demoSeek = browsing && browsing.dataset.view === 'demonstrator';
       const scrubFocus = browsing && document.activeElement?.closest('.scrubber');
       const inspecting = browsing && !!$('modal').querySelector('.inspector[open]');
       const fromLog = browsing && document.activeElement?.closest('.decision-log');
@@ -517,7 +540,10 @@ export function startSession(root, publish, showDialog, report, examples, local 
       delete data.delegateToken;
       delete data.observerToken;
       adopt(data, op);
-      if (browsing) {
+      if (demoSeek || launchDemo) {
+        launchDemo = false;
+        showDemo();
+      } else if (browsing) {
         journal(undefined, undefined, inspecting);
         if (fromLog) {
           const log = root.querySelector('.decision-log');
@@ -526,8 +552,9 @@ export function startSession(root, publish, showDialog, report, examples, local 
           const anchor = item?.querySelector('[data-node]') ?? log.querySelector('summary');
           anchor.focus({ preventScroll: true });
           anchor.scrollIntoView({ block: 'center' });
-        } else if (scrubFocus) $('scrub').focus({ preventScroll: true });
+        }
       }
+      if (scrubFocus) $('scrub').focus({ preventScroll: true });
       if (grant && (!needsCheck || (await reconcile(true))))
         showDialog({ kind: 'grant', title: observer ? 'Read-only observer' : 'Investigator access', grant, observer });
     } catch (e) {
@@ -569,7 +596,8 @@ export function startSession(root, publish, showDialog, report, examples, local 
         return;
       }
     } else token = sessionStorage.getItem('tell-seat');
-    const practice = exampleInputs(examples, location.hash);
+    launchDemo = local && (location.hash === howItWorks.hash || location.hash === '#demo');
+    const practice = launchDemo ? demonstration.inputs : exampleInputs(examples, location.hash);
     // Return from an optional story to this tab's lesson, even if a different
     // tab saved a more recent game. Never put a seat token in a link.
     const resumeLesson = local && location.hash === '#first-watch';
@@ -761,6 +789,16 @@ export function startSession(root, publish, showDialog, report, examples, local 
         if (cmd === 'try-again' && lesson.retry != null) return request('branch', { at: lesson.retry });
       }
       switch (cmd) {
+        case 'demo':
+          if (!busy) showDemo(b);
+          return;
+        case 'exit-demo':
+          if (busy || !demo) return;
+          sessionStorage.removeItem('tell-demo:' + game.token);
+          demo = undefined;
+          $('modal').close();
+          render();
+          return $('panel').focus();
         case 'journal':
         case 'forecast':
           if (!busy) journal(b, id == null ? undefined : +id);
@@ -816,8 +854,10 @@ export function startSession(root, publish, showDialog, report, examples, local 
             claim?.scrollIntoView({ block: 'start' });
           }
           return;
+        case 'demo-barrier':
         case 'register': {
-          const check = actions.find((a) => a.kind === 'CheckRegister');
+          const check = cmd === 'register' ? actions.find((a) => a.kind === 'CheckRegister')
+            : demo && actions.find((a) => a.kind === 'Prevent' && a.arg === +id);
           if (busy || readOnly() || !check) return;
           if ($('modal').open) $('modal').close();
           selectCell(check.arg);

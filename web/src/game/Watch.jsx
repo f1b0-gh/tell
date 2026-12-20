@@ -6,7 +6,7 @@ import { boardBox, magnifiedCell } from './board.js';
 import { openKnowledge } from '@astrokjs/runtime/mobile';
 import { exampleLink } from '@astrokjs/okf/browser';
 import Dialog from './Dialog.jsx';
-import { WatchViews } from './Records.jsx';
+import { WatchViews } from './WatchViews.jsx';
 import { panelContent } from './panels.jsx';
 
 function Icon(props) {
@@ -35,7 +35,7 @@ function Header(props) {
       <button class="plain" data-do="help" title="Field guide" aria-label="Field guide">
         <Icon name="book" size={22} />
       </button>
-      <WatchViews />
+      <WatchViews demo={props.screen.demo} />
       <div class="stats">
         <div>
           <Icon name="hour" size={24} />
@@ -386,11 +386,13 @@ export default function Watch(props) {
           flush(() => show(null));
           return;
         }
+        const openingPage = !modal.open || opener?.closest('.record-nav');
         flush(() => show(value));
         if (!modal.open) {
           if (opener) openKnowledge(modal, opener);
           else modal.showModal();
         }
+        if (openingPage) modal.querySelector('.record-nav [aria-pressed=true]')?.focus({ preventScroll: true });
       },
       report,
       props.examples,

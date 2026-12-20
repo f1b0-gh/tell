@@ -31,7 +31,7 @@ function recommendation(net) {
     (saved === '1' ? ' loss unit' : ' loss units') + ' on average.';
 }
 
-function Decision(props) {
+export function Decision(props) {
   const info = props.data.game.information;
   const [index, setIndex] = createSignal(0);
   const [price, setPrice] = createSignal('');
@@ -82,7 +82,7 @@ function Decision(props) {
   );
 }
 
-function Comparison(props) {
+export function Comparison(props) {
   const comparison = props.game.comparison;
   const cast = councilLabels(props.game.view.council);
   const source = (id) => cast.sources[id] || (id === cast.claim ? 'the charge' : id);
@@ -109,11 +109,11 @@ function Comparison(props) {
   );
 }
 
-function Verification() {
+export function Verification(props) {
   const check = document.getElementById('watch-verification')?.dataset;
   const repo = 'https://github.com/f1b0-gh/tell/blob/8e6c15360d3246f4a8f3f1330bb0bfe3fdd6ecda/';
   return (
-    <details>
+    <details open={!!props.expanded}>
       <summary>What was verified?</summary>
       {check?.status === 'checked' ?
         <p><a href={import.meta.env.BASE_URL + 'guide/#watch-checks'} target="_blank" rel="noopener">Checked examples · lo-spec</a> · {check.spec.slice(0, 12)}. The courier checks exercise fixed days. Implementation digest · <code>{check.implementation.slice(0, 12)}</code>.</p>

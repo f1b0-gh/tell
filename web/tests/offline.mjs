@@ -298,9 +298,26 @@ try {
   await step(practice, 31);
   assert.match(await practice.locator('#panel').innerText(), /decisions 10–31/);
   await practice.close();
+  const demo = await context.newPage();
+  await demo.goto(root + 'solo/#how-it-works');
+  await step(demo, 8);
+  await demo.locator('.demo-nav').getByText('Lost reply').tap();
+  await demo.getByText('Recorded run', { exact: true }).tap();
+  await demo.getByRole('button', { name: 'Grant access', exact: true }).tap();
+  await demo.getByRole('button', { name: 'Drop the reply' }).tap();
+  await demo.locator('.demo-observation h4').filter({ hasText: 'lost' }).waitFor();
+  const views = demo.locator('#modal .record-nav');
+  await views.getByRole('button', { name: 'Journal', exact: true }).tap();
+  await demo.locator('#modal .casebook').waitFor();
+  await views.getByRole('button', { name: 'How Tell works', exact: true }).tap();
+  await demo.locator('.demo-observation h4').filter({ hasText: 'lost' }).waitFor();
+  await demo.locator('.demo-nav').getByText('Replay', { exact: true }).tap();
+  await demo.getByRole('button', { name: 'Replay and compare' }).tap();
+  await demo.getByText(/Match ·/).waitFor();
+  await demo.close();
   assert.deepEqual(commands, []);
   console.log(
-    'Offline guide, courier, handover, solo, lost reply, competing tabs, branch, upgrade and zero room requests verified.',
+    'Offline guide, courier, handover, How Tell works, solo, lost reply, competing tabs, branch, upgrade and zero room requests verified.',
   );
 } finally {
   await context?.close();

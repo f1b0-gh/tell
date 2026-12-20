@@ -1,6 +1,6 @@
 import { Inquiry } from './Council.jsx';
 import Inspector from './Inspector.jsx';
-import { lockedVote, apple, clues, icon, origins, packs, pct, place } from './display.js';
+import { lockedVote, clues, origins, pct, place } from './display.js';
 import { openingTradeoff } from './first-watch.js';
 import { meter, opponentEstimate, watchReport } from './reports.jsx';
 
@@ -12,44 +12,6 @@ const relations = {
   follows: 'First report', same_case_as: 'First report', supported_by: 'Supporting clue',
   corroborates: 'Corroborates', cites: 'Cited source', challenges: 'Challenges the claim', qualifies: 'Related claim',
 };
-
-export function WatchViews(props) {
-  return (
-    <div class="record-nav" role="group" aria-label="Watch views">
-      <button aria-pressed={String(!props.reading)} data-do={props.reading ? 'dismiss' : undefined}>
-        <span innerHTML={icon('map', 20)} /> Map
-      </button>
-      <button aria-pressed={String(!!props.reading)} data-do={props.reading ? undefined : 'journal'}>
-        <span innerHTML={icon('journal', 20)} /> Journal
-      </button>
-    </div>
-  );
-}
-
-function Replay(props) {
-  const { game, canBranch } = props.data;
-  const { at, revision } = game;
-  return (
-    <div class="journal-controls">
-      <div class="row scrubber">
-        <button data-do="seek" data-id={at - 1} aria-label="Previous decision" disabled={!at}
-          innerHTML={icon('back')} />
-        <label>
-          Decision {at} of {revision}
-          <input type="range" id="scrub" min="0" max={revision} value={at} disabled={!revision} />
-        </label>
-        <button data-do="seek" data-id={at + 1} aria-label="Next decision" disabled={at >= revision}
-          innerHTML={icon('arrow')} />
-      </div>
-      {at < revision && (
-        <div class="row wrap">
-          <button data-do="live">{game.local ? 'Back to latest' : 'Back to live'}</button>
-          {canBranch && <button class="primary" data-do="branch">Branch from here</button>}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function estimate(fc, i) {
   const now = fc.origins[i];
@@ -91,18 +53,14 @@ export function Records(props) {
   const where = lastSite && (place(game.pack, lastSite) || lastSite.label);
   const recent = cases.length > 1 && latest.spotted === view.hour;
   const ballot = outcome && lockedVote(game);
-  let body, history;
-
-  function focus(selector) {
-    const entry = body.querySelector(selector);
-    entry?.focus({ preventScroll: true });
-    entry?.scrollIntoView({ block: 'center' });
-  }
+  let history;
 
   // Evidence links only move the reader. A replay control explicitly seeks.
   function trace(id) {
     history.open = true;
-    focus('[data-node="' + CSS.escape(id) + '"]');
+    const entry = history.querySelector('[data-node="' + CSS.escape(id) + '"]');
+    entry?.focus({ preventScroll: true });
+    entry?.scrollIntoView({ block: 'center' });
   }
   function site(id) {
     const cell = cells[id];
@@ -266,46 +224,31 @@ export function Records(props) {
 
   return (
     <>
-      <header class="records-head">
-        <span class="brand"><span innerHTML={apple} /><span class="title">Tell</span></span>
-        <span class="meta">{packs[game.pack]}</span>
-        <WatchViews reading />
-        <span class="record-time">Hour {view.hour} / 12</span>
-        <button data-do="dismiss" class="plain" aria-label="Close dialog" innerHTML={icon('x')} />
-      </header>
-      <div class="records" ref={(el) => { body = el; }}>
-        <div class="record-page">
-          <div class="record-title row spread wrap">
-            <h2 id="dialog-title">Journal</h2>
-            <Replay data={props.data} />
-          </div>
-          {(view.council || game.authority?.length > 0) &&
-            <Inspector data={props.data} trace={trace} />}
-          {tradeoff && playing && view.hour <= 2 && !recent &&
-            <section class="tradeoff"><h3>Your last two orders in hour one</h3><p>{tradeoff}</p></section>}
-          <div class={'casebook' + (playing ? '' : ' closed')}>
-            <div class="case-list">
-              {!view.cases.length && <p>No incidents reported yet.</p>}
-              {cases.map(({ incident, i }) => caseNote(incident, i))}
-            </div>
-            <div class="watch-notes">
-              {!playing && watch()}
-              {view.council ? <Inquiry data={props.data} trace={trace} /> : claim && (
-                <section class="dispute">
-                  <h3>Disputed claim</h3>
-                  <p>{claim.text}</p>
-                  <h4>{outcome ? 'Findings' : 'What you can tell the council'}</h4>
-                  <p>{council()}</p>
-                  {!revealed && cases.length === 1 && byId.has('trace-0') && <p>The prints put someone at the site. They identify nobody.</p>}
-                  <button class="plain follow-evidence" onClick={() => trace(claim.id)}>Trace the claim →</button>
-                </section>
-              )}
-              {playing && watch()}
-            </div>
-          </div>
-          {decisions()}
+      {(view.council || game.authority?.length > 0) &&
+        <Inspector data={props.data} trace={trace} />}
+      {tradeoff && playing && view.hour <= 2 && !recent &&
+        <section class="tradeoff"><h3>Your last two orders in hour one</h3><p>{tradeoff}</p></section>}
+      <div class={'casebook' + (playing ? '' : ' closed')}>
+        <div class="case-list">
+          {!view.cases.length && <p>No incidents reported yet.</p>}
+          {cases.map(({ incident, i }) => caseNote(incident, i))}
+        </div>
+        <div class="watch-notes">
+          {!playing && watch()}
+          {view.council ? <Inquiry data={props.data} trace={trace} /> : claim && (
+            <section class="dispute">
+              <h3>Disputed claim</h3>
+              <p>{claim.text}</p>
+              <h4>{outcome ? 'Findings' : 'What you can tell the council'}</h4>
+              <p>{council()}</p>
+              {!revealed && cases.length === 1 && byId.has('trace-0') && <p>The prints put someone at the site. They identify nobody.</p>}
+              <button class="plain follow-evidence" onClick={() => trace(claim.id)}>Trace the claim →</button>
+            </section>
+          )}
+          {playing && watch()}
         </div>
       </div>
+      {decisions()}
     </>
   );
 }

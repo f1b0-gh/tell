@@ -94,6 +94,9 @@ test('new solo watches focus on Kessel Glen and experiments stay opt-in on a pho
       ['#example=glen', '#example=investigate', '#example=play']);
     assert.match(await el('.training').innerText(), /The Second Arrow/);
     assert.equal(await el('#modal a[href="/solo/#example=last-order"]').innerText(), 'One order left ↗');
+    const walkthrough = el('#modal').getByRole('link', { name: /How Tell works/ });
+    assert.equal(await walkthrough.getAttribute('href'), '/solo/#how-it-works');
+    assert.match(await walkthrough.innerText(), /Play “One order left” with explanations/);
     assert.equal(await el('#new').isVisible(), false);
     assert.equal(await el('#modal').evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth), true);
   };
@@ -559,3 +562,169 @@ async function savedJournals(page) {
     } finally { db.close(); }
   });
 }
+
+for (const width of [320, 1200]) {
+  test('How Tell works follows the public watch and keeps experiments isolated at ' + width + 'px', async (t) => {
+    const { page, el, at, act, spend } = await watch(t, width);
+    const requests = [];
+    page.on('request', (req) => { if (req.method() !== 'GET') requests.push(req.url()); });
+    await page.goto(origin + '#how-it-works');
+    await at(8);
+    const walkthrough = page.getByRole('dialog', { name: 'How Tell works', exact: true });
+    const journal = page.getByRole('dialog', { name: 'Journal', exact: true });
+    const views = el('#modal .record-nav');
+    const view = (name) => views.getByRole('button', { name, exact: true });
+    const checkPage = async (name, decision) => {
+      const current = name === 'Journal' ? journal : walkthrough;
+      await current.waitFor();
+      const bounds = await current.boundingBox();
+      assert.deepEqual(bounds, { x: 0, y: 0, ...page.viewportSize() });
+      assert.deepEqual(await views.locator('button').allInnerTexts(), ['Map', 'Journal', 'How Tell works']);
+      assert.equal(await views.locator('[aria-pressed=true]').innerText(), name);
+      assert.equal(await current.locator('#scrub').inputValue(), String(decision));
+      assert.ok(await current.locator('.records').evaluate((n) => n.scrollWidth <= n.clientWidth));
+      return views.boundingBox();
+    };
+    const position = await checkPage('How Tell works', 8);
+    for (const [group, labels] of [
+      ['Your game', ['Orders', 'Evidence', 'Replay']],
+      ['Test room', ['Permissions', 'Lost reply']],
+    ]) {
+      const row = walkthrough.getByRole('group', { name: group, exact: true });
+      assert.deepEqual(await row.getByRole('button').allTextContents(), labels);
+      assert.ok(await row.evaluate((n) => n.scrollWidth <= n.clientWidth));
+    }
+    assert.equal(new URL(page.url()).hash, '');
+    const opening = await savedGame(page);
+    const panel = el('.demo-panel');
+    const button = (text) => panel.getByRole('button', { name: text, exact: true });
+    const topic = async (name) => {
+      await el('.demo-nav').getByText(name, { exact: true }).click();
+      await el('.demo-panel[aria-label="' + name + '"]').waitFor();
+      assert.equal(await el('.demo-nav [aria-pressed=true]').innerText(), name);
+      assert.ok(await el('.demo-body').evaluate((n) => n.scrollWidth <= n.clientWidth));
+    };
+    assert.equal(await el('.demo-nav [aria-pressed=true]').innerText(), 'Orders');
+    const price = el('.demo-panel .info-settings select').last();
+    await price.selectOption('1');
+    await panel.getByText(/Read the register/).waitFor();
+    await price.selectOption('3');
+    await panel.getByText(/Keep the order/).waitFor();
+    await topic('Evidence');
+    assert.doesNotMatch(await panel.textContent(), /signed tally/);
+    await el('.demo-edge').filter({ hasText: 'Elsi' }).click();
+    assert.match(await el('.demo-node').innerText(), /challenges.*Konrad/s);
+    await topic('Permissions');
+    assert.match(await panel.innerText(), /Recorded run/);
+    await button('Grant access').click();
+    for (const action of ['Check register', 'Give testimony']) {
+      await button(action).click();
+      await el('.demo-observation').getByText(/HTTP 403/).waitFor();
+      assert.deepEqual(await el('.demo-observation dd').allTextContents(), ['6','3','0','0']);
+    }
+    await button('Investigate').click();
+    await el('.demo-observation').getByText(/HTTP 200/).waitFor();
+    await button('Revoke and retry').click();
+    await el('.demo-observation').getByText(/HTTP 403/).waitFor();
+    assert.doesNotMatch(await panel.textContent(), /investigator\.|delegateToken|requestId/);
+    await topic('Lost reply');
+    await button('Grant access').click();
+    for (const action of ['Drop the reply', 'Restart server', 'Retry same request']) {
+      await button(action).click();
+      await el('.demo-observation h4').filter({ hasText: action }).waitFor();
+      assert.deepEqual(await el('.demo-observation dd').allTextContents(), ['7','2','1','1']);
+    }
+    await topic('Replay');
+    await button('Replay and compare').click();
+    await panel.getByText(/Match ·/).waitFor();
+    assert.match(await panel.innerText(), /Three Lean theorems/);
+    assert.deepEqual(requests, []);
+    assert.deepEqual(await savedGame(page), opening);
+    await topic('Orders');
+    await button('Preview register · D2').click();
+    await el('.preview').waitFor();
+    await spend('commit');
+    await page.getByRole('button', { name: 'How Tell works', exact: true }).click();
+    await topic('Evidence');
+    assert.match(await panel.textContent(), /signed tally/);
+    await walkthrough.getByRole('button', { name: 'Previous decision' }).click();
+    await at(8);
+    await el('.demo-graph').waitFor();
+    assert.doesNotMatch(await panel.textContent(), /signed tally|corroborates/);
+    assert.equal(await el('.demonstrator [data-do=download]').count(), 0);
+    await view('Journal').click();
+    assert.deepEqual(await checkPage('Journal', 8), position);
+    assert.equal(await views.locator('button:focus').innerText(), 'Journal');
+    assert.doesNotMatch(await journal.textContent(), /signed tally/);
+    await view('How Tell works').press('Enter');
+    assert.deepEqual(await checkPage('How Tell works', 8), position);
+    assert.equal(await views.locator('button:focus').innerText(), 'How Tell works');
+    assert.equal(await el('.demo-nav [aria-pressed=true]').innerText(), 'Evidence');
+    if (width === 320) {
+      await page.setViewportSize({ width: 560, height: 350 });
+      await view('Map').click();
+      await walkthrough.waitFor({ state: 'hidden' });
+      assert.ok(await el('#head').evaluate((n) => n.scrollWidth <= n.clientWidth), 'landscape replay fits');
+      await el('#head .demo-link').click();
+      await checkPage('How Tell works', 8);
+      await page.setViewportSize({ width: 320, height: 640 });
+    }
+    await walkthrough.getByRole('button', { name: 'Next decision' }).click();
+    await at(9);
+    await panel.getByText(/signed tally/).first().waitFor();
+    await view('Map').click();
+    await walkthrough.waitFor({ state: 'hidden' });
+    assert.equal(await el('#head .record-nav [aria-pressed=true]').innerText(), 'Map');
+    await page.reload();
+    await at(9);
+    await act('journal');
+    await journal.getByRole('button', { name: 'How Tell works', exact: true }).click();
+    await walkthrough.getByRole('button', { name: 'Hide “How Tell works” for this game' }).click();
+    await page.reload();
+    await at(9);
+    assert.equal(await el('.demo-link').count(), 0);
+    assert.equal((await savedGame(page)).journal.entries.length, 9);
+  });
+}
+
+test('only an exact local trace can replace the recording and the barrier stays a free preview', async (t) => {
+  const { page, el, at, act } = await watch(t);
+  const recorded = JSON.parse(await readFile('src/game/grant-trace.json', 'utf8'));
+  const other = structuredClone(recorded);
+  other.steps.at(-1).receipts++;
+  const attempts = [];
+  await page.route('**/demo-run', (route) => {
+    attempts.push(route.request());
+    return route.fulfill({ json: attempts.length === 1 ? other : recorded });
+  });
+  // Keep the original bookmark working.
+  await page.goto(origin + '#demo');
+  await at(8);
+  const opening = await savedGame(page);
+  const topic = (name) => el('.demo-nav').getByText(name).click();
+  await topic('Permissions');
+  const run = el('.demo-run button');
+  await run.click();
+  await el('.demo-panel [role=status]').filter({ hasText: 'differ' }).waitFor();
+  assert.match(await el('.demo-run').innerText(), /Recorded run/);
+  await run.click();
+  await el('.demo-run').filter({ hasText: 'Local run · verified' }).waitFor();
+  await topic('Lost reply');
+  assert.match(await el('.demo-run').innerText(), /Local run · verified/);
+  assert.equal(attempts.length, 2);
+  for (const request of attempts) {
+    assert.equal(request.method(), 'POST');
+    assert.equal(request.postData(), null);
+    assert.equal(request.headers()['x-tell-experiment'], 'investigator');
+  }
+  await topic('Orders');
+  await act('demo-barrier');
+  await el('.preview').waitFor();
+  assert.match(await el('.preview').innerText(), /Build barrier/);
+  assert.deepEqual(await savedGame(page), opening);
+  for (const width of [320, 560, 660, 850, 1024, 1200]) {
+    await page.setViewportSize({ width, height: width < 500 ? 640 : 390 });
+    await el('.demo-link').click({ trial: true });
+    assert.ok(await el('#head').evaluate((n) => n.scrollWidth <= n.clientWidth), 'watch header at ' + width);
+  }
+});

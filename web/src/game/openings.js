@@ -13,6 +13,12 @@ export const checkpoints = starts.featured.filter((item) => item.checkpoint)
   .map((item) => extend(item, item.checkpoint));
 export const exercises = checkpoints.filter((item) => item.exercise)
   .map((item) => extend(item, item.exercise));
+export const demonstration = exercises.find((item) => item.demonstrator);
+export const howItWorks = {
+  title: 'How Tell works',
+  hash: '#how-it-works',
+  detail: 'Play “' + demonstration.title + '” with explanations. Compare orders, trace the evidence and check the replay.',
+};
 const openings = [...starts.featured, ...starts.experiments, ...checkpoints, ...exercises].filter((item) => item.inputs.opening);
 export const openingOrders = (body) => openings.find(({ inputs }) =>
   ['opening', 'pack', 'scenario', 'seed'].every((key) => inputs[key] === body[key]))?.orders;

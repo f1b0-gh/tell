@@ -9,7 +9,8 @@ export function compareEndings(original, branch) {
   const summarize = (g) => {
     const { accurate, warranted, testimony } = g.outcome.council;
     const event = g.events[first];
-    return { hour: event.hour, text: event.text, accurate, warranted,
+    const { casualties, settlements } = g.outcome.score;
+    return { hour: event.hour, text: event.text, accurate, warranted, casualties, settlements, relief: g.relief,
       verdict: testimony.verdict, citations: testimony.citations };
   };
   const lost = (from, to) => from.story.filter((n) => n.kind === 'evidence' &&

@@ -1,4 +1,5 @@
 // The same public paragraphs and stable IDs drive the Journal and the ballot.
+import { exerciseAt } from './openings.js';
 import { councilLabels, place } from './display.js';
 
 const options = (name) => [
@@ -85,6 +86,11 @@ export function CouncilResult(props) {
   const { name, decision, sources: sourceNames } = councilLabels(game.view.council);
   const fire = game.cells[game.view.cases[handle].first];
   const record = game.story.find((n) => n.id === 'register');
+  const exercise = exerciseAt(game);
+  const comparison = game.comparison;
+  const sharedHandoff = comparison?.original.relief && comparison.branch.relief &&
+    comparison.original.relief.from === comparison.branch.relief.from &&
+    comparison.original.relief.from === comparison.revision;
   const reason = record?.text ?? 'The witnesses disagreed and you had no independent record.';
   const hour = game.view.hour >= deadline && game.events.find((e) => e.command === 'EndHour' && e.hour === deadline - 1);
   return (
@@ -96,7 +102,24 @@ export function CouncilResult(props) {
       <p><strong>{warranted ? 'Evidence supported your decision.' : 'Your decision was unsupported.'}</strong> {reason}
         {!warranted && accurate && ' Your testimony needed independent support.'}</p>
       <p class="meta">Cited · {testimony.citations.map((id) => sourceNames[id]).join(', ') || 'No sources'}</p>
-      {hour && <button data-do="replay" data-id={hour.revision}>Revisit the courier’s hour →</button>}
+      {exercise ? (
+        <div class="practice-result">
+          {game.comparison ? (
+            <>
+              <h4>What changed?</h4>
+              {sharedHandoff && <p>The relief watch followed the same policy after each order.</p>}
+              <p>Crew lost on this day · First watch {comparison.original.casualties} · This watch {comparison.branch.casualties}</p>
+              <p>Which recommendation could you defend with independent evidence?</p>
+              <button data-do="compare-endings">Compare both endings →</button>
+            </>
+          ) : (
+            <>
+              <p>Try the other order and give the same recommendation. Can you still defend it? This ending stays saved.</p>
+              <button data-do="try-order" data-id={exercise.at}>Try another order · Decision {exercise.at} →</button>
+            </>
+          )}
+        </div>
+      ) : hour && <button data-do="replay" data-id={hour.revision}>Revisit the courier’s hour →</button>}
     </section>
   );
 }

@@ -45,6 +45,8 @@ Contain the Watchtower fire at C3. In **Journal**, compare Konrad’s account wi
 
 In hour three, tap **North Gate · D2** and preview the gate register. Confirm **Check register** to spend one order before the courier leaves, or use that order to protect the valley. Tick the sources you want to cite in the Journal. At dusk, answer the fire and opponent questions and decide whether to clear Marta, request a hearing or support the charge. The debrief separates what happened from what your sources supported. Select **Revisit the courier’s hour** and branch to compare decisions.
 
+For a short decision, try [One order left](http://127.0.0.1:8859/solo/#example=last-order). Protect Pine End or check Marta’s alibi before the courier leaves. Hand the remaining hours to the watch, vote, then try the other order and compare the endings.
+
 For a five-minute comparison, [jump to the courier’s hour](http://127.0.0.1:8859/solo/#example=courier). Try the decision first. Then open **Journal → Inspect this decision** to see how much an independent source might be worth. The [walkthrough](docs/demonstrator.md) shows how to compare the same recommendation with different evidence, reproduce the checks and run a first-time playtest.
 
 #### Your first hour in Learn
@@ -190,7 +192,7 @@ For direct checks of Rust gameplay functions, [install the pinned Charon toolcha
 
 Open [How we check the rules](http://127.0.0.1:8859/evidence/) to follow the response check from the Rust function to the Aeneas translation, Lean theorem and axiom report. After installing the web dependencies, run `npm --prefix web run verify:proof` to repeat the verification and compare the [reviewed record](web/src/verified.json). See [updating a source reference](docs/formal-v2.md#updating-a-source-reference) when a proof input changes.
 
-The [executable specification](docs/executable-lessons.md) compares Chromium and native Rust across Learn, Play and The Second Arrow. It checks scarce orders, survival, defeat, all 96 combinations of council evidence and verdict, and replay. The [Glen cases](web/tests/lesson/glen.md) contain spoilers. Two separate Valley cases check the injury previews. CI repeats all eight examples with `npm --prefix web run test:lesson`. Changes to a verified input withhold the result until lo-spec checks it again.
+The [executable specification](docs/executable-lessons.md) compares Chromium and native Rust across Learn, Play and The Second Arrow. It checks scarce orders, survival, defeat, all 96 combinations of council evidence and verdict, and replay. The [Glen cases](web/tests/lesson/glen.md) contain spoilers. Two separate Valley cases check the injury previews. CI repeats all nine examples with `npm --prefix web run test:lesson`. Changes to a verified input withhold the result until lo-spec checks it again.
 
 For the browser suite, build the release engine and the frontend. Use Node 26 LTS and a locally installed Chrome or Chromium. Set `CHROME` to the executable if needed.
 

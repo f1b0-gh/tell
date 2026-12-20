@@ -1,5 +1,6 @@
 import { createSignal } from 'solid-js';
 import { councilLabels, place, units } from './display.js';
+import { exerciseAt } from './openings.js';
 import { changedAt } from './inspect.js';
 
 const number = ([n, d], scale = 1) => String(Number((n * scale / d).toFixed(2)));
@@ -10,6 +11,9 @@ const links = { challenges: 'challenges', corroborates: 'corroborates', qualifie
 function opportunity(data) {
   const { cells, pack } = data.game;
   const site = (id) => place(pack, cells[id]) || cells[id].label;
+  const exercise = exerciseAt(data.game);
+  if (exercise && data.actions.some((a) => a.kind === 'Prevent' && a.arg === exercise.protect))
+    return 'build a barrier at ' + site(exercise.protect);
   for (const { kind, arg } of data.actions) {
     if (kind === 'Prevent') return 'build a barrier at ' + site(arg);
     if (kind === 'Investigate') return 'investigate at ' + site(data.game.view.cases[arg].first);
@@ -88,10 +92,12 @@ function Comparison(props) {
       <p>{row.text}</p>
       <strong>{row.verdict} · {row.accurate == null ? 'withheld' : row.accurate ? 'accurate' : 'inaccurate'} · {row.warranted ? 'supported' : 'unsupported'}</strong>
       <p>{row.citations.map(source).join(', ') || 'No sources cited'}</p>
+      <p>Crew lost · {row.casualties} · Settlements lost · {row.settlements}</p>
+      {row.relief && <p>Relief watch from decision {row.relief.from + 1} to {row.relief.to}</p>}
     </div>
   );
   return (
-    <section class="branch-comparison">
+    <section class="branch-comparison" tabindex="-1">
       <h3>First difference · Decision {comparison.revision}</h3>
       <div class="branch-pair">{line('Original', comparison.original)}{line('This branch', comparison.branch)}</div>
       {[['Lost', comparison.removed], ['Added', comparison.added]].map(([label, entries]) =>

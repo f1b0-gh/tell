@@ -8,6 +8,29 @@ Gessler’s men want a name. Konrad and Elsi place Marta an hour’s walk apart 
 
 For a first-time player, use the [observation sheet](#first-time-player-observation-sheet) before reading the walkthrough.
 
+## One order left
+
+[Jump to decision 8](http://127.0.0.1:8859/solo/#example=last-order) for a shorter version of the same day. The scout has used two orders to reach Pine Wood and check Pine End. The village is clear, so you can build a barrier there. The courier leaves this hour with the register. **You have one order left.**
+
+1. Select **Pine End · E2** and **North Gate · D2** on the map. Preview both jobs for free. Read the witnesses in the Journal, then confirm one order.
+2. Select **Hand over until the vote**. The relief watch spends the remaining hours scouting and fighting fires. Each move appears in your replay. You can also choose **End hour** and play on yourself.
+3. Give your own answers at the ballot and cite the sources you trust. After locking the ballot, choose **Try another order**. This saves the first ending and returns you to the same decision in a new watch.
+4. Take the other job, hand over again and give the same recommendation. Choose **Compare both endings**. Which watch lost fewer crew members? Which recommendation could you defend?
+
+<details>
+<summary>Reproduce the two checked endings · contains spoilers</summary>
+
+On both runs choose **Yes** for opponent, leave fire causes **Unsure**, choose **Clear Marta** and cite **Elsi**. Also cite the register when available.
+
+| Last order | Decisions played by the relief watch | Crew lost | Villages lost | Council judgment |
+| --- | --- | ---: | ---: | --- |
+| Check register | 10–31 | 2 | 0 | Accurate and supported |
+| Build barrier | 10–32 | 1 | 0 | Accurate and unsupported |
+
+The first different order is decision 9. Both watches survive. The same Rust response policy reacts to the state after each choice, so later actions can differ too. These results describe [one fixed day](../web/tests/lesson/glen.md#one-order-left). They give no general exchange rate between a crew member and a piece of evidence.
+
+</details>
+
 ## Five-minute walkthrough
 
 1. **Find the disagreement.** At hour three, open **Journal**. Read the disputed charge and the accounts of Konrad and Elsi. To play the lead-in yourself, start at [Investigate](http://127.0.0.1:8859/solo/#example=investigate), contain Watchtower at C3 with Ranged, investigate the fire there and end hour two.
@@ -45,10 +68,14 @@ Run from the repository root with the [browser dependencies](../README.md#play-i
 ```sh
 cargo run --release --locked --bin tell -- replay fixtures/replay/v5.json --pack glen
 cargo run --release --locked --bin tell -- replay fixtures/replay/v5-missed.json --pack glen
+cargo build --locked --release --bin table
 cargo test --locked --bin table
+cargo test --locked --test table relief_replays_the_response_policy_but_never_votes
+TELL_ENGINE="$PWD/target/release/table" uv run --locked python -B tools/test_serve.py RoomTest.test_offline_handover_is_not_a_room_operation
 npm --prefix web test
 npm --prefix web run test:lesson
 npm --prefix web run test:e2e
+npm --prefix web run test:offline
 node web/tests/scene-edit.mjs
 ```
 
@@ -61,6 +88,7 @@ node web/tests/scene-edit.mjs
 | D5 | [Delegate one investigation](agent.md#delegate-investigations) | The live owner can inspect a successful order, its policy digest and remaining allowance. Reject a register check and testimony, then revoke access and refuse both retry and new work. |
 | D6 | [Repeat the executable cases](executable-lessons.md) | Compare native Rust with the deployed browser worker, including the two recommendations. Astrok withholds checked status on changed inputs. [Lean](formal-v2.md#direct-rust-proofs) covers the translated justification rules. UI, information prices, storage and replay have separate tests. |
 | D7 | [The empty ferry](story-scenes.md#reuse-review) | A second dispute tests the same interpreter, using different people, places, finding and verdict. It is an authoring fixture. |
+| D8 | [One order left](#one-order-left) | Preview both orders, spend one, hand over and vote. Compare both endings on phone and desktop. [Drop the reply offline](../web/tests/offline.mjs) and recover the same ballot with no vote cast. The live room rejects the handover. |
 
 ### Optional live room and research checks
 
@@ -76,6 +104,8 @@ The optional [Rust probes](../tools/pdp/examples/demonstrator.rs) use lo-sharedl
 ## First-time player observation sheet
 
 **Status — no human observations recorded.** Store one sheet per participant under ignored `local/`. Keep answers separate from automated evidence and from the [Valley pilot](roadmap.md). Use a fresh browser session. Give the player only the [courier link](http://127.0.0.1:8859/solo/#example=courier) and ask them to decide what to do before the end of the hour. Leave the Inspector closed. Record spontaneous actions and any help given.
+
+For the shorter exercise, give a fresh participant only the [one-order link](http://127.0.0.1:8859/solo/#example=last-order). Record which start they used. Observe whether they discover the second ending unaided. After both runs, ask what changed for the crew and for Marta.
 
 | Record | Player’s own words or observed action |
 | --- | --- |

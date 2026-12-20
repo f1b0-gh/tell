@@ -93,6 +93,7 @@ test('new solo watches focus on Kessel Glen and experiments stay opt-in on a pho
     assert.deepEqual(await el('.training a').evaluateAll((links) => links.map((a) => a.hash)),
       ['#example=glen', '#example=investigate', '#example=play']);
     assert.match(await el('.training').innerText(), /The Second Arrow/);
+    assert.equal(await el('#modal a[href="/solo/#example=last-order"]').innerText(), 'One order left ↗');
     assert.equal(await el('#new').isVisible(), false);
     assert.equal(await el('#modal').evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth), true);
   };
@@ -449,6 +450,101 @@ test('the Inspector distinguishes stale and missing evidence from checked claims
     await act('dismiss');
   }
 });
+
+test('handing over is optional and hiding practice survives a reload', async (t) => {
+  const { page, el, act, at, start, spend } = await watch(t);
+  await start('last-order');
+  await at(8);
+  await el('.practice-orders [data-do=follow]').click();
+  await spend('commit');
+  await el('[data-do=relief]').waitFor();
+  await spend('end');
+  assert.equal(await el('[data-do=relief]').count(), 0);
+  assert.equal((await savedGame(page)).journal.entries.at(-1).command, 'EndHour');
+  await act('full');
+  await page.reload();
+  await at(10);
+  assert.equal(await el('.follow-up').count(), 0);
+  assert.equal(await el('#ballot').count(), 0);
+});
+
+for (const width of [320, 1200]) {
+  test('one order left compares village protection and corroboration at ' + width + 'px', async (t) => {
+    const { page, el, act, at, start, spend, submit, seek } = await watch(t, width);
+    await start('last-order');
+    await at(8);
+    const opening = await savedGame(page);
+    const choice = el('.practice-orders');
+    const pins = el('.village-pin.suggested');
+    assert.equal(await pins.count(), 2);
+    assert.match(await pins.allTextContents().then((items) => items.join(' ')), /Pine End/);
+    if (width === 320) await el('.map-brief').click();
+    assert.match(await choice.innerText(), /Preview barrier · E2[\s\S]*Preview register · D2/);
+    assert.equal(await choice.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
+    for (const preview of ['follow', 'register']) {
+      await choice.locator('[data-do=' + preview + ']').click();
+      await el('.preview').waitFor();
+      assert.match(await el('.preview').innerText(), /Last order/);
+    }
+    assert.deepEqual(await savedGame(page), opening);
+    await act('journal');
+    await el('.inspector > summary').click();
+    assert.match(await el('.info-choice').innerText(), /build a barrier at Pine End/);
+    assert.doesNotMatch(await el('.records').textContent(), /signed tally/);
+    await act('dismiss');
+
+    async function play(check) {
+      // The map and order panel use the same validated previews.
+      if (width === 320 && await el('#sheet-toggle').getAttribute('aria-expanded') === 'true')
+        await el('#sheet-toggle').click();
+      await pins.filter({ hasText: check ? 'North Gate' : 'Pine End' }).click();
+      assert.match(await el('.preview').innerText(), check ? /Check register/ : /Build barrier at E2/);
+      await spend('commit');
+      await el('[data-do=relief]').waitFor();
+      assert.equal((await el('.follow-up').textContent()).includes('signed tally'), check);
+      assert.equal(await el('[data-do=commit]').count(), 0);
+      await act('relief');
+      await at(check ? 31 : 32);
+      await el('#ballot').waitFor();
+      assert.equal(await el('#ballot [value=register]').count(), check ? 1 : 0);
+      assert.equal(await el('[name=verdict]:checked').count(), 0);
+      assert.equal(await el('.branch-comparison').count(), 0);
+      await el('#ballot [value=Clear]').check();
+      await el('#ballot [value=elsi]').check();
+      if (check) await el('#ballot [value=register]').check();
+      const text = await submit('yes');
+      assert.match(text, /Factually correct/);
+      assert.match(text, check ? /Evidence supported/ : /unsupported/);
+    }
+    const readFirst = width === 320;
+    await play(readFirst);
+    await act('try-order');
+    await at(8);
+    await page.reload();
+    await at(8);
+    assert.equal(await el('.branch-comparison').count(), 0);
+    assert.doesNotMatch(await el('.follow-up').textContent(), /signed tally/);
+    await play(!readFirst);
+    const journals = await savedJournals(page);
+    assert.equal(journals.length, 2);
+    for (const journal of journals) {
+      assert.deepEqual(journal.entries.slice(0, 8), opening.journal.entries);
+      assert.equal(journal.entries.filter((e) => e.command.Testify).length, 1);
+    }
+    await page.reload();
+    await el('[data-do=compare-endings]').waitFor();
+    await act('compare-endings');
+    const comparison = el('.branch-comparison');
+    assert.match(await comparison.innerText(), /First difference · Decision 9/);
+    for (const line of await comparison.locator('.branch-pair>div').allInnerTexts()) {
+      if (/register checked/.test(line)) assert.match(line, /accurate · supported[\s\S]*Crew lost · 2/);
+      else assert.match(line, /E2[\s\S]*accurate · unsupported[\s\S]*Crew lost · 1/);
+    }
+    await seek(8);
+    assert.equal(await comparison.count(), 0);
+    assert.doesNotMatch(await el('.records').textContent(), /signed tally|Relief watch from/);
+  });
+}
 
 async function savedJournals(page) {
   return page.evaluate(async () => {

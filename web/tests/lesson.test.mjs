@@ -54,6 +54,8 @@ test('the supported starts and every council evidence state have reviewed covera
     scene.replace('glen.watch.web', 'other.web'),
     scene.replace('"start":"glen"', '"start":"ridge"'),
     scene.replace('arrow.missed', 'arrow.alibi'),
+    scene.replace('"exercise": "last-order"', '"exercise": "unknown"'),
+    scene.slice(0, scene.lastIndexOf('```lo-spec')),
     scene.replace('"path":"play"', '"path":"exec"'),
     scene.slice(scene.indexOf('## Play through')),
   ]) assert.throws(() => glenCases(edit, catalog));
@@ -66,6 +68,7 @@ test('the supported starts and every council evidence state have reviewed covera
   assert.ok(guide.includes(evidence.sha256));
   assert.equal(evidence.threshold, 2);
   assert.match(guide, /at 2 loss units/);
+  assert.ok(guide.includes('/solo/#example=last-order'));
   const solo = await readFile('dist/solo/index.html', 'utf8');
   assert.ok(solo.includes('data-implementation="' + evidence.sha256 + '"'));
   assert.ok(solo.includes('data-spec="' + evidence.spec + '"'));

@@ -350,7 +350,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
     }
     if (fresh) {
       if (local) {
-        if (op === 'view' || (prior && op !== 'branch')) learning = savedGuide(game.token);
+        if (op === 'view' || (prior && op !== 'branch')) learning = savedGuide(game.token) ?? data.exercise;
         sessionStorage.setItem('tell-solo-seat', game.token);
         if (learning) sessionStorage.setItem('tell-guide:' + game.token, learning);
         if (learning === firstWatchId) sessionStorage.setItem('tell-first-watch', game.token);
@@ -393,7 +393,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
     }
     render(fresh || newHour || op === 'seek');
     if (guided) {
-      expand(false);
+      expand(!!follow.relief);
       $('panel').scrollTop = $('sheet-body').scrollTop = 0;
     }
     $('notice').textContent = 'Hour ' + view.hour + '. ' + (last?.text || description(focusCell));
@@ -553,6 +553,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
     }
   }
   function savedGuide(token) {
+    if (sessionStorage.getItem('tell-guide:' + token) === 'off') return false;
     return sessionStorage.getItem('tell-guide:' + token) ||
       (token && token === sessionStorage.getItem('tell-first-watch') ? firstWatchId : undefined);
   }
@@ -732,13 +733,13 @@ export function startSession(root, publish, showDialog, report, examples, local 
       const b = e.target.closest('[data-do]');
       if (!b || b.disabled) return;
       const { do: cmd, id, kind } = b.dataset;
-      if (e.detail > 1 && ['commit', 'end', 'advance', 'auto', 'next', 'branch'].includes(cmd)) return;
+      if (e.detail > 1 && ['commit', 'end', 'advance', 'auto', 'next', 'branch', 'relief', 'try-order'].includes(cmd)) return;
       if (cmd === 'full') {
         if (busy || e.detail > 1) return;
         learning = false;
         follow = undefined;
         if (lesson) selectCell(lesson.target);
-        sessionStorage.removeItem('tell-guide:' + game.token);
+        sessionStorage.setItem('tell-guide:' + game.token, 'off');
         if (game.token === sessionStorage.getItem('tell-first-watch')) sessionStorage.removeItem('tell-first-watch');
         render(true);
         $('panel').focus();
@@ -790,6 +791,21 @@ export function startSession(root, publish, showDialog, report, examples, local 
           if (local && !reviewing() && !busy) {
             downloadSnapshot(game);
             $('modal').close();
+          }
+          return;
+        case 'relief':
+          if (local && follow?.relief && !readOnly()) return request('relief');
+          return;
+        case 'try-order':
+          if (local && game.outcome?.council && !readOnly())
+            return request('branch', { at: Number(id) });
+          return;
+        case 'compare-endings':
+          if (game.comparison) {
+            journal(b, undefined, true);
+            const section = $('modal').querySelector('.branch-comparison');
+            section?.focus({ preventScroll: true });
+            section?.scrollIntoView({ block: 'start' });
           }
           return;
         case 'inquiry':

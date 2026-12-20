@@ -54,7 +54,7 @@ export function practiceCases(source) {
 // native baseline before invoking anything, including in portable CI.
 export function glenCases(source, catalog) {
   const cases = [];
-  const starts = new Set(catalog.featured.map((item) => item.id));
+  const starts = new Map(catalog.featured.map((item) => [item.id, item]));
   const seen = new Set();
   const lines = source.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
@@ -65,14 +65,19 @@ export function glenCases(source, catalog) {
     const { binding, input, expect } = targets.web;
     if (Object.keys(targets).length !== 1 || binding !== 'glen.watch.web' || seen.has(id) ||
         !starts.has(input.start) || !Number.isSafeInteger(input.seed) || input.seed < 0 ||
-        !['learn', 'play', 'council'].includes(input.path) || !expect)
+        !['learn', 'play', 'council', 'exercise'].includes(input.path) || !expect ||
+        (input.path === 'exercise' && (!input.exercise ||
+          input.exercise !== starts.get(input.start)?.checkpoint?.exercise?.id)))
       throw Error('Review Glen case ' + id);
     cases.push({ id, source: 'glen.md', line: i + 1, binding, input, expect });
     seen.add(id);
     i = end;
   }
-  for (const id of starts)
-    if (!cases.some((row) => row.input.start === id)) throw Error('Uncovered start ' + id);
+  for (const [id, start] of starts) {
+    if (!cases.some((row) => row.input.start === id && row.input.path !== 'exercise')) throw Error('Uncovered start ' + id);
+    if (start.checkpoint?.exercise && !cases.some((row) => row.input.start === id && row.input.path === 'exercise'))
+      throw Error('Uncovered exercise ' + id);
+  }
   return cases;
 }
 

@@ -1,7 +1,7 @@
 import { taskHandler } from '@astrokjs/worker';
 import { soloTask } from './solo-task.js';
 import { runTable } from './table.js';
-import { compareEndings } from './inspect.js';
+import { compareEndings } from './comparison.js';
 import { openingOrders, exercises, matchingExercise } from './openings.js';
 
 const base = import.meta.env.BASE_URL;
@@ -13,8 +13,8 @@ const conflict = () => ({
   message: 'This game changed in another tab. Reload to see the latest orders.',
 });
 
-async function compile() {
-  const response = await fetch(base + 'table.wasm', { credentials: 'omit', redirect: 'error' });
+async function compile(file, signal) {
+  const response = await fetch(base + file, { credentials: 'omit', redirect: 'error', signal });
   if (!response.ok) throw Error('Missing engine');
   return WebAssembly.compile(await response.arrayBuffer());
 }
@@ -44,9 +44,9 @@ function deliver(db, module, raw, body) {
     const source = token && games.get(token);
     const destination = create ? games.get(target) : source;
     const recent = games.get('recent');
-    let reply;
-    tx.onabort = () => resolve(reject('Could not access the save. Check available browser storage.'));
-    tx.oncomplete = () => resolve(reply);
+    let reply, endings;
+    tx.onabort = () => resolve({ reply: reject('Could not access the save. Check available browser storage.') });
+    tx.oncomplete = () => resolve({ reply, endings });
     recent.onsuccess = () => {
       const seats = recent.result ?? [];
       if (op === 'list') {
@@ -126,10 +126,7 @@ function deliver(db, module, raw, body) {
           if (!original.result?.room) return;
           try {
             const other = runTable(module, { op: 'view', room: original.result.room }).public;
-            const comparison = other && compareEndings(
-              { ...other, relief: original.result.relief }, { ...state, relief },
-            );
-            if (comparison) reply.value.comparison = comparison;
+            if (other) endings = [{ ...other, relief: original.result.relief }, { ...state, relief }];
           } catch { /* An older or damaged comparison must not block a vote. */ }
         };
       }
@@ -148,15 +145,27 @@ function permitted(body) {
   return typeof token === 'string' && /^local-[a-f0-9-]{36}$/.test(token);
 }
 
-let engine;
+let engine, semantic;
+async function loadSemantic() {
+  return semantic ??= await compile('semantic.wasm', AbortSignal.timeout(4000));
+}
+
 const handle = taskHandler(soloTask, async (raw) => {
   const body = JSON.parse(raw);
   if (!permitted(body)) return reject('Only local solo games are available here.');
   let db;
   try {
-    engine ??= await compile();
+    engine ??= await compile('table.wasm');
     db = await openDatabase();
-    return await deliver(db, engine, raw, body);
+    const { reply, endings } = await deliver(db, engine, raw, body);
+    // Compare only after commit. No engine failure can roll back a recorded ballot.
+    if (endings) {
+      try {
+        const comparison = await compareEndings(endings[0], endings[1], loadSemantic);
+        if (comparison) reply.value.comparison = comparison;
+      } catch { /* An unreadable older ending must not cancel the accepted reply. */ }
+    }
+    return reply;
   } catch {
     return reject('Cannot open solo play. Check browser storage and save the guide again while online.');
   } finally {

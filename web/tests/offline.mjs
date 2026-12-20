@@ -53,7 +53,7 @@ try {
   const engineAssets = [];
   context.on('request', (req) => {
     if (req.method() !== 'GET' || req.url() === origin + '/api') commands.push(req.url());
-    if (/table\.wasm|solo\.worker-/.test(req.url())) engineAssets.push(req.url());
+    if (/(table|semantic)\.wasm|solo\.worker-/.test(req.url())) engineAssets.push(req.url());
   });
   let page = await context.newPage();
   await page.goto(root + 'guide/');
@@ -91,6 +91,7 @@ try {
   assert(first.urls.includes(base + 'okf/retired.md'));
   assert(first.urls.includes(base + 'solo'));
   assert(first.urls.includes(base + 'table.wasm'));
+  assert(first.urls.includes(base + 'semantic.wasm'));
   const workerURL = first.urls.find((path) => path.includes('/solo.worker-'));
   assert.ok(workerURL);
   await context.setOffline(true);

@@ -8,6 +8,21 @@ import sharp from 'sharp';
 import { loadDeployment, writeDeploymentManifest } from '@astrokjs/astro/deployment';
 import { apple } from './game/display.js';
 
+// The npm reader ships without an engine. Build the matching release CLI for
+// the same WASI host as table.wasm. Cargo keeps the installation local to Tell.
+const semanticRevision = '48a9c9349e4f7b169e3b86e37390bdb9eeb7f3b1';
+async function buildSemantic(dir) {
+  const cwd = process.env.TELL_ROOT || resolve('..');
+  const root = resolve(cwd, 'target/semantic');
+  await promisify(execFile)('cargo', [
+    'install', '--git', 'https://github.com/f1b0-gh/astrok.git', '--rev', semanticRevision,
+    '--locked', '--target', 'wasm32-wasip1', '--root', root,
+    '--target-dir', resolve(cwd, 'target/semantic-build'),
+    '--bin', 'astrok-semantic', 'astrok-semantic',
+  ], { cwd });
+  await copyFile(resolve(root, 'bin/astrok-semantic.wasm'), new URL('semantic.wasm', dir));
+}
+
 // Run after Astrok's static inventory. Never walk the source tree or cache a live room.
 export function offlinePlay() {
   return {
@@ -60,7 +75,8 @@ export function offlinePlay() {
           .find((record) => record.target?.name === 'table' && record.executable);
         if (!wasm) throw Error('Missing Tell WebAssembly engine');
         await copyFile(wasm.executable, new URL('table.wasm', dir));
-        for (const path of ['solo/', 'offline/', 'okf/search.json', 'okf/manifest.json', 'table.wasm'])
+        await buildSemantic(dir);
+        for (const path of ['solo/', 'offline/', 'okf/search.json', 'okf/manifest.json', 'table.wasm', 'semantic.wasm'])
           reviewed.add(base + path);
         await writeDeploymentManifest(directory, base);
         await writePwa(directory, {

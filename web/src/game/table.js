@@ -2,6 +2,12 @@
 // Each request has a fresh memory and no capabilities beyond those five WASI imports.
 export function runTable(module, request) {
   const input = new TextEncoder().encode(JSON.stringify(request));
+  const output = runWasi(module, input);
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(output));
+}
+
+// Both command-line readers use the same bounded, memory-only WASI streams.
+export function runWasi(module, input) {
   if (input.length > 2097152) throw Error('Game exceeds the engine input limit.');
   const chunks = [];
   let offset = 0,
@@ -64,5 +70,5 @@ export function runTable(module, request) {
     output.set(chunk, position);
     position += chunk.length;
   }
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(output));
+  return output;
 }

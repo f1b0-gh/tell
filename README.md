@@ -19,7 +19,7 @@ npm --prefix web start
 
 On subsequent runs use `npm --prefix web start`. This starts the frontend and launches the local API through uv. The first launch installs [Python dependencies](uv.lock) and builds the engine with the [pinned Rust compiler](rust-toolchain.toml). Use `npm --prefix web start -- --port 8860` for another port.
 
-The [web project](web/package.json) installs seven Astrok packages at `0.2.0-beta.1` directly from npm. The [lockfile](web/package-lock.json) pins their registry URLs and integrity checksums. Install development dependencies too. The guide checks practice evidence at build time with `@astrokjs/testing`.
+The [web project](web/package.json) installs seven Astrok packages at `0.2.0-beta.1` and [@astrokjs/semantic](https://www.npmjs.com/package/@astrokjs/semantic/v/0.1.0-beta.1) at `0.1.0-beta.1` directly from npm. The first build also needs GitHub access. Cargo builds the [matching comparison engine](https://github.com/f1b0-gh/astrok/tree/semantic-v0.1.0-beta.1/crates/astrok-semantic) from its pinned revision into Tell’s local target directory. The [lockfile](web/package-lock.json) pins their registry URLs and integrity checksums. Install development dependencies too. The guide checks practice evidence at build time with `@astrokjs/testing`.
 
 The same Rust engine runs on the room server and in the offline solo game. The interface and guide use Astro and Solid 2. See [how the layers fit together](docs/layers.md#browser-and-field-guide).
 
@@ -43,7 +43,7 @@ Learn and Investigate repeat the same opening each time. Play draws a new seed o
 
 Contain the Watchtower fire at C3. In **Journal**, compare Konrad’s account with Elsi’s. The two witnesses place Marta an hour’s walk apart at the same bell. Boot prints can change the odds of arson without identifying her.
 
-In hour three, tap **North Gate · D2** and preview the gate register. Confirm **Check register** to spend one order before the courier leaves, or use that order to protect the valley. Tick the sources you want to cite in the Journal. At dusk, answer the fire and opponent questions and decide whether to clear Marta, request a hearing or support the charge. The debrief separates what happened from what your sources supported. Select **Revisit the courier’s hour** and branch to compare decisions.
+In hour three, tap **North Gate · D2** and preview the gate register. Confirm **Check register** to spend one order before the courier leaves, or use that order to protect the valley. Tick the sources you want to cite in the Journal. At dusk, answer the fire and opponent questions and decide whether to clear Marta, request a hearing or support the charge. The debrief separates what happened from what your sources supported. Select **Revisit the courier’s hour** and branch to compare decisions. Once both councils have voted, open **Journal → Inspect this decision** to see which accounts changed, what they said and which witnesses they backed or challenged.
 
 For a short decision, try [One order left](http://127.0.0.1:8859/solo/#example=last-order). Protect Pine End or check Marta’s alibi before the courier leaves. Hand the remaining hours to the watch, vote, then try the other order and compare the endings.
 

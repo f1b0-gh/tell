@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from observer import OBSERVER, snapshot
-from protocol import INVESTIGATION, REQUEST, unique
+from protocol import GRANT_DECISION, INVESTIGATION, REQUEST, unique
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +78,24 @@ def manage_grant(db, op, rid, public):
     public["delegation"] = (
         "available" if not row else "revoked" if row[1] or op == "revoke" else "granted"
     )
+    if row:
+        # Owner only. Receipts describe historical permission, never a promise
+        # of future authority. A seek must not disclose a later grant or debit.
+        decisions = db.execute(
+            """SELECT e.revision,e.policy,e.remaining FROM investigation_evidence e
+               JOIN grants g ON e.grant_id=g.id WHERE g.room=? AND e.revision<=?
+               ORDER BY e.revision""",
+            (rid, public["at"]),
+        )
+        public["authority"] = [
+            {
+                "revision": rev,
+                "policy": policy,
+                "remaining": left,
+                "decision": "allowed",
+            }
+            for rev, policy, left in decisions
+        ]
 
 
 def manage_observer(db, op, rid, public):
@@ -134,19 +152,20 @@ def rights(pdp, rid, grant, revoked, committed, public):
     }
     try:
         result = subprocess.run(
-            [pdp], check=False, input=encode(snapshot), capture_output=True, timeout=5
+            [pdp, "--evidence"],
+            check=True,
+            input=encode(snapshot),
+            capture_output=True,
+            timeout=5,
         )
-    except (OSError, subprocess.TimeoutExpired) as error:
+        evidence = GRANT_DECISION.validate_python(
+            json.loads(result.stdout, object_pairs_hook=unique)
+        )
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError) as error:
         raise Refused("Policy unavailable", 503) from error
-    if result.returncode or result.stdout not in (
-        b"deny\n",
-        b"read\n",
-        b"investigate\n",
-    ):
-        raise Refused("Policy unavailable", 503)
-    if result.stdout == b"deny\n":
+    if evidence["decision"] == "deny":
         raise Refused("Grant inactive", 403)
-    return result.stdout == b"investigate\n"
+    return evidence
 
 
 def delegated(db, engine, pdp, data):
@@ -172,7 +191,8 @@ def delegated(db, engine, pdp, data):
         )
     ]
     _, public = invoke(engine, {"op": "view", "room": room})
-    can_act = rights(pdp, rid, grant, revoked, committed, public)
+    permission = rights(pdp, rid, grant, revoked, committed, public)
+    can_act = permission["decision"] == "investigate"
     if op == "order":
         command = data.get("command")
         if not investigate(command):
@@ -195,7 +215,13 @@ def delegated(db, engine, pdp, data):
             raise Refused("Day changed. Refresh this seat.", 409)
         room, public = invoke(engine, {"op": "order", "room": room, "command": command})
         committed.append(public["revision"])
-        can_act = rights(pdp, rid, grant, revoked, committed, public)
+        after = rights(pdp, rid, grant, revoked, committed, public)
+        if (
+            after["policy"] != permission["policy"]
+            or after["remaining"] + 1 != permission["remaining"]
+        ):
+            raise Refused("Inconsistent policy decision", 503)
+        can_act = after["decision"] == "investigate"
         db.execute("UPDATE rooms SET state=? WHERE id=?", (encode(room), rid))
 
     # A delegated client never receives the seat token or human strategy aids.
@@ -224,6 +250,10 @@ def delegated(db, engine, pdp, data):
         db.execute(
             "INSERT INTO investigations VALUES(?,?,?,?,?)",
             (grant, public["revision"], key, encode(command), zlib.compress(body)),
+        )
+        db.execute(
+            "INSERT INTO investigation_evidence VALUES(?,?,?,?)",
+            (grant, public["revision"], permission["policy"], after["remaining"]),
         )
     return body
 
@@ -318,7 +348,7 @@ def request(db, engine, data, pdp=None):
                 # Keep only the day transition replayable by the old seat.
                 db.execute("DELETE FROM receipts WHERE scope=?", (token,))
                 token = new_token
-    if pdp and room["mode"] == "solo":
+    if pdp and room["mode"] == "solo" and op != "seek":
         manage_grant(db, op, rid, public)
     if room["mode"] == "solo":
         manage_observer(db, op, rid, public)
@@ -458,6 +488,10 @@ def local(db, engine, port, pdp=None):
                 grant_id INTEGER NOT NULL, revision INTEGER NOT NULL, key TEXT NOT NULL,
                 command BLOB NOT NULL, response BLOB NOT NULL,
                 PRIMARY KEY(grant_id,revision), UNIQUE(grant_id,key));
+            CREATE TABLE IF NOT EXISTS investigation_evidence(
+                grant_id INTEGER NOT NULL, revision INTEGER NOT NULL,
+                policy TEXT NOT NULL, remaining INTEGER NOT NULL,
+                PRIMARY KEY(grant_id,revision));
             """)
     db.chmod(0o600)
     server = Server(port, db, engine, pdp)

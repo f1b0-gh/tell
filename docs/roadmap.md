@@ -15,7 +15,7 @@ The [executable specification](executable-lessons.md) covers the three featured 
 
 Before featuring another setting, check whether a new player can start unaided, describe what an order would displace and explain the ending from the Journal. For The Second Arrow, record whether the player separates evidence of arson from evidence against Marta. Keep those observations separate from the v4 Valley study.
 
-The [current story graph](story-scenes.md) reads authored accounts and relationships. The next test for reuse is a different case fixture using the same interpreter. Keep gameplay authority in Rust and require new scenes to replay without exposing future evidence.
+The [current story graph](story-scenes.md) reads authored accounts and relationships. A [second dispute](story-scenes.md#reuse-review) now exercises the same interpreter. Run the [courier observation sheet](demonstrator.md#first-time-player-observation-sheet) before offering the optional Inspector to new players. Check whether comparing the same verdict twice helps them explain independent support. Keep gameplay authority in Rust and require new scenes to replay without exposing future evidence.
 
 ## What to do next
 

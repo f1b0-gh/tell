@@ -28,6 +28,8 @@ uv run --locked python tools/test_observer.py
 for journal in fixtures/replay/{v1,v2,v3,v4}.json; do
     "$target/release/tell" replay "$journal"
 done
-"$target/release/tell" replay fixtures/replay/v5.json --pack glen
+for journal in fixtures/replay/{v5,v5-missed}.json; do
+    "$target/release/tell" replay "$journal" --pack glen
+done
 "$target/release/dst" --seeds 0..10 --scenario mystery
 "$target/release/dst" --stress --packs valley,glen,ridge,test-basin,wildfire,network,frontier,climate --seeds 0..3 --scenario trail

@@ -461,6 +461,14 @@ async function delegate(p) {
   const { revoked } = await import('@astrokjs/testing');
   revoked(await button(p,'delegate').count() !== 0 || await button(p,'revoke').count() !== 0,denied.ok());
   assert.equal(denied.status(),403);
+  await press(p,'journal');
+  await p.locator('.inspector > summary').click();
+  const audit = await p.locator('.inspector').innerText();
+  assert.match(audit,/Investigator grant · revoked/);
+  assert.match(audit,/Investigation allowed · 1 left after this order/);
+  assert.match(audit,/Policy [a-f0-9]{64}/);
+  assert(!audit.includes(grant.delegateToken) && !audit.includes(solo.token));
+  await p.getByRole('button',{name:'Close dialog'}).click();
 }
 
 async function foreground(p) {

@@ -94,7 +94,28 @@ fn main() -> Result<()> {
         return Err("oversize decision request".into());
     }
     let snapshot = serde_json::from_slice(&data)?;
-    println!("{}", decide(&compile()?, &snapshot)?);
+    let decision = decide(&compile()?, &snapshot)?;
+    // Identify the exact policy and schemas compiled into this worker. The
+    // digest describes content; it is never used to authorize the caller.
+    if std::env::args().nth(1).as_deref() == Some("--evidence") {
+        let document = serde_json::to_vec(&[
+            include_str!("../investigator.dw"),
+            include_str!("../events.dwschema"),
+            include_str!("../tell.cedarschema"),
+            include_str!("../Cargo.lock"),
+            include_str!("main.rs"),
+        ])?;
+        println!(
+            "{}",
+            serde_json::json!({
+                "decision": decision,
+                "policy": lo_policy_journal::document_digest(&document),
+                "remaining": LIMITS.max_events - snapshot.committed.len(),
+            })
+        );
+    } else {
+        println!("{decision}");
+    }
     Ok(())
 }
 

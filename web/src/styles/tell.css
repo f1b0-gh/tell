@@ -801,3 +801,24 @@ dialog>div:first-child { position:sticky; top:-1px; background:var(--paper); z-i
   .casebook:has(.council-inquiry) .watch-notes { display:contents }
   .casebook .council-inquiry { order:-2 }
 }
+
+/* The inspection stays with the Journal's selected public revision. */
+.inspector { margin-bottom:var(--gap); border-block:1px solid var(--line); color:var(--ink); overflow-wrap:anywhere }
+.inspector summary { padding:13px 0; min-height:44px; cursor:pointer; font-weight:700; color:var(--green) }
+.inspector section { padding:12px 0; display:grid; gap:9px; min-width:0 }
+.inspector section + section { border-top:1px solid var(--line) }
+.inspector h3,.inspector h4,.inspector p { margin:0 }
+.inspector button { white-space:normal }
+.inspector .info-choice { background:var(--paper); padding:var(--gap); border-inline-start:4px solid var(--green) }
+.info-settings,.branch-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:14px }
+.info-settings label { font-size:14px; min-width:0 }
+.info-settings select { max-width:100%; min-height:44px }
+.info-result,.info-readings { display:grid; gap:8px }
+.info-readings>div { display:grid; grid-template-columns:minmax(0,1.4fr) 1fr 1fr; gap:6px; border-bottom:1px solid var(--line); padding-block:5px }
+.info-readings>div :last-child { text-align:right }
+.info-readings span { font-variant-numeric:tabular-nums }
+.branch-pair>div { display:grid; gap:6px; padding:12px; background:var(--paper); border:1px solid var(--line); border-radius:8px }
+@media(max-width:500px){
+  .info-readings>div { grid-template-columns:1fr auto }
+  .info-readings>div :last-child { grid-column:1/-1; text-align:left }
+}

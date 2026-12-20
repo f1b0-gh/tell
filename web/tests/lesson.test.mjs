@@ -63,6 +63,12 @@ test('the supported starts and every council evidence state have reviewed covera
   const guide = await readFile('dist/guide/index.html', 'utf8');
   assert.match(guide, /Kessel Glen · Checked with lo-spec/);
   assert.ok(guide.includes(evidence.spec));
+  assert.ok(guide.includes(evidence.sha256));
+  assert.equal(evidence.threshold, 2);
+  assert.match(guide, /at 2 loss units/);
+  const solo = await readFile('dist/solo/index.html', 'utf8');
+  assert.ok(solo.includes('data-implementation="' + evidence.sha256 + '"'));
+  assert.ok(solo.includes('data-spec="' + evidence.spec + '"'));
   assert.doesNotMatch(guide, /arrow\.alibi|arrow\.passage|konrad\+register|watch\.mjs|lo-spec-table/);
 });
 

@@ -1,6 +1,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { savedGame } from './lesson/preview.mjs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
@@ -355,5 +357,109 @@ for (const width of [1280, 320]) {
     assert.equal(await vote.locator('[value=elsi]').isChecked(), false);
     await vote.locator('[value=Charge]').check();
     assert.match(await submit('yes'), /tribunal.*unsupported/s);
+  });
+}
+
+test('the courier Inspector compares the same verdict with and without the register', async (t) => {
+  const { page, el, start, at, act, spend, ballot, seek, submit } = await watch(t, 320);
+  const fixture = async (name) => JSON.parse(await readFile('../fixtures/replay/' + name + '.json', 'utf8'));
+  const original = await fixture('v5');
+  const inspect = async () => {
+    await act('journal');
+    await el('.inspector > summary').click();
+    await el('.inspector[open]').waitFor();
+  };
+  await start('courier');
+  await at(6);
+  const prior = await savedGame(page);
+  assert.deepEqual(prior.journal.entries, original.entries.slice(0, 6));
+  await inspect();
+  const panel = el('.inspector');
+  const comparison = el('.branch-comparison');
+  assert.match(await panel.innerText(), /Break-even cost · 2/);
+  assert.equal(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
+  assert.equal(await comparison.count(), 0);
+  assert.doesNotMatch(await panel.textContent(), /signed tally|home to Millford/);
+  const prices = el('.info-settings select').last();
+  await prices.selectOption('1');
+  await el('.info-result').getByText(/Read the register/).waitFor();
+  const probabilities = await el('.info-readings').innerText();
+  await prices.selectOption('3');
+  await el('.info-result').getByText(/Keep the order/).waitFor();
+  assert.equal(await el('.info-readings').innerText(), probabilities);
+  await el('.info-settings select').first().selectOption('1');
+  await el('.info-result').getByText(/Break-even cost · 0/).waitFor();
+  assert.deepEqual(await savedGame(page), prior);
+  await act('dismiss');
+  await act('map-follow');
+  await el('.preview').waitFor();
+  assert.deepEqual(await savedGame(page), prior);
+  await spend('commit');
+  await inspect();
+  assert.match(await panel.innerText(), /Orders remaining · 3 → 2/);
+  assert.match(await panel.innerText(), /corroborates Elsi/);
+  await seek(6);
+  await el('.inspector[open] .info-settings').waitFor();
+  assert.doesNotMatch(await panel.textContent(), /signed tally/);
+  await seek(7);
+  await act('dismiss');
+  const clear = async (check) => {
+    await ballot();
+    await el('#ballot [value=Clear]').check();
+    await el('#ballot [value=elsi]').check();
+    if (check) await el('#ballot [value=register]').check();
+    return submit('yes');
+  };
+  assert.match(await clear(true), /Evidence supported/);
+  assert.deepEqual((await savedGame(page)).journal, original);
+  await el('.council-result [data-do=replay]').click();
+  await at(6);
+  await act('branch');
+  await el('#modal').waitFor({ state: 'hidden' });
+  await spend('end');
+  await inspect();
+  assert.doesNotMatch(await panel.textContent(), /signed tally|First difference|Released/);
+  await act('dismiss');
+  assert.match(await clear(false), /unsupported/);
+  assert.deepEqual((await savedJournals(page)).find((j) => j.entries.length === 17), await fixture('v5-missed'));
+  await page.reload();
+  await at(17);
+  await inspect();
+  assert.match(await comparison.innerText(), /First difference · Decision 7/);
+  assert.match(await comparison.innerText(), /Clear · accurate · supported[\s\S]*Clear · accurate · unsupported/);
+  assert.match(await comparison.innerText(), /Lost on this branch[\s\S]*corroborates Elsi/);
+  await seek(6);
+  assert.equal(await comparison.count(), 0);
+  assert.doesNotMatch(await panel.textContent(), /signed tally|lost on this branch/i);
+});
+
+test('the Inspector distinguishes stale and missing evidence from checked claims', async (t) => {
+  const { el, start, at, act } = await watch(t, 390);
+  await start('courier');
+  await at(6);
+  for (const [status, message] of [['stale', /recorded checks are stale/], ['unverified', /unavailable for this build/]]) {
+    await el('#watch-verification').evaluate((node, value) => { node.dataset.status = value; }, status);
+    await act('journal');
+    await el('.inspector > summary').click();
+    await el('.inspector').getByText('What was verified?').click();
+    const text = await el('.inspector').innerText();
+    assert.match(text, message);
+    assert.doesNotMatch(text, /Checked examples/);
+    assert.match(text, /Three Lean theorems/);
+    await act('dismiss');
+  }
+});
+
+async function savedJournals(page) {
+  return page.evaluate(async () => {
+    const read = (req) => new Promise((ok, fail) => {
+      req.onsuccess = () => ok(req.result);
+      req.onerror = () => fail(req.error);
+    });
+    const db = await read(indexedDB.open('tell-solo:/'));
+    try {
+      const records = await read(db.transaction('games').objectStore('games').getAll());
+      return records.filter((s) => s.room).map((s) => s.room.journal);
+    } finally { db.close(); }
   });
 }

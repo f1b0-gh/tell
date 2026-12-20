@@ -1,5 +1,6 @@
 ---
 import Page from '../layouts/Page.astro';
+import { checkpoints } from '../game/openings.js';
 import { manual } from '../manual.mjs';
 import { currentRules } from '../publication.mjs';
 import { publishedProof } from '../proof.mjs';
@@ -48,6 +49,9 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
       {article.id === 'guide' && (
         <section aria-labelledby="watch-checks">
           <h2 id="watch-checks">What has been checked?</h2>
+          {checkpoints.map(({ id, title }) => (
+            <p><a {...exampleLink(base + 'solo/', id)}>{title} ↗</a> · Start at the decision, then open Journal and choose Inspect this decision.</p>
+          ))}
           {article.lesson.status === 'checked' ? (
             <details>
               <summary>Kessel Glen · Checked with lo-spec</summary>
@@ -55,8 +59,11 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
                 {article.lesson.watches} examples compare the native and browser engines.
                 They cover the first hour’s limited orders, survival and defeat,
                 the courier’s deadline, testimony and replay in The Second Arrow.
-                Other seeds can play out differently.
+                The courier example compares the same verdict with and without a register check.
+                The teaching model values that check at {article.lesson.threshold} loss units on the example day.
+                Other assumptions and other days can change the result.
               </p>
+              <p><small>Implementation SHA-256 <code>{article.lesson.sha256}</code></small></p>
               <p><small>Specification SHA-256 <code>{article.lesson.spec}</code></small></p>
             </details>
           ) : (

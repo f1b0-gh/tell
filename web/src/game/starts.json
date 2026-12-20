@@ -8,7 +8,11 @@
     {
       "id": "investigate", "title": "Investigate", "detail": "The Second Arrow · Marta’s case",
       "inputs": { "pack": "glen", "scenario": "trail", "mode": "solo", "seed": 6, "opening": "watchtower" },
-      "orders": [{ "Close": [14, 0, 9] }, { "Patrol": 4 }, "EndHour"]
+      "orders": [{ "Close": [14, 0, 9] }, { "Patrol": 4 }, "EndHour"],
+      "checkpoint": {
+        "id": "courier", "title": "The courier’s hour",
+        "orders": [{ "Ranged": 9 }, { "Investigate": 1 }, "EndHour"]
+      }
     },
     {
       "id": "play", "title": "Play", "detail": "A new day in the glen",

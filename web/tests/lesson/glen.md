@@ -57,6 +57,12 @@ Open a fresh day and check that its saved seed reconstructs the same initial wat
 }
 ```
 
+## One verdict, two standards of evidence
+
+At decision 6 the watch has three orders. The teaching model uses the public estimate of arson and the published chance of responsibility if the fire was deliberate. Fractions below are exact numerator and denominator pairs. The register reduces expected loss from 3 to 1 before pricing an order. An uninformative record is worth zero. These loss units never change the safety score.
+
+Compare the following two days. The three chances refer to alibi, identification and passage in that order. Both recommendations are accurate. Only one has support from an independent record.
+
 ## An alibi at the mill
 
 Take over the outgoing watch, contain the second fire and investigate. A trace alone cannot identify the culprit. The register supports Elsi. Clearing Marta with only a witness happens to be accurate, but lacks independent support.
@@ -67,8 +73,14 @@ Take over the outgoing watch, contain the second fire and investigate. A trace a
   "targets": {
     "web": {
       "binding": "glen.watch.web",
-      "input": {"path":"council","start":"investigate","seed":6,"departure":{"from":"C3","patrol":"E2"},"survey":true,"read":true},
+      "input": {"path":"council","start":"investigate","seed":6,"departure":{"from":"C3","patrol":"E2"},"survey":true,"read":true,"recommendation":{"verdict":"Clear","citations":["elsi","register"]}},
       "expect": {
+        "example": {
+          "revision": 6, "orders": 3, "prior": [253,625],
+          "chances": [[248,625],[506,1875],[1,3]],
+          "before": [3,1], "after": [1,1], "threshold": [2,1], "uninformative": [0,1],
+          "result": {"revision":18,"verdict":"Clear","citations":["elsi","register"],"accurate":true,"warranted":true}
+        },
         "hour": 12,
         "orders": 2,
         "deadline": 3,
@@ -101,8 +113,14 @@ Repeat the same investigation and skip the register. A late check must fail. Any
   "targets": {
     "web": {
       "binding": "glen.watch.web",
-      "input": {"path":"council","start":"investigate","seed":6,"departure":{"from":"C3","patrol":"E2"},"survey":true,"read":false},
+      "input": {"path":"council","start":"investigate","seed":6,"departure":{"from":"C3","patrol":"E2"},"survey":true,"read":false,"recommendation":{"verdict":"Clear","citations":["elsi"]}},
       "expect": {
+        "example": {
+          "revision": 6, "orders": 3, "prior": [253,625],
+          "chances": [[248,625],[506,1875],[1,3]],
+          "before": [3,1], "after": [1,1], "threshold": [2,1], "uninformative": [0,1],
+          "result": {"revision":17,"verdict":"Clear","citations":["elsi"],"accurate":true,"warranted":false}
+        },
         "hour": 12,
         "orders": 2,
         "deadline": 3,

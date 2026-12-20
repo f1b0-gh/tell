@@ -264,9 +264,22 @@ try {
   await page.locator('[data-do=auto]').tap();
   await step(page, 1);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('tell-seat')), null);
+  const courier = await context.newPage();
+  await courier.goto(root + 'solo/#example=courier');
+  await step(courier, 6);
+  await courier.locator('[data-do=journal]').first().tap();
+  await courier.locator('.inspector > summary').tap();
+  assert.match(await courier.locator('.inspector').innerText(), /Break-even cost · 2/);
+  await courier.locator('[data-do=dismiss]').first().tap();
+  await courier.locator('[data-do=map-follow]').first().tap();
+  await courier.locator('[data-do=commit]').first().tap();
+  await step(courier, 7);
+  await courier.reload();
+  await step(courier, 7);
+  await courier.close();
   assert.deepEqual(commands, []);
   console.log(
-    'Offline guide, solo, lost reply, competing tabs, branch, upgrade and zero room requests verified.',
+    'Offline guide, courier, solo, lost reply, competing tabs, branch, upgrade and zero room requests verified.',
   );
 } finally {
   await context?.close();

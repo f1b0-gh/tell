@@ -1,10 +1,10 @@
 # Tell local practice agent
 
-For a shared browser session, [build the frontend](../README.md#play-in-the-browser) and run `npm --prefix web start`. For an API-only session, run `uv run --locked python tools/serve.py`. Choose one launcher per port. Start `uv run --locked python tools/agent.py` as a stdio MCP server in the same checkout. Both accept `--port`. Each adapter process holds a single seat in memory. Give an agent only the protocol connection. A local operator with file access can read the private database.
+For a shared browser session, [build the frontend](running.md#play-in-the-browser) and run `npm --prefix web start`. For an API-only session, run `uv run --locked python tools/serve.py`. Choose one launcher per port. Start `uv run --locked python tools/agent.py` as a stdio MCP server in the same checkout. Both accept `--port`. Each adapter process holds a single seat in memory. Give an agent only the protocol connection. A local operator with file access can read the private database.
 
 ## Read-only adviser
 
-Run the commands below from the Tell checkout. Build the [Astrok field guide](../README.md#play-in-the-browser) with `npm --prefix web run build` for article lookup and Ladyness. The adviser offers five tools over stdio. It cannot start a game, act, vote, branch or submit beliefs.
+Run the commands below from the Tell checkout. Build the [Astrok field guide](running.md#play-in-the-browser) with `npm --prefix web run build` for article lookup and Ladyness. The adviser offers five tools over stdio. It cannot start a game, act, vote, branch or submit beliefs.
 
 ### Share a browser position
 

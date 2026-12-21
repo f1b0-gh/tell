@@ -1,6 +1,6 @@
 # Learning on smaller boards
 
-Follow the [browser setup](../README.md#play-in-the-browser) once. Run `npm --prefix web start -- --port 8860` from the workspace root. Each link opens a separate solo game on this device. The default is Kessel Glen. **Investigate** opens The Second Arrow.
+Follow the [browser setup](running.md#play-in-the-browser) once. Run `npm --prefix web start -- --port 8860` from the workspace root. Each link opens a separate solo game on this device. The default is Kessel Glen. **Investigate** opens The Second Arrow.
 
 | Start | Board | What to try |
 | --- | --- | --- |

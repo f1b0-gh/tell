@@ -2,7 +2,7 @@
 
 **Milestone D is open. Can a first-time player use a clue to make a better decision?**
 
-The [local game](../README.md#play-in-the-browser) is playable through the final ballot.
+The [local game](running.md#play-in-the-browser) is playable through the final ballot.
 [52,000 simulated games](strategy.md) show how automated players perform.
 **The eight-player pilot has yet to start.** Keep the v4 rules fixed while we test
 what people understand and whether investigation changes their defence.
@@ -29,7 +29,7 @@ The [current story graph](story-scenes.md) reads authored accounts and relations
 
 ## What each part of the interface should earn
 
-A control should help the player make a decision, understand a consequence, or recover from a mistake. Review each new one against [the existing controls](../README.md#where-to-look). Before adding a view, name the player’s question and what they can do with the answer.
+A control should help the player make a decision, understand a consequence, or recover from a mistake. Review each new one against [the existing controls](play.md#where-to-look). Before adding a view, name the player’s question and what they can do with the answer.
 
 For example, the footprints mark **where** someone walked. The Journal explains **what that supports** and which order revealed it. Orders shows **what investigating will cost**. A copy of the whole case in Orders would make the next move harder to find.
 

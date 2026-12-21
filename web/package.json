@@ -39,7 +39,7 @@
     "@solidjs/compiler": "2.0.4",
     "@solidjs/vite-plugin": "3.0.1",
     "axe-core": "4.14.1",
-    "playwright-core": "1.58.2",
+    "playwright-core": "1.66.1",
     "sharp": "0.35.6"
   },
   "overrides": {

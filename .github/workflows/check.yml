@@ -4,7 +4,6 @@ permissions:
   contents: read
 jobs:
   verify:
-    # Playwright 1.58.2 ships its Linux WebKit build for Ubuntu 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -37,9 +36,10 @@ jobs:
           npm --prefix web test
           npm --prefix web run test:lesson
           npm --prefix web run test:e2e
+      - name: Install WebKit for mobile tests
+        run: node web/node_modules/playwright-core/cli.js install --with-deps webkit
       - name: Test mobile play and offline solo updates
         run: |
-          node web/node_modules/playwright-core/cli.js install --with-deps webkit
           npm --prefix web run test:mobile
           npm --prefix web run test:offline
   native:

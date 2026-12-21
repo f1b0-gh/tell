@@ -39,7 +39,7 @@ For the Pages edition, run the [file server test](running.md#build-and-deploymen
 
 ## Mobile and offline play
 
-For mobile checks, install Playwright's matching WebKit build and its system libraries, then run both suites.
+Use Node 26 for the WebKit installer and both mobile test suites. The installer uses the Playwright version pinned in the web lockfile. CI runs on Ubuntu 24.04.
 
 ```sh
 node web/node_modules/playwright-core/cli.js install --with-deps webkit

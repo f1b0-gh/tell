@@ -33,9 +33,10 @@ pages, in-game explanations, original Markdown downloads and a local search inde
 versions. Keep private room data out of every article, including frontmatter.
 
 Tell installs Astro, OKF, Runtime, Worker, PWA, Syntax and Testing from the
-[`@astrokjs` npm scope](https://www.npmjs.com/org/astrokjs). Keep their exact versions aligned in
-[package.json](../web/package.json) and commit the [npm lockfile](../web/package-lock.json).
-Tell supplies its own styles. An ordinary install needs no sibling Astrok repository.
+[`@astrokjs` npm scope](https://www.npmjs.com/org/astrokjs). Those seven packages share a version.
+Semantic has its own release. Pin all eight in [package.json](../web/package.json) and commit the
+[npm lockfile](../web/package-lock.json). Tell supplies its own styles. An ordinary install needs
+no sibling Astrok repository.
 
 | Surface | Execution | Saved state |
 |---|---|---|
@@ -48,6 +49,26 @@ The [practice lesson](executable-lessons.md) checks concrete observations. Tree-
 the Rust code linked from the answer. The [Aeneas and Lean checks](formal-v2.md#direct-rust-proofs)
 establish separate properties of specific functions. None of the documentation tools resolves an
 order or grants access to a room.
+
+### Compare two solo councils
+
+The [solo worker](../web/src/game/solo.worker.js) checks the saved parent locally. It reads both
+public endings in one transaction. After commit, the [comparison](../web/src/game/comparison.js)
+requires two revealed, unsealed endings for the same pack, rules, case and council subject. Rewinding
+never loads a parent. The worker keeps the parent identifier, saves and journals private.
+
+The worker makes two in-memory `astrok-story/1` editions from the public charge, witnesses,
+register when available and council disclosure. Each cited section contains the account ID and
+its exact words. The reader compares the accounts and their explicit links. Tell supplies the
+first different order, verdict, citations and scores. The guide and its downloadable OKF
+sources never contain a player’s testimony.
+
+The [build](../web/src/offline.mjs) pins the Rust command from
+[Semantic 0.1.0-beta.1](https://github.com/f1b0-gh/astrok/tree/semantic-v0.1.0-beta.1/crates/astrok-semantic)
+and uses its locked dependencies. Upgrade the commit with the npm reader. Both WASI commands use
+the same memory-only [stream adapter](../web/src/game/table.js). Saving the guide caches
+`semantic.wasm` for offline use. The worker loads it on the first eligible comparison.
+If it cannot compare evidence, both votes and their citations remain available.
 
 ## Compose a pack
 

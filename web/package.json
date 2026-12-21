@@ -26,6 +26,7 @@
     "@astrokjs/okf": "0.2.0-beta.1",
     "@astrokjs/pwa": "0.2.0-beta.1",
     "@astrokjs/runtime": "0.2.0-beta.1",
+    "@astrokjs/semantic": "0.1.0-beta.1",
     "@astrokjs/syntax": "0.2.0-beta.1",
     "@astrokjs/worker": "0.2.0-beta.1",
     "@solidjs/web": "2.0.5",

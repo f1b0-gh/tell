@@ -367,6 +367,10 @@ for (const width of [1280, 320]) {
 test('the courier Inspector compares the same verdict with and without the register', async (t) => {
   const { page, el, start, at, act, spend, ballot, seek, submit } = await watch(t, 320);
   const fixture = async (name) => JSON.parse(await readFile('../fixtures/replay/' + name + '.json', 'utf8'));
+  const engines = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/semantic.wasm')) engines.push(request.url());
+  });
   const original = await fixture('v5');
   const inspect = async () => {
     await act('journal');
@@ -424,6 +428,7 @@ test('the courier Inspector compares the same verdict with and without the regis
   await inspect();
   assert.doesNotMatch(await panel.textContent(), /signed tally|First difference|Released/);
   await act('dismiss');
+  assert.deepEqual(engines, []);
   assert.match(await clear(false), /unsupported/);
   assert.deepEqual((await savedJournals(page)).find((j) => j.entries.length === 17), await fixture('v5-missed'));
   await page.reload();
@@ -431,7 +436,18 @@ test('the courier Inspector compares the same verdict with and without the regis
   await inspect();
   assert.match(await comparison.innerText(), /First difference · Decision 7/);
   assert.match(await comparison.innerText(), /Clear · accurate · supported[\s\S]*Clear · accurate · unsupported/);
-  assert.match(await comparison.innerText(), /Lost on this branch[\s\S]*corroborates Elsi/);
+  assert.ok(engines.length);
+  assert.match(await comparison.innerText(), /Lost on this branch[\s\S]*signed tally[\s\S]*corroborates Elsi/);
+  assert.equal(await comparison.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
+
+  const saved = await savedJournals(page);
+  await page.route('**/semantic.wasm', (route) => route.abort());
+  await page.reload();
+  await at(17);
+  await inspect();
+  assert.match(await comparison.innerText(), /unsupported[\s\S]*Evidence comparison unavailable/);
+  assert.doesNotMatch(await comparison.innerText(), /signed tally/);
+  assert.deepEqual(await savedJournals(page), saved);
   await seek(6);
   assert.equal(await comparison.count(), 0);
   assert.doesNotMatch(await panel.textContent(), /signed tally|lost on this branch/i);

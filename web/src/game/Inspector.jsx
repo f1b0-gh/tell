@@ -96,15 +96,30 @@ export function Comparison(props) {
       {row.relief && <p>Relief watch from decision {row.relief.from + 1} to {row.relief.to}</p>}
     </div>
   );
+  const account = (label, row) => (
+    <div class="comparison-account">
+      <strong>{label} · {source(row.id)}</strong>
+      <p>{row.text}</p>
+      <small>{row.links.map((link) => links[link.relation] + ' ' + source(link.target)).join(', ')}</small>
+    </div>
+  );
   return (
     <section class="branch-comparison" tabindex="-1">
       <h3>First difference · Decision {comparison.revision}</h3>
       <div class="branch-pair">{line('Original', comparison.original)}{line('This branch', comparison.branch)}</div>
-      {[['Lost', comparison.removed], ['Added', comparison.added]].map(([label, entries]) =>
-        entries.filter((n) => cast.sources[n.id]).map((n) => (
-          <p>{label} on this branch · {source(n.id)} {n.links.filter((l) => links[l.relation])
-            .map((l) => links[l.relation] + ' ' + source(l.target)).join(', ')}</p>
-        )))}
+      {comparison.evidenceUnavailable ? (
+        <p>Evidence comparison unavailable. You can still review both votes and their citations.</p>
+      ) : (
+        <>
+          {comparison.removed.map((row) => account('Lost on this branch', row))}
+          {comparison.added.map((row) => account('Added on this branch', row))}
+          {comparison.changed.map(({ before, after }) => (
+            <div class="branch-pair">{account('Original account', before)}{account('Changed account', after)}</div>
+          ))}
+          {!comparison.removed.length && !comparison.added.length && !comparison.changed.length &&
+            <p>Both councils heard the same accounts with the same supporting and conflicting evidence.</p>}
+        </>
+      )}
     </section>
   );
 }

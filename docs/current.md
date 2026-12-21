@@ -1,12 +1,12 @@
 # Tell gameplay pilot
 
-The current build is a local practice game. [Play it](../README.md#play-in-the-browser) or [inspect the evidence](strategy.md). The [roadmap after v4](roadmap.md) prioritizes proving the response odds, testing the opening choice and observing first-time players before qualifying the solo campaign.
+[Play solo](https://f1b0-gh.github.io/tell/), [run a local room](running.md#play-in-the-browser) or [inspect the evidence](strategy.md). The [roadmap after v4](roadmap.md) prioritizes proving the response odds, testing the opening choice and observing first-time players before qualifying the solo campaign.
 
 The browser opens in [Kessel Glen](small-boards.md). Choose **Investigate** for The Second Arrow. Open **Tell → Experiments** for other maps, rule variants and practice seeds. Its scripted results are separate from the full-size studies below.
 
 ## What the game checks
 
-The [executable specification](executable-lessons.md) follows all three featured starts. It compares native Rust and browser WebAssembly across the resource choices, the ordinary ballot and the four council evidence states. The [field guide](http://127.0.0.1:8859/guide/#watch-checks) reports the status without spoiling the case.
+The [executable specification](executable-lessons.md) follows all three featured starts. It compares native Rust and browser WebAssembly across the resource choices, the ordinary ballot and the four council evidence states. The [field guide](https://f1b0-gh.github.io/tell/guide/#watch-checks) reports the status without spoiling the case.
 
 ## Try a checked Valley opening
 

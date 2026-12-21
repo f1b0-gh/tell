@@ -4,13 +4,13 @@ Would you spend one of three remaining orders to check Marta’s alibi?
 
 Gessler’s men want a name. Konrad and Elsi place Marta an hour’s walk apart at the same bell. You are responsible for the villages too. Before sending a runner, pick a job you could do instead.
 
-[Start at decision 6](http://127.0.0.1:8859/solo/#example=courier) after the [browser setup](../README.md#play-in-the-browser). Use the port your server printed. This shortcut plays the first six ordinary orders of **Investigate**. It creates a local solo watch. You can play through dusk without opening the Inspector, connecting a policy service or using a model.
+[Start at decision 6](https://f1b0-gh.github.io/tell/solo/#example=courier). This shortcut plays the first six ordinary orders of **Investigate**. It creates a local solo watch. You can play through dusk without opening the Inspector, connecting a policy service or using a model.
 
 For a first-time player, use the [observation sheet](#first-time-player-observation-sheet) before reading the walkthrough.
 
 ## How Tell works
 
-Choose **Tell → How Tell works** or [start the practice game](http://127.0.0.1:8859/solo/#how-it-works) on the port printed by your [local server](../README.md#play-in-the-browser). This opens a fresh solo watch at the [last order](#one-order-left).
+Choose **Tell → How Tell works** or [start the practice game](https://f1b0-gh.github.io/tell/solo/#how-it-works). This opens a fresh solo watch at the [last order](#one-order-left).
 
 Use the top bar to switch between **Map**, **Journal** and **How Tell works**. The two reading pages share the same hour and decision slider. Rewind in **Journal**, then choose **How Tell works → Evidence** to see which links were available then. Select **Map** to return to the board. **Hide “How Tell works” for this game** removes that view and keeps your orders.
 
@@ -45,7 +45,7 @@ The standard server omits this endpoint. The `--demo` flag is independent of `--
 
 ## One order left
 
-[Jump to decision 8](http://127.0.0.1:8859/solo/#example=last-order) for a shorter version of the same day. The scout has used two orders to reach Pine Wood and check Pine End. The village is clear, so you can build a barrier there. The courier leaves this hour with the register. **You have one order left.**
+[Jump to decision 8](https://f1b0-gh.github.io/tell/solo/#example=last-order) for a shorter version of the same day. The scout has used two orders to reach Pine Wood and check Pine End. The village is clear, so you can build a barrier there. The courier leaves this hour with the register. **You have one order left.**
 
 1. Select **Pine End · E2** and **North Gate · D2** on the map. Preview both jobs for free. Read the witnesses in the Journal, then confirm one order.
 2. Select **Hand over until the vote**. The relief watch spends the remaining hours scouting and fighting fires. Each move appears in your replay. You can also choose **End hour** and play on yourself.
@@ -68,7 +68,7 @@ The first different order is decision 9. Both watches survive. The same Rust res
 
 ## Five-minute walkthrough
 
-1. **Find the disagreement.** At hour three, open **Journal**. Read the disputed charge and the accounts of Konrad and Elsi. To play the lead-in yourself, start at [Investigate](http://127.0.0.1:8859/solo/#example=investigate), contain Watchtower at C3 with Ranged, investigate the fire there and end hour two.
+1. **Find the disagreement.** At hour three, open **Journal**. Read the disputed charge and the accounts of Konrad and Elsi. To play the lead-in yourself, start at [Investigate](https://f1b0-gh.github.io/tell/solo/#example=investigate), contain Watchtower at C3 with Ranged, investigate the fire there and end hour two.
 2. **Make the trade-off.** On the map, select North Gate at D2 and preview the register. Three orders remain. No entry has been read. Name an alternative use for one order. End the hour and the courier leaves with the book.
 3. **Try the Inspector.** Choose **Journal → Inspect this decision**. Compare the three possible readings. Set the cost of one order to 1, then 3 loss units. Switch to the uninformative record. None of these choices changes the watch. Close the Journal, select the gate and confirm **Check register**.
 4. **Follow the new evidence.** At decision 7, two orders remain. Open the Inspector and follow a link to a witness. Step back to decision 6 and forward to 7 to see when the link became available. Return to the latest decision before continuing.
@@ -98,7 +98,7 @@ With no check, Inquire has expected loss 3. Adapting to the reading lowers expec
 
 ## What to verify
 
-Run from the repository root with the [browser dependencies](../README.md#play-in-the-browser) installed. The two replay commands print the endings.
+Run from the repository root with the [browser dependencies](running.md#play-in-the-browser) installed. The two replay commands print the endings.
 
 ```sh
 cargo run --release --locked --bin tell -- replay fixtures/replay/v5.json --pack glen
@@ -139,9 +139,9 @@ The optional [Rust probes](../tools/pdp/examples/demonstrator.rs) use lo-sharedl
 
 ## First-time player observation sheet
 
-**Status — no human observations recorded.** Store one sheet per participant under ignored `local/`. Keep answers separate from automated evidence and from the [Valley pilot](roadmap.md). Use a fresh browser session. Give the player only the [courier link](http://127.0.0.1:8859/solo/#example=courier) and ask them to decide what to do before the end of the hour. Leave the Inspector closed. Record spontaneous actions and any help given.
+**Status — no human observations recorded.** Store one sheet per participant under ignored `local/`. Keep answers separate from automated evidence and from the [Valley pilot](roadmap.md). Use a fresh browser session. Give the player only the [courier link](https://f1b0-gh.github.io/tell/solo/#example=courier) and ask them to decide what to do before the end of the hour. Leave the Inspector closed. Record spontaneous actions and any help given.
 
-For the shorter exercise, give a fresh participant only the [one-order link](http://127.0.0.1:8859/solo/#example=last-order). Record which start they used. Observe whether they discover the second ending unaided. After both runs, ask what changed for the crew and for Marta.
+For the shorter exercise, give a fresh participant only the [one-order link](https://f1b0-gh.github.io/tell/solo/#example=last-order). Record which start they used. Observe whether they discover the second ending unaided. After both runs, ask what changed for the crew and for Marta.
 
 | Record | Player’s own words or observed action |
 | --- | --- |

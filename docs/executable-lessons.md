@@ -28,7 +28,7 @@ doesn't measure how often injuries happen across seeds.
 
 ## Repeat the checks
 
-Follow the [browser setup](../README.md#verify-the-rules) and run these commands from
+Follow the [browser setup](running.md#play-in-the-browser) and run these commands from
 Tell's root with Node 26 LTS, Chrome or Chromium and Rust's `wasm32-wasip1` target installed.
 
 ```sh

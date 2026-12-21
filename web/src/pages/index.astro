@@ -2,4 +2,4 @@
 import WatchPage from '../layouts/WatchPage.astro';
 ---
 
-<WatchPage />
+<WatchPage local={import.meta.env.PUBLIC_TELL_SOLO_ONLY === '1'} />

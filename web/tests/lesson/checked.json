@@ -7,63 +7,63 @@
       "id": "close.h3",
       "line": 33,
       "binding": "close.preview.web",
-      "artifact": "7c79032fc749af569d2dbbcbbc2135144353d5d3f5396d0268244cd35cfb2d42",
+      "artifact": "1dd935145adc7abae87fbd9cc6d5c147bbe94a0b79c1e31f62ba271d525e52b7",
       "digest": "79affb08e6d5c46ca5e5ceb863e22e3e29e4ebb3e79c4dcdd1ff63ccd2b55bd4"
     },
     {
       "id": "close.i2",
       "line": 34,
       "binding": "close.preview.web",
-      "artifact": "7c79032fc749af569d2dbbcbbc2135144353d5d3f5396d0268244cd35cfb2d42",
+      "artifact": "1dd935145adc7abae87fbd9cc6d5c147bbe94a0b79c1e31f62ba271d525e52b7",
       "digest": "4dae984543f6cd30fe62331e9e23ad8a30c3fe5cbd4c99cbd0c4d9121d2441e8"
     },
     {
       "id": "glen.learn",
       "line": 18,
       "binding": "glen.watch.web",
-      "artifact": "f8b43cca1516f27f36e6c98ec431e6965db2e827f71ab704a067c10f476f2be4",
+      "artifact": "b8ced75f3d05e2525099c6ceea6895cb320229ab6c9abbbfb9057fc7213e4e88",
       "digest": "af204a3fb1e9bfddc099fad63db56b996ee40489165e82e8cc119ec368279b24"
     },
     {
       "id": "glen.play",
       "line": 47,
       "binding": "glen.watch.web",
-      "artifact": "f8b43cca1516f27f36e6c98ec431e6965db2e827f71ab704a067c10f476f2be4",
+      "artifact": "b8ced75f3d05e2525099c6ceea6895cb320229ab6c9abbbfb9057fc7213e4e88",
       "digest": "827096b46a9dc9f0a8462e6506214a12a67206c4d518d18f6d02d10a6651ae4d"
     },
     {
       "id": "arrow.alibi",
       "line": 70,
       "binding": "glen.watch.web",
-      "artifact": "f8b43cca1516f27f36e6c98ec431e6965db2e827f71ab704a067c10f476f2be4",
+      "artifact": "b8ced75f3d05e2525099c6ceea6895cb320229ab6c9abbbfb9057fc7213e4e88",
       "digest": "fb403204b99e08a5cae694a831641295eae0c159c8f427fac360f2c35de646b1"
     },
     {
       "id": "arrow.missed",
       "line": 110,
       "binding": "glen.watch.web",
-      "artifact": "f8b43cca1516f27f36e6c98ec431e6965db2e827f71ab704a067c10f476f2be4",
+      "artifact": "b8ced75f3d05e2525099c6ceea6895cb320229ab6c9abbbfb9057fc7213e4e88",
       "digest": "0b39b329d685a1df1eef97bc5e5664c8ab096a5e62ec67a3530ce4aca77351b0"
     },
     {
       "id": "arrow.identification",
       "line": 150,
       "binding": "glen.watch.web",
-      "artifact": "f8b43cca1516f27f36e6c98ec431e6965db2e827f71ab704a067c10f476f2be4",
+      "artifact": "b8ced75f3d05e2525099c6ceea6895cb320229ab6c9abbbfb9057fc7213e4e88",
       "digest": "12753286b337043448e6fefa063ca292a30603c7cf438e7ea928fb6d9d2fb638"
     },
     {
       "id": "arrow.passage",
       "line": 184,
       "binding": "glen.watch.web",
-      "artifact": "f8b43cca1516f27f36e6c98ec431e6965db2e827f71ab704a067c10f476f2be4",
+      "artifact": "b8ced75f3d05e2525099c6ceea6895cb320229ab6c9abbbfb9057fc7213e4e88",
       "digest": "23dd89475727bccebb11581480382bddceda51ed245b28704282dc5c03f10562"
     },
     {
       "id": "arrow.last-order",
       "line": 218,
       "binding": "glen.watch.web",
-      "artifact": "f8b43cca1516f27f36e6c98ec431e6965db2e827f71ab704a067c10f476f2be4",
+      "artifact": "b8ced75f3d05e2525099c6ceea6895cb320229ab6c9abbbfb9057fc7213e4e88",
       "digest": "4e1766911b7aef542ee3452e75124117dde70934e5370bb84cd22c998c84e142"
     }
   ]

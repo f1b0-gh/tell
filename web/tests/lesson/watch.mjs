@@ -1,4 +1,4 @@
-// Trusted lo-spec adapter. Only game inputs reach this module, never the expected answers.
+// Trusted Atka adapter. Only game inputs reach this module, never the expected answers.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

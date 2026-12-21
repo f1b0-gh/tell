@@ -1,4 +1,4 @@
-# Checking the supported game with lo-spec
+# Checking the supported game with Atka
 
 The [Kessel Glen specification](../web/tests/lesson/glen.md) contains spoilers. It covers the solo Trail game, including The Second Arrow. The [field guide](http://127.0.0.1:8859/guide/#watch-checks) shows the current result without revealing the findings. The [receipt](../web/tests/lesson/checked.json) records the inputs to all seven Glen examples and the two separate Valley previews.
 
@@ -44,29 +44,30 @@ All four order markers must remain, the saved room must match exactly, and the j
 must still be empty. No live room, API credentials or network service is needed.
 This command checks the committed result and cannot issue a new one.
 
-## Run native lo-spec
+## Run native Atka
 
-Use the native [Promise lo-spec CLI](https://github.com/f1b0-gh/promise/tree/main/crates/lo-spec)
+Use the native `atka-promise` CLI from [Promise](https://github.com/f1b0-gh/promise)
 with the `lo-spec-native/1` report format and its matching web runner. The CLI is an
-optional maintainer tool. Put it on PATH or set `LO_SPEC` to its absolute path. Set
+optional maintainer tool. Build it from the Promise workspace with
+`cargo build --locked -p atka-promise --bins`. Put it on PATH or set `ATKA_PROMISE` to its absolute path. Set
 `CHROME` to your browser executable if it differs from `/usr/bin/google-chrome`.
 Install the runner once into a new private directory.
 
 ```sh
-export LO_SPEC_ASSETS="$PWD/local/lo-spec-assets"
+export ATKA_ASSETS="$PWD/local/atka-assets"
 mkdir -p local
-"${LO_SPEC:-lo-spec}" install-assets --output "$LO_SPEC_ASSETS"
-npm ci --prefix "$LO_SPEC_ASSETS" --ignore-scripts
-"${LO_SPEC:-lo-spec}" doctor --target web --node "$(command -v node)" --browser "${CHROME:-/usr/bin/google-chrome}"
+"${ATKA_PROMISE:-atka-promise}" install-assets --output "$ATKA_ASSETS"
+npm ci --prefix "$ATKA_ASSETS" --ignore-scripts
+"${ATKA_PROMISE:-atka-promise}" doctor --target web --node "$(command -v node)" --browser "${CHROME:-/usr/bin/google-chrome}"
 npm --prefix web run verify:lesson
 ```
 
 The [verification script](../web/verify-lesson.mjs) builds the site and native engine,
-serves the site on a temporary loopback port and runs lo-spec's web target. The two
+serves the site on a temporary loopback port and runs Atka's web target. The two
 Markdown documents are copied byte for byte beside an [OKF 0.2 index](../web/tests/lesson/index.md).
 Each binding receives only the declared input. The verifier retains the expected result.
 Only trusted code chooses the binding, program and origin. Run this on a reviewed checkout.
-Private reports and traces stay under ignored `local/lo-spec/`. The guide works without
+Private reports and traces stay under ignored `local/atka/`. The guide works without
 the CLI, its assets, a sibling checkout or access to private reports.
 
 ## Review a change

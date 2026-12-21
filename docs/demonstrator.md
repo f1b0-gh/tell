@@ -20,7 +20,7 @@ Use the top bar to switch between **Map**, **Journal** and **How Tell works**. T
 | --- | --- | --- |
 | Orders | Set the price of one order to 1, then 3. Switch to an uninformative record. Preview either job. | libara calculates the break-even price from the public estimate and a teaching model. Only confirmation spends the order. |
 | Evidence | Select the charge and follow a witness link. Check the register on the map, then return to **How Tell works → Evidence**. Go back one decision and forward again. | Rust exposes only the OKF relationships available at each step. An allegation and its supporting evidence are distinct. Save the latest snapshot for an optional [Ladyness study](agent.md#practice-with-ladyness). |
-| Replay | Choose **Replay and compare**, then expand the links to the specification, Rust rule and Lean theorems. | The Astrok worker replays the saved prefix. lo-spec tests selected paths in two engines. Aeneas and Lean cover the council’s justification rule. Each check has a different scope. |
+| Replay | Choose **Replay and compare**, then expand the links to the specification, Rust rule and Lean theorems. | The Astrok worker replays the saved prefix. Atka tests selected paths in two engines. Aeneas and Lean cover the council’s justification rule. Each check has a different scope. |
 
 ### Test room
 

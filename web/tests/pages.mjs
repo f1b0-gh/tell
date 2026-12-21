@@ -41,7 +41,7 @@ test('a static project site opens the solo watch and works from the saved guide'
   assert.deepEqual(await (await page.request.get(new URL(source, root).href)).body(),
     await readFile('knowledge/actions/close.md'));
   await page.goto(root + 'guide/');
-  await page.getByText(/Kessel Glen · Checked with lo-spec/).waitFor();
+  await page.getByText(/Kessel Glen · Checked with Atka/).waitFor();
   await page.locator('#offline').click();
   await page.getByText(/Guide saved/).waitFor();
   await page.waitForFunction(() => navigator.serviceWorker.controller);

@@ -24,7 +24,7 @@ Commit one order. Open **Journal**, go back to decision zero and choose **Branch
 
 ## Check your answer
 
-```lo-spec-table
+```atka-table
 {"operation":"close.preview","category":"success","targets":{"web":"close.preview.web"}}
 ```
 

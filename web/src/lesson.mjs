@@ -13,10 +13,10 @@ const binding = 'close.preview.web';
 // adapter, URL, program or source path outside these two public examples.
 export function practiceCases(source) {
   const lines = source.split(/\r?\n/);
-  const marker = lines.indexOf('```lo-spec-table');
+  const marker = lines.indexOf('```atka-table');
   const valid =
     marker > 0 &&
-    marker === lines.lastIndexOf('```lo-spec-table') &&
+    marker === lines.lastIndexOf('```atka-table') &&
     lines[marker - 2] === '## Check your answer' &&
     lines[marker + 1] ===
       '{"operation":"close.preview","category":"success","targets":{"web":"close.preview.web"}}' &&
@@ -58,7 +58,7 @@ export function glenCases(source, catalog) {
   const seen = new Set();
   const lines = source.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i] !== '```lo-spec') continue;
+    if (lines[i] !== '```atka') continue;
     const end = lines.indexOf('```', i + 1);
     if (end < 0) throw Error('Missing end of scenario');
     const { id, targets } = JSON.parse(lines.slice(i + 1, end).join('\n'));

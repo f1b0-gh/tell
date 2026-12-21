@@ -17,7 +17,7 @@ For direct checks of Rust gameplay functions, [install the pinned Charon toolcha
 
 Open [How we check the rules](https://f1b0-gh.github.io/tell/evidence/) to follow the response check from the Rust function to the Aeneas translation, Lean theorem and axiom report. After installing the web dependencies, run `npm --prefix web run verify:proof` to repeat the verification and compare the [reviewed record](../web/src/verified.json). See [updating a source reference](formal-v2.md#updating-a-source-reference) when a proof input changes.
 
-The [executable specification](executable-lessons.md) compares Chromium and native Rust across Learn, Play and The Second Arrow. It checks scarce orders, survival, defeat, all 96 combinations of council evidence and verdict, and replay. The [Glen cases](../web/tests/lesson/glen.md) contain spoilers. Two separate Valley cases check the injury previews. CI repeats all nine examples with `npm --prefix web run test:lesson`. Changes to a verified input withhold the result until lo-spec checks it again.
+The [executable specification](executable-lessons.md) compares Chromium and native Rust across Learn, Play and The Second Arrow. It checks scarce orders, survival, defeat, all 96 combinations of council evidence and verdict, and replay. The [Glen cases](../web/tests/lesson/glen.md) contain spoilers. Two separate Valley cases check the injury previews. CI repeats all nine examples with `npm --prefix web run test:lesson`. Changes to a verified input withhold the result until Atka checks it again.
 
 ## Browser tests
 

@@ -96,7 +96,7 @@ try {
   assert.ok(workerURL);
   await context.setOffline(true);
   await page.goto(root + 'practice/');
-  await page.getByText('Compare injury risks · Checked with lo-spec').tap();
+  await page.getByText('Compare injury risks · Checked with Atka').tap();
   assert.deepEqual(await page.locator('article details td').allTextContents(), ['10%', '10%', '30%', '30%']);
   assert.equal(
     await page.locator('article details a[href$="/evidence/"]').getAttribute('href'),

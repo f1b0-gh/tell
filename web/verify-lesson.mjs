@@ -18,7 +18,7 @@ if (!['--baseline', '--record', '--check', '--test'].includes(mode) || process.a
   throw Error('Expected --baseline, --record, --check or --test');
 const root = resolve('..');
 process.env.TELL_ROOT = root;
-const cli = process.env.LO_SPEC || 'lo-spec';
+const cli = process.env.ATKA_PROMISE || 'atka-promise';
 const browserPath = process.env.CHROME || process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const run = promisify(execFile);
 const spec = join(root, lessonDir);
@@ -49,10 +49,10 @@ async function portable({ cases, files }) {
 }
 
 async function native(bundle, directory, review) {
-  const evidence = join(root, 'local', 'lo-spec');
+  const evidence = join(root, 'local', 'atka');
   await mkdir(evidence, { recursive: true, mode: 0o700 });
   const output = await mkdtemp(join(evidence, 'practice-'));
-  console.log('Private lo-spec evidence', output);
+  console.log('Private Atka evidence', output);
   const args = [
     'verify',
     directory,
@@ -79,7 +79,7 @@ async function native(bundle, directory, review) {
     await writeFile(recordPath, pretty(receipt));
     await buildSite();
     for (const page of ['practice', 'guide'])
-      assert.match(await readFile('dist/' + page + '/index.html', 'utf8'), /Checked with lo-spec/);
+      assert.match(await readFile('dist/' + page + '/index.html', 'utf8'), /Checked with Atka/);
   }
   assert.deepEqual(await read(recordPath), receipt, 'Recorded lesson needs review');
 }
@@ -124,7 +124,7 @@ async function verify(directory) {
     process.env.TELL_SPEC_ORIGIN = 'http://127.0.0.1:' + server.address().port;
     if (mode === '--test') {
       await portable(bundle);
-      assert.ok(review.current(await read(recordPath)), 'Stale lo-spec receipt');
+      assert.ok(review.current(await read(recordPath)), 'Stale Atka receipt');
     } else await native(bundle, directory, review);
   } finally {
     server.closeAllConnections();

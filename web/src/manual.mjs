@@ -12,9 +12,9 @@ export async function manual(base) {
     policy: review,
     render: async (source) => {
       // The practice page presents this terminal table as a checked answer.
-      // Keep the original Markdown intact for lo-spec and raw downloads.
+      // Keep the original Markdown intact for Atka and raw downloads.
       const prose = source.replace(
-        /\n## Check your answer\n+```lo-spec-table\n[^\n]+\n```\n+(?:\|[^\n]*\|\n?)+$/,
+        /\n## Check your answer\n+```atka-table\n[^\n]+\n```\n+(?:\|[^\n]*\|\n?)+$/,
         '\n',
       );
       return (await renderer.render(prose)).code;

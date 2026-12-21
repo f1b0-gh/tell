@@ -1,4 +1,4 @@
-// Trusted lo-spec adapter. Only the case inputs cross the verifier boundary.
+// Trusted Atka adapter. Only the case inputs cross the verifier boundary.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 

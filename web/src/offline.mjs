@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { copyFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { resolve } from 'node:path';
 import { writePwa } from '@astrokjs/pwa';
@@ -21,6 +22,25 @@ async function buildSemantic(dir) {
     '--bin', 'astrok-semantic', 'astrok-semantic',
   ], { cwd });
   await copyFile(resolve(root, 'bin/astrok-semantic.wasm'), new URL('semantic.wasm', dir));
+}
+
+// Astrok PWA 0.2.0-beta.1 fetches the first alias with redirects disabled.
+// Pages redirects bare directories. Prefer the directory index URL while
+// retaining all aliases, content hashes and the worker's integrity checks.
+async function useDirectoryUrls(dir) {
+  const file = new URL('guide-worker.js', dir);
+  const worker = await readFile(file, 'utf8');
+  const header = /^const catalog = (.+);\n/.exec(worker);
+  if (!header) throw Error('Review the Astrok service worker catalog format');
+  const catalog = JSON.parse(header[1]);
+  delete catalog.version;
+  for (const { routes } of catalog.entries) {
+    const index = routes.findIndex((path) => path.endsWith('/'));
+    if (index > 0) routes.unshift(...routes.splice(index, 1));
+  }
+  const template = worker.slice(header[0].length);
+  catalog.version = createHash('sha256').update(JSON.stringify(catalog) + template).digest('hex');
+  await writeFile(file, 'const catalog = ' + JSON.stringify(catalog) + ';\n' + template);
 }
 
 // Run after Astrok's static inventory. Never walk the source tree or cache a live room.
@@ -78,6 +98,9 @@ export function offlinePlay() {
         await buildSemantic(dir);
         for (const path of ['solo/', 'offline/', 'okf/search.json', 'okf/manifest.json', 'table.wasm', 'semantic.wasm'])
           reviewed.add(base + path);
+        // Only the solo edition can serve its home page without a room API.
+        const soloOnly = process.env.PUBLIC_TELL_SOLO_ONLY === '1';
+        if (soloOnly) reviewed.add(base);
         await writeDeploymentManifest(directory, base);
         await writePwa(directory, {
           namespace: 'tell-guide',
@@ -86,7 +109,7 @@ export function offlinePlay() {
           name: 'Tell',
           shortName: 'Tell',
           start: base + 'guide/',
-          offlinePage: base + 'offline/',
+          offlinePage: soloOnly ? undefined : base + 'offline/',
           themeColor: '#f3eddf',
           backgroundColor: '#fffbf1',
           icons,
@@ -94,6 +117,10 @@ export function offlinePlay() {
             file.routes.some((r) => reviewed.has(r)) ||
             (file.path.startsWith('_astro/') && ['text/javascript', 'text/css'].includes(file.mime)),
         });
+        if (soloOnly) {
+          await useDirectoryUrls(dir);
+          await writeDeploymentManifest(directory, base);
+        }
       },
     },
   };

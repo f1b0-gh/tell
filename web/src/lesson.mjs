@@ -105,6 +105,8 @@ async function implementation(root) {
     'web/src/publication.mjs',
     'web/src/offline.mjs',
     'web/src/lesson.mjs',
+    'web/src/pages/index.astro',
+    'web/src/pages/offline.astro',
     'web/src/pages/solo.astro',
     'web/src/pages/[...slug].astro',
   ];

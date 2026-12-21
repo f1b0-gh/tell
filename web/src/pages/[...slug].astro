@@ -166,8 +166,9 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
     const save = document.querySelector<HTMLButtonElement>('#offline')!;
     const message = document.querySelector<HTMLElement>('#connectivity')!;
     const base = import.meta.env.BASE_URL;
+    const hostNote = import.meta.env.PUBLIC_TELL_SOLO_ONLY === '1' ? '' : ' Live play requires the room host.';
     const connection = () => {
-      message.textContent = navigator.onLine ? '' : 'Offline. Live play requires the room host.';
+      message.textContent = navigator.onLine ? '' : 'Offline.' + hostNote;
     };
     window.addEventListener('offline', connection);
     window.addEventListener('online', connection);
@@ -181,7 +182,7 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
           const status = await saveOffline(base, 'guide-worker.js');
           message.textContent = status === 'waiting'
             ? 'Update ready. Close Tell tabs to apply it.'
-            : 'Guide saved. Solo is ready offline. Live play requires the room host.';
+            : 'Guide saved. Solo is ready offline.' + hostNote;
         } catch {
           message.textContent = 'Guide could not be saved. Reconnect and try again.';
         } finally {

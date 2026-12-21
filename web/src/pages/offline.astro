@@ -7,7 +7,7 @@ const base = import.meta.env.BASE_URL;
   <main class="folio">
     <article>
       <h1>Tell is offline</h1>
-      <p>Live play requires the room host.</p>
+      {import.meta.env.PUBLIC_TELL_SOLO_ONLY !== '1' && <p>Live play requires the room host.</p>}
       <p><a href={base + 'solo/'}>Play solo offline</a></p>
       <p><a href={base + 'guide/'}>Read the saved guide</a></p>
     </article>

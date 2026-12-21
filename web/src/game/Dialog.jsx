@@ -126,8 +126,8 @@ function Setup(props) {
       <Experiments data={props.data} />
       {props.data.local ? (
         <p>
-          Solo games stay in this browser. <a href={base + 'guide/'}>Save Tell for offline play</a> or{' '}
-          <a href={base}>open the live watch</a>.
+          Solo games stay in this browser. <a href={base + 'guide/'}>Save Tell for offline play</a>
+          {import.meta.env.PUBLIC_TELL_SOLO_ONLY !== '1' && <> or <a href={base}>open the live watch</a></>}.
         </p>
       ) : (
         <a href={base + 'solo/'}>Play solo offline</a>

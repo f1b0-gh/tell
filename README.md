@@ -2,7 +2,11 @@
 
 Defend five settlements through a twelve-hour day. Spend limited orders on scouting, firefighting, prevention and investigation. At the end, decide what caused each incident you saw and whether anyone was acting against you.
 
+[Play solo](https://f1b0-gh.github.io/tell/) or [read the field guide](https://f1b0-gh.github.io/tell/guide/). Try [the courier](https://f1b0-gh.github.io/tell/solo/#example=courier) to compare two council decisions. Solo saves stay in this browser. In the guide, select **Save guide and solo offline** to play without a connection.
+
 ## Play in the browser
+
+Run the local server for live rooms, co-op and campaigns.
 
 Use Node 26 LTS with npm, [uv](https://docs.astral.sh/uv/) for the room API and [rustup](https://rustup.rs/) for Rust. From the repository root, install the locked packages and build the Astrok frontend once. Rebuild after changing the engine, packs, game interface or field guide.
 
@@ -24,6 +28,8 @@ The [web project](web/package.json) installs seven Astrok packages at `0.2.0-bet
 The same Rust engine runs on the room server and in the offline solo game. The interface and guide use Astro and Solid 2. See [how the layers fit together](docs/layers.md#browser-and-field-guide).
 
 For a path prefix, build with `npm --prefix web run build -- --base /training/` and open the address printed at startup. The room API stays at `/api`. Run the usual build again to restore the default paths below.
+
+The [GitHub Pages workflow](.github/workflows/pages.yml) publishes only `web/dist` after testing the static edition. To reproduce it locally, run `PUBLIC_TELL_SOLO_ONLY=1 npm --prefix web run build -- --base /tell/` and then `(cd web && node --test tests/pages.mjs)` with Chrome installed. This build opens solo play at both the site root and `solo/`. Run the usual build again before starting the room server.
 
 ### Start in Kessel Glen
 

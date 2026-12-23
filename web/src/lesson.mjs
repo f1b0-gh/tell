@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { reviewWebExamples } from '@astrokjs/testing/examples';
+import { reviewWebExamples } from '../../vendor/astrok-testing/examples.mjs';
 import { locateRustFunction } from '@astrokjs/syntax';
 
 export const lessonDir = 'web/tests/lesson';
@@ -101,6 +101,7 @@ async function implementation(root) {
     'web/package-lock.json',
     'web/frontend.mjs',
     'web/verify-lesson.mjs',
+    'vendor/astrok-testing/examples.mjs',
     'web/src/manual.mjs',
     'web/src/publication.mjs',
     'web/src/offline.mjs',

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { reviewWebExamples } from '@astrokjs/testing/examples';
+import { reviewWebExamples } from '../../vendor/astrok-testing/examples.mjs';
 import { glenCases, lessonBundle, lessonForGuide, practiceCases } from '../src/lesson.mjs';
 
 test('practice publishes the reviewed Rust and browser checks without leaking the verifier', async () => {
@@ -83,7 +83,9 @@ test('a different implementation, driver or incomplete receipt cannot reuse the 
   const lock = await read('lo-spec.lock.json');
   const receipt = await read('checked.json');
   const review = reviewWebExamples({ ...bundle, lock });
+  assert.equal(receipt.profile, 'atka-native/1');
   assert.ok(review.current(receipt));
+  assert.equal(review.current({ ...receipt, profile: 'lo-spec-native/1' }), false);
   assert.equal(review.current({ ...receipt, cases: receipt.cases.slice(1) }), false);
   for (const name of Object.keys(bundle.files)) {
     const files = { ...bundle.files, [name]: bundle.files[name] + ' ' };

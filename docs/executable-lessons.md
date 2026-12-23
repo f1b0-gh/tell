@@ -46,8 +46,15 @@ This command checks the committed result and cannot issue a new one.
 
 ## Run native Atka
 
+The [web checker](../vendor/astrok-testing/examples.mjs) is an exact copy of
+[AstroK’s examples entry](https://github.com/f1b0-gh/astrok/tree/main/packages/testing)
+with the Atka profile change. The published `@astrokjs/testing@0.2.0-beta.1`
+cannot check this profile. Keep the checker in the implementation inventory
+until the updated entry ships. When switching back to the package, review
+the dependency lock and record the lesson again.
+
 Use the native `atka-promise` CLI from [Promise](https://github.com/f1b0-gh/promise)
-with the `lo-spec-native/1` report format and its matching web runner. The CLI is an
+with the `atka-native/1` report format and its matching web runner. The CLI is an
 optional maintainer tool. Build it from the Promise workspace with
 `cargo build --locked -p atka-promise --bins`. Put it on PATH or set `ATKA_PROMISE` to its absolute path. Set
 `CHROME` to your browser executable if it differs from `/usr/bin/google-chrome`.

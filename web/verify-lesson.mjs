@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
-import { reviewWebExamples } from '@astrokjs/testing/examples';
+import { reviewWebExamples } from '../vendor/astrok-testing/examples.mjs';
 import { lessonBundle, lessonDir } from './src/lesson.mjs';
 import { createFrontend } from './frontend.mjs';
 import { observe } from './tests/lesson/preview.mjs';

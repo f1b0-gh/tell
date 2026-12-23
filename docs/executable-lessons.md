@@ -46,12 +46,10 @@ This command checks the committed result and cannot issue a new one.
 
 ## Run native Atka
 
-The [web checker](../vendor/astrok-testing/examples.mjs) is an exact copy of
-[AstroK’s examples entry](https://github.com/f1b0-gh/astrok/tree/main/packages/testing)
-with the Atka profile change. The published `@astrokjs/testing@0.2.0-beta.1`
-cannot check this profile. Keep the checker in the implementation inventory
-until the updated entry ships. When switching back to the package, review
-the dependency lock and record the lesson again.
+The npm lock pins `@astrokjs/testing@0.2.0-beta.2`. The guide and verifier
+import `@astrokjs/testing/examples` directly. The lesson fingerprint covers
+the installed checker bytes and the npm lock. Rerun the examples when
+either changes. The guide withholds badges for stale receipts.
 
 Use the native `atka-promise` CLI from [Promise](https://github.com/f1b0-gh/promise)
 with the `atka-native/1` report format and its matching web runner. The CLI is an
@@ -83,7 +81,7 @@ the CLI, its assets, a sibling checkout or access to private reports.
    [Tell profile](../web/src/lesson.mjs) requires coverage for each featured start.
    A change to the specification, article, index or binding declaration
    requires `npm --prefix web run baseline:lesson`. Inspect the change to
-   [lo-spec.lock.json](../web/tests/lesson/lo-spec.lock.json) before continuing.
+   [atka.lock.json](../web/tests/lesson/atka.lock.json) before continuing.
 2. Check the Rust and browser changes and the adapter. If `response.rs` changed, point
    the source revision in the profile at a commit containing those bytes. Recording
    needs that commit in local Git history. Tree-sitter locates the Rust `risk` function.

@@ -3,9 +3,9 @@ import { execFile } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import { chromium } from 'playwright-core';
-import { reviewWebExamples } from '../vendor/astrok-testing/examples.mjs';
+import { reviewWebExamples } from '@astrokjs/testing/examples';
 import { lessonBundle, lessonDir } from './src/lesson.mjs';
 import { createFrontend } from './frontend.mjs';
 import { observe } from './tests/lesson/preview.mjs';
@@ -22,12 +22,21 @@ const cli = process.env.ATKA_PROMISE || 'atka-promise';
 const browserPath = process.env.CHROME || process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const run = promisify(execFile);
 const spec = join(root, lessonDir);
-const lockPath = join(spec, 'lo-spec.lock.json');
+const lockPath = join(spec, 'atka.lock.json');
 const recordPath = join(spec, 'checked.json');
 const read = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const snapshot = async () => lessonBundle(root, await readFile('knowledge/practice.md', 'utf8'));
 const pretty = (value) => JSON.stringify(value, null, 2) + '\n';
 const buildSite = () => run('npm', ['run', 'build'], { maxBuffer: 8 * 1024 * 1024 });
+
+async function promiseResult(args) {
+  const { stdout } = await run(cli, ['--json', ...args], { maxBuffer: 8 * 1024 * 1024 });
+  const reply = JSON.parse(stdout);
+  assert.equal(reply.format, 'atka-cli/1', 'Unexpected Promise CLI profile');
+  assert.equal(reply.status, 'ok');
+  assert.equal(reply.code, 'ok');
+  return reply.result;
+}
 
 async function portable({ cases, files }) {
   // Repeat the same reviewed adapter in ordinary Tell CI. This cannot issue a receipt.
@@ -65,15 +74,13 @@ async function native(bundle, directory, review) {
     '--browser',
     browserPath,
   ];
-  const result = await run(cli, args, { env: process.env }).catch((error) => {
-    console.error(error.stdout, error.stderr);
-    throw error;
-  });
+  const result = await promiseResult(args);
   const runs = (await readdir(output)).filter((name) => name.startsWith('run-'));
   assert.equal(runs.length, 1, 'Expected one native verification run');
   const report = await read(join(output, runs[0], 'report.json'));
-  console.log(result.stdout.trim());
+  assert.ok(isDeepStrictEqual(report, result), 'Stored evidence differs from the CLI result');
   const receipt = review.accept(report);
+  console.log(receipt.cases.length, 'Atka cases passed');
   assert.deepEqual(await snapshot(), bundle, 'Inputs changed during verification');
   if (mode === '--record') {
     await writeFile(recordPath, pretty(receipt));
@@ -90,9 +97,11 @@ async function verify(directory) {
   for (const [name, content] of Object.entries({ ...bundle.documents, ...bundle.files }))
     await writeFile(join(directory, name), content);
   await writeFile(join(directory, 'bindings.json'), pretty(bundle.declarations));
-  const stagedLock = join(directory, 'lo-spec.lock.json');
+  const stagedLock = join(directory, 'atka.lock.json');
   if (mode === '--baseline') {
-    await run(cli, ['baseline', directory]);
+    const result = await promiseResult(['baseline', directory]);
+    assert.equal(result.baseline, stagedLock);
+    assert.equal(result.target_cases, bundle.cases.length);
     const lock = await read(stagedLock);
     reviewWebExamples({ ...bundle, lock });
     await writeFile(lockPath, pretty(lock));

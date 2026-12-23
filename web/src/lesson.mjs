@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { reviewWebExamples } from '../../vendor/astrok-testing/examples.mjs';
+import { reviewWebExamples } from '@astrokjs/testing/examples';
 import { locateRustFunction } from '@astrokjs/syntax';
 
 export const lessonDir = 'web/tests/lesson';
@@ -82,7 +82,7 @@ export function glenCases(source, catalog) {
 }
 
 // Include added and removed modules as well as edited files. Keep receipts,
-// generated output, credentials and other workspaces outside the inventory.
+// credentials and other workspaces outside the inventory. Pin the exact checker used.
 async function implementation(root) {
   const paths = [
     'Cargo.toml',
@@ -101,7 +101,6 @@ async function implementation(root) {
     'web/package-lock.json',
     'web/frontend.mjs',
     'web/verify-lesson.mjs',
-    'vendor/astrok-testing/examples.mjs',
     'web/src/manual.mjs',
     'web/src/publication.mjs',
     'web/src/offline.mjs',
@@ -137,6 +136,9 @@ async function implementation(root) {
     }
   }
   const hash = createHash('sha256');
+  const checker = '@astrokjs/testing/examples';
+  const entry = await readFile(new URL(import.meta.resolve(checker)));
+  hash.update(JSON.stringify([checker, createHash('sha256').update(entry).digest('hex')]));
   let location;
   for (const path of paths.sort()) {
     const bytes = await readFile(join(root, path));
@@ -177,7 +179,7 @@ export async function lessonForGuide(article) {
     const root = resolve(process.env.TELL_ROOT || '..');
     const read = async (file) => JSON.parse(await readFile(join(root, lessonDir, file), 'utf8'));
     const bundle = await lessonBundle(root, article);
-    const lock = await read('lo-spec.lock.json');
+    const lock = await read('atka.lock.json');
     const review = reviewWebExamples({ ...bundle, lock });
     const receipt = await read('checked.json');
     if (!review.current(receipt)) return { status: 'stale' };

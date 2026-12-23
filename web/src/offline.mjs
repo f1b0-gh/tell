@@ -24,7 +24,7 @@ async function buildSemantic(dir) {
   await copyFile(resolve(root, 'bin/astrok-semantic.wasm'), new URL('semantic.wasm', dir));
 }
 
-// Astrok PWA 0.2.0-beta.1 fetches the first alias with redirects disabled.
+// Astrok PWA 0.2.0-beta.2 fetches the first alias with redirects disabled.
 // Pages redirects bare directories. Prefer the directory index URL while
 // retaining all aliases, content hashes and the worker's integrity checks.
 async function useDirectoryUrls(dir) {

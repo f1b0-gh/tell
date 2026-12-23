@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { reviewWebExamples } from '../../vendor/astrok-testing/examples.mjs';
+import { reviewWebExamples } from '@astrokjs/testing/examples';
 import { glenCases, lessonBundle, lessonForGuide, practiceCases } from '../src/lesson.mjs';
 
 test('practice publishes the reviewed Rust and browser checks without leaking the verifier', async () => {
@@ -80,7 +80,7 @@ test('the supported starts and every council evidence state have reviewed covera
 test('a different implementation, driver or incomplete receipt cannot reuse the result', async () => {
   const bundle = await lessonBundle(resolve('..'), await readFile('knowledge/practice.md', 'utf8'));
   const read = async (name) => JSON.parse(await readFile('tests/lesson/' + name, 'utf8'));
-  const lock = await read('lo-spec.lock.json');
+  const lock = await read('atka.lock.json');
   const receipt = await read('checked.json');
   const review = reviewWebExamples({ ...bundle, lock });
   assert.equal(receipt.profile, 'atka-native/1');

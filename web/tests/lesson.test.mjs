@@ -7,12 +7,12 @@ import { glenCases, lessonBundle, lessonForGuide, practiceCases } from '../src/l
 
 test('practice publishes the reviewed Rust and browser checks without leaking the verifier', async () => {
   const page = await readFile('dist/practice/index.html', 'utf8');
-  assert.match(page, /Checked with lo-spec/);
+  assert.match(page, /Checked with Atka/);
   assert.match(page, /H3 is safer by 20 percentage points/);
   assert.match(page, /H3[\s\S]*?10%[\s\S]*?I2[\s\S]*?30%/);
   assert.match(page, /four orders/i);
   assert.match(page, /response\.rs#L17-L21/);
-  assert.doesNotMatch(page, /lo-spec-table|expect\/rust|preview\.mjs|trace\.zip|report\.json/);
+  assert.doesNotMatch(page, /atka-table|expect\/rust|preview\.mjs|trace\.zip|report\.json/);
   assert.match(page, /href="\/solo\/#example=valley-opening"/);
 });
 
@@ -55,7 +55,7 @@ test('the supported starts and every council evidence state have reviewed covera
     scene.replace('"start":"glen"', '"start":"ridge"'),
     scene.replace('arrow.missed', 'arrow.alibi'),
     scene.replace('"exercise": "last-order"', '"exercise": "unknown"'),
-    scene.slice(0, scene.lastIndexOf('```lo-spec')),
+    scene.slice(0, scene.lastIndexOf('```atka')),
     scene.replace('"path":"play"', '"path":"exec"'),
     scene.slice(scene.indexOf('## Play through')),
   ]) assert.throws(() => glenCases(edit, catalog));
@@ -63,7 +63,7 @@ test('the supported starts and every council evidence state have reviewed covera
   assert.equal(evidence.watches, rows.length);
   assert.ok(evidence.rows.every(({ source }) => source === 'practice.md'));
   const guide = await readFile('dist/guide/index.html', 'utf8');
-  assert.match(guide, /Kessel Glen · Checked with lo-spec/);
+  assert.match(guide, /Kessel Glen · Checked with Atka/);
   assert.ok(guide.includes(evidence.spec));
   assert.ok(guide.includes(evidence.sha256));
   assert.equal(evidence.threshold, 2);
@@ -74,16 +74,18 @@ test('the supported starts and every council evidence state have reviewed covera
   const solo = await readFile('dist/solo/index.html', 'utf8');
   assert.ok(solo.includes('data-implementation="' + evidence.sha256 + '"'));
   assert.ok(solo.includes('data-spec="' + evidence.spec + '"'));
-  assert.doesNotMatch(guide, /arrow\.alibi|arrow\.passage|konrad\+register|watch\.mjs|lo-spec-table/);
+  assert.doesNotMatch(guide, /arrow\.alibi|arrow\.passage|konrad\+register|watch\.mjs|atka-table/);
 });
 
 test('a different implementation, driver or incomplete receipt cannot reuse the result', async () => {
   const bundle = await lessonBundle(resolve('..'), await readFile('knowledge/practice.md', 'utf8'));
   const read = async (name) => JSON.parse(await readFile('tests/lesson/' + name, 'utf8'));
-  const lock = await read('lo-spec.lock.json');
+  const lock = await read('atka.lock.json');
   const receipt = await read('checked.json');
   const review = reviewWebExamples({ ...bundle, lock });
+  assert.equal(receipt.profile, 'atka-native/1');
   assert.ok(review.current(receipt));
+  assert.equal(review.current({ ...receipt, profile: 'lo-spec-native/1' }), false);
   assert.equal(review.current({ ...receipt, cases: receipt.cases.slice(1) }), false);
   for (const name of Object.keys(bundle.files)) {
     const files = { ...bundle.files, [name]: bundle.files[name] + ' ' };

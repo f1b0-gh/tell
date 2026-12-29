@@ -31,7 +31,8 @@ test('a static project site opens the solo watch and works from the saved guide'
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(root);
   assert.equal(await page.title(), 'Offline solo · Tell');
-  await page.locator('#head[data-step]').waitFor();
+  await page.locator('#head[data-step="8"]').waitFor();
+  assert.match(await page.locator('.map-brief').innerText(), /One order left/);
   await page.locator('#head [data-do=setup]').click();
   await page.locator('#modal[open]').waitFor();
   assert.equal(await page.getByText('open the live watch').count(), 0);
@@ -41,7 +42,7 @@ test('a static project site opens the solo watch and works from the saved guide'
   assert.deepEqual(await (await page.request.get(new URL(source, root).href)).body(),
     await readFile('knowledge/actions/close.md'));
   await page.goto(root + 'guide/');
-  await page.getByText(/Kessel Glen · Checked with lo-spec/).waitFor();
+  await page.getByText(/Kessel Glen · Checked with Atka/).waitFor();
   await page.locator('#offline').click();
   await page.getByText(/Guide saved/).waitFor();
   await page.waitForFunction(() => navigator.serviceWorker.controller);
@@ -50,7 +51,7 @@ test('a static project site opens the solo watch and works from the saved guide'
   await page.locator('#head[data-step="6"]').waitFor();
   assert.equal(await page.evaluate(async () => (await fetch('../semantic.wasm')).ok), true);
   await page.goto(root);
-  await page.locator('#head[data-step]').waitFor();
+  await page.locator('#head[data-step="6"]').waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(missing, []);
 });

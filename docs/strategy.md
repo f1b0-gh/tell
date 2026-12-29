@@ -2,7 +2,7 @@
 
 ## Evaluation plan
 
-The [v3 study](balance.md) found that Mixed bought the opening investigation every time. On Valley Trail, it called an opponent present on 534 of 664 absent days. The v4 questions are whether the opening depends on public circumstances, whether monitoring improves calibration and whether informed play retains a tactical advantage under adaptive targeting.
+The [v3 study](archive/balance.md) found that Mixed bought the opening investigation every time. On Valley Trail, it called an opponent present on 534 of 664 absent days. The v4 questions are whether the opening depends on public circumstances, whether monitoring improves calibration and whether informed play retains a tactical advantage under adaptive targeting.
 
 Use small development samples below seed 2000, then freeze rules and policies. Reserve seeds 60000 through 61999 for Valley and Test Basin in both Mystery and Trail. No tuning on evaluation results. Report each comparison separately.
 

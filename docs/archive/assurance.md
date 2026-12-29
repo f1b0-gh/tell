@@ -1,6 +1,6 @@
 # What is verified in solo rules v1
 
-> Historical baseline. See the [current pilot](current.md), [expanded Lean checks](formal-v2.md) and [paired policy results](experiment.md) for the current implementation. To reproduce the original mixed and blind runs with the new engine, use `legacy` and `legacyblind`.
+> Historical baseline. See the [current pilot](../current.md), [expanded Lean checks](../formal-v2.md) and [paired policy results](experiment.md) for the current implementation. To reproduce the original mixed and blind runs with the new engine, use `legacy` and `legacyblind`.
 
 The Rust engine runs the game. A separate Lean function calculates the next state for a specified subset of the rules, given explicit inputs. Lean proofs cover that mathematical model. Comparing its output with real Rust games checks the connection on sampled traces. A proof that every Rust execution agrees with Lean remains open.
 
@@ -13,11 +13,11 @@ tools/verify.sh
 cargo test --locked --release --workspace --features formal
 ```
 
-[The verification script](../tools/verify.sh) is also the entry point for [CI](../.github/workflows/check.yml). It checks formatting, production Clippy with warnings denied, the workspace tests, exact Kessel arithmetic, the Lean build and oracle, theorem dependencies, the [v1 replay](replay-v1.md) and 80 complete simulated days. The local runs passed 31 Rust tests in each build profile. The CI workflow has not been run on GitHub.
+[The verification script](../../tools/verify.sh) is also the entry point for [CI](../../.github/workflows/check.yml). It checks formatting, production Clippy with warnings denied, the workspace tests, exact Kessel arithmetic, the Lean build and oracle, theorem dependencies, the [v1 replay](replay-v1.md) and 80 complete simulated days. The local runs passed 31 Rust tests in each build profile. The CI workflow has not been run on GitHub.
 
 ## Proof boundary
 
-Read the [transition model](../lean/Tell/Step.lean), [proofs](../lean/Tell/Invariant.lean) and [list of checked theorems](../lean/Check.lean) together. The check rejects a dependency on `sorryAx`.
+Read the [transition model](../../lean/Tell/Step.lean), [proofs](../../lean/Tell/Invariant.lean) and [list of checked theorems](../../lean/Check.lean) together. The check rejects a dependency on `sorryAx`.
 
 | Property | Evidence | Scope |
 |---|---|---|
@@ -31,18 +31,18 @@ Read the [transition model](../lean/Tell/Step.lean), [proofs](../lean/Tell/Invar
 | Permissions, movements and information | Rust fixtures and simulation checks | Public targeting, rejection, local case handles, sighting age, unit positions, endurance, role identity, ballots, clues, scores, journal replay and paired views. Hidden-state isolation has no general noninterference proof. |
 | Design and playability | Exact paper calculation and sampled bot outcomes | Human comprehension, forecast calibration, value of information across all strategies and long-term campaign balance are unverified. |
 
-The modeled admissibility predicate enforces phase, order budget and ballot timing. Rust checks the detailed preconditions of each order. The [private trace exporter](../crates/sim/src/formal.rs) supplies the chosen opening, terrain and adjacency inputs, weather, available edges, eligible cells, readiness, bounded samples, specialist fitness and fatigue, committed exposures and post neighbourhoods. Rust also computes the weight total used to bound the attack draw. Lean resolves competing starts from separate per-cell rolls, then filters attack candidates against its own reservations. It does not derive random numbers from a seed, validate pack geometry or reproduce observations, investigation logic, scoring or the JSON fingerprint.
+The modeled admissibility predicate enforces phase, order budget and ballot timing. Rust checks the detailed preconditions of each order. The [private trace exporter](../../crates/sim/src/formal.rs) supplies the chosen opening, terrain and adjacency inputs, weather, available edges, eligible cells, readiness, bounded samples, specialist fitness and fatigue, committed exposures and post neighbourhoods. Rust also computes the weight total used to bound the attack draw. Lean resolves competing starts from separate per-cell rolls, then filters attack candidates against its own reservations. It does not derive random numbers from a seed, validate pack geometry or reproduce observations, investigation logic, scoring or the JSON fingerprint.
 
 ## Cross-checks
 
-[The comparison runner](../tools/oracle/compare.py) builds the [Lean oracle](../lean/Oracle.lean). It checks dawn, then feeds each computed Lean state into the next step. It fails on unknown actions, an empty or unfinished generated trace, insufficient coverage, lack of progress or the first different command and field.
+[The comparison runner](../../tools/oracle/compare.py) builds the [Lean oracle](../../lean/Oracle.lean). It checks dawn, then feeds each computed Lean state into the next step. It fails on unknown actions, an empty or unfinished generated trace, insufficient coverage, lack of progress or the first different command and field.
 
 ```sh
 uv run --locked python tools/oracle/compare.py --seeds 8
 (cd lean && lake env lean Check.lean)
 ```
 
-The standard comparison uses eight seeds on each map with two mystery policies, one rescue policy and a scripted quiet day. Across 64 days, 2,017 projected transitions agreed, covering all 13 command kinds and 16 contacts with nonzero immediate injury risk. The [recorded output](evidence/oracle.txt) includes command counts and theorem dependencies. Independent controls reverse the fatigue 79/80 boundary, change the winner of a spread collision, substitute an accidental cause for a natural one and corrupt an order count. Each incorrect trace must fail at the intended command and field.
+The standard comparison uses eight seeds on each map with two mystery policies, one rescue policy and a scripted quiet day. Across 64 days, 2,017 projected transitions agreed, covering all 13 command kinds and 16 contacts with nonzero immediate injury risk. The [recorded output](../evidence/oracle.txt) includes command counts and theorem dependencies. Independent controls reverse the fatigue 79/80 boundary, change the winner of a spread collision, substitute an accidental cause for a natural one and corrupt an order count. Each incorrect trace must fail at the intended command and field.
 
 A separate terminal check used valley mystery seed 20. The sequence `close I3 0 I4`, `investigate 0`, twelve `end` commands and `vote yes a ?` yielded the same journal bytes in one session and with save/resume before hour resolution and again before voting. The resulting 15-command head was `d2d3974c30a3c36e2c9ae6063b8b8b0ac6e26beccc9ecb56f09384f265dde939`.
 
@@ -55,7 +55,7 @@ cargo run --release --locked --bin dst -- --scenario mystery --seeds 0..1000 --p
 
 The runner verifies every replay automatically. Each policy receives a player view. Wait ends the hour, response scouts and fights, mixed also investigates and uses clues to guide patrols, and blind uses the investigation rule while ignoring the clues. Once an action differs, the resulting observations and number of investigations can also differ.
 
-The [rescue](evidence/rescue.txt) and [mystery](evidence/mystery.txt) runs use the same seeds 0 through 999 in each group. All 14,000 days replayed with matching command fingerprints and outcomes. Every accepted step also had an invalid-command probe and a transition check. The [audit](../crates/sim/src/audit.rs) checks casualty accounting and compares the score with a hypothetical perfect result that sacrifices one more crew member when possible.
+The [rescue](../evidence/rescue.txt) and [mystery](../evidence/mystery.txt) runs use the same seeds 0 through 999 in each group. All 14,000 days replayed with matching command fingerprints and outcomes. Every accepted step also had an invalid-command probe and a transition check. The [audit](../../crates/sim/src/audit.rs) checks casualty accounting and compares the score with a hypothetical perfect result that sacrifices one more crew member when possible.
 
 | Scenario and map | Wait | Response | Mixed | Blind |
 |---|---:|---:|---:|---:|
@@ -70,4 +70,4 @@ In the raw output, `starts` counts natural, accidental and hostile roots after d
 
 **Balance remains open.** In valley mystery games, mixed had nine fewer survivals, 62 more casualties and 520 more lost value than blind over 1,000 days. The test basin also showed no survival advantage. This comparison evaluates those particular policies on fixed seeds. It gives no evidence yet for a general survival benefit from investigating.
 
-The [Kessel exercise](../tools/check_decision.py) gives a concrete case where a physical trace makes patrol preferable to prevention. Its expected information value is 2/45 of a loss unit. Paying a full order and giving up the second defence costs 38/45 in that example. The next useful experiment is to compare paid investigation with a free weak clue on containment, keeping the maps and seeds fixed and measuring casualties, attribution and survival separately.
+The [Kessel exercise](../../tools/check_decision.py) gives a concrete case where a physical trace makes patrol preferable to prevention. Its expected information value is 2/45 of a loss unit. Paying a full order and giving up the second defence costs 38/45 in that example. The next useful experiment is to compare paid investigation with a free weak clue on containment, keeping the maps and seeds fixed and measuring casualties, attribution and survival separately.

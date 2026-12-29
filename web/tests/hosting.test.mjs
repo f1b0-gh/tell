@@ -47,11 +47,11 @@ test('Node and Rust expose the same prefixed deployment, bytes and script permis
   const historical = await readFile(join(dist, 'evidence/index.html'), 'utf8');
   const edited = await readFile(join(dist, 'practice/index.html'), 'utf8');
   const guide = await readFile(join(dist, 'guide/index.html'), 'utf8');
-  assert.doesNotMatch(guide, /Checked with lo-spec/);
+  assert.doesNotMatch(guide, /Checked with Atka/);
   assert.match(guide, /checks for this build are unverified/);
   assert.match(edited, /the opening hour/);
   assert.match(edited, /These examples need verification/);
-  assert.doesNotMatch(edited, /Checked with lo-spec|lo-spec-table|expect\/rust/);
+  assert.doesNotMatch(edited, /Checked with Atka|atka-table|expect\/rust/);
   assert.match(historical, /Verification needs review/);
   assert.doesNotMatch(historical, /Checked by Lean|Direct proof|Rust implementation/);
   assert.match(historical, /lean\/rust\/Refinement\.lean/);

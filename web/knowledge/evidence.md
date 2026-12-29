@@ -1,9 +1,9 @@
 ---
 type: Guide
 locale: en
-rules_versions: [4]
+rules_versions: [4, 5]
 title: How we check the rules
-description: See which results come from a proof, a replay or a sample of games.
+description: What can the council justify about Marta? Follow the verdict rule from Rust to three Lean proofs.
 source_revision: b67e2012861fe4e7a4b557c2ef473377574222e6
 evidence:
   - claim: A response succeeds exactly when its roll is below the chance.
@@ -31,4 +31,18 @@ evidence:
 ---
 # How we check the rules
 
-A direct proof covers a stated function and its inputs. A replay checks a particular sequence of decisions. A balance study compares strategies on a sample of games. Check the rules version before applying a result to your watch.
+## What can the council justify? · v5
+
+You can be right about Marta and still have a weak case. Suppose you believe Elsi saw her at the mill. Citing Elsi alone leaves the council with two conflicting accounts. If the register confirms the alibi and you cite both sources, the council can defend clearing Marta.
+
+The [Rust rule](https://github.com/f1b0-gh/tell/blob/8e6c15360d3246f4a8f3f1330bb0bfe3fdd6ecda/crates/mechanics/src/council.rs#L20-L34) takes the register finding, your verdict and which sources you cited. Three Lean theorems cover every combination of those inputs in the [Aeneas translation](https://github.com/f1b0-gh/tell/blob/8e6c15360d3246f4a8f3f1330bb0bfe3fdd6ecda/lean/rust/TellMechanics.lean#L108-L152).
+
+- [Clear Marta](https://github.com/f1b0-gh/tell/blob/8e6c15360d3246f4a8f3f1330bb0bfe3fdd6ecda/lean/rust/Refinement.lean#L125-L130) requires an alibi in the register and citations to Elsi and the register.
+- [Support the charge](https://github.com/f1b0-gh/tell/blob/8e6c15360d3246f4a8f3f1330bb0bfe3fdd6ecda/lean/rust/Refinement.lean#L118-L123) requires an identification in the register and citations to Konrad and the register.
+- [Keep the inquiry open](https://github.com/f1b0-gh/tell/blob/8e6c15360d3246f4a8f3f1330bb0bfe3fdd6ecda/lean/rust/Refinement.lean#L132-L137) has support exactly when the watch has no entry or the entry records passage alone. Leaving a conclusive entry out of your citations cannot reopen the case.
+
+These proofs establish when the evidence supports a verdict. They cannot establish who set the fire, whether the interface showed the right sources or whether a barrier would save Pine End. See the [recorded axiom report](https://github.com/f1b0-gh/tell/blob/8e6c15360d3246f4a8f3f1330bb0bfe3fdd6ecda/docs/evidence/rust-council-v5.txt#L14-L16) for this revision.
+
+## What else can we check?
+
+The checks below use the v4 rules as their reference. A proof covers a function and its inputs. A replay checks one sequence of decisions. A balance study compares strategies on a sample of games.

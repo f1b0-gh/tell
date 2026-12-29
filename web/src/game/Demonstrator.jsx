@@ -7,7 +7,7 @@ import Experiment from './Experiment.jsx';
 const topics = {
   Decision: { label: 'Orders', tools: 'libara · value of information' },
   Knowledge: { label: 'Evidence', tools: 'OKF · public story graph' },
-  Verification: { label: 'Replay', tools: 'Astrok · lo-spec · Aeneas · Lean' },
+  Verification: { label: 'Replay', tools: 'Astrok · Atka · Aeneas · Lean' },
   Authority: { label: 'Permissions', tools: 'lo-pdp · Dogwood · lo-policy-journal' },
   Resilience: { label: 'Lost reply', tools: 'lo-sim · HTTP · SQLite' },
 };
@@ -137,7 +137,7 @@ function Check(props) {
       <button onClick={check} disabled={result() === 'checking'}>Replay and compare</button>
       <strong role="status">{feedback[result()]}</strong>
       <h4>What supports the council’s judgment?</h4>
-      <p>lo-spec compares selected days in native Rust and browser WebAssembly. Aeneas translates the Rust rule for Lean to check which combinations of evidence and citations justify each recommendation.</p>
+      <p>Atka compares selected days in native Rust and browser WebAssembly. Aeneas translates the Rust rule for Lean to check which combinations of evidence and citations justify each recommendation.</p>
       <Verification expanded />
       <details>
         <summary>How are the graph and its inputs tested?</summary>

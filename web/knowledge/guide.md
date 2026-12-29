@@ -13,7 +13,9 @@ Guillaume Tell has survived the apple shot. Now a fire threatens Kessel Glen, an
 
 ## Choose a start in Kessel Glen
 
-Open **Tell** to choose a start on the same 19 hexes.
+Your first solo visit opens **One order left** in hour three. Preview the barrier at Pine End and the register at North Gate for free. Confirm one order. Choose **Hand over until the vote** to let the relief watch handle the fires, or keep playing yourself. After voting, try the other order and compare the endings.
+
+Returning to solo play resumes your watch. Open **Tell** to choose a different start on the same 19 hexes.
 
 - **Learn** guides you through the first hour. You have two orders left for three jobs. Who will have to wait?
 - **Investigate** opens **The Second Arrow** in hour two. Konrad and Elsi disagree about where Marta was when the Watchtower burned. Decide whether to spend an order on the North Gate register. Even proof of arson cannot identify a culprit.
@@ -51,9 +53,9 @@ After containment, [investigate](actions/investigate.md) in the Journal. Weather
 
 In **Investigate**, Gessler blames Marta for the Watchtower fire. Read both accounts in **Journal**. Who could see the tower at the first bell? A signal or a print can change your estimate of arson without placing a named person at the scene.
 
-**North Gate (D2)** has the register during hour three. Previewing is free. Spend one order to check it before the courier leaves or save that order for the valley. Mark sources in the Journal and review them on the ballot. To clear Marta or support the charge, cite a witness and a record that independently confirms the account. Passage through a gate alone leaves the case open.
+**North Gate (D2)** has the register during hour three. Previewing is free. Spend one order to check it before the courier leaves or save that order for the valley. Mark sources in the Journal and review them on the ballot. Which accounts agree? What can each witness establish?
 
-The debrief shows the consequences and checks your testimony against what you could establish. **Revisit the courier’s hour** lets you branch before the choice.
+At the vote, the Journal shows your clues and watch readings without the model’s estimates. Lock the ballot to see how your testimony held up. In **Investigate**, **Revisit the courier’s hour** lets you branch before the choice.
 
 ## Controls
 

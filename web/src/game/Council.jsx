@@ -1,5 +1,5 @@
 // The same public paragraphs and stable IDs drive the Journal and the ballot.
-import { exerciseAt } from './openings.js';
+import { exerciseAt, villageOutcome } from './openings.js';
 import { councilLabels, place } from './display.js';
 
 const options = (name) => [
@@ -64,7 +64,7 @@ export function Testimony(props) {
     <section class="testimony">
       <h3>What should the council do about {name}?</h3>
       <p>{game.story.find((n) => n.id === claim).text}</p>
-      <p>To clear or charge {name}, cite a witness and an independent record that confirms their account. You may withhold judgment without citing anyone.</p>
+      <p>Which accounts do you trust? Mark any sources you want the council to consider.</p>
       <Sources game={game} readOnly={props.readOnly} />
       <fieldset class="verdict">
         <legend>Your recommendation</legend>
@@ -99,8 +99,9 @@ export function CouncilResult(props) {
       <p>{game.story.find((n) => n.id === decision).text}</p>
       <p><strong>{accurate == null ? 'Judgment withheld' : accurate ? 'Factually correct' : 'Factually incorrect'}</strong>
         {' '}{name} {responsible ? 'set' : 'did not start'} the {place(game.pack, fire) || fire.label} fire.</p>
-      <p><strong>{warranted ? 'Evidence supported your decision.' : 'Your decision was unsupported.'}</strong> {reason}
-        {!warranted && accurate && ' Your testimony needed independent support.'}</p>
+      <p><strong>{warranted ? 'Evidence supported your decision.' : 'Your decision was unsupported.'}</strong> {reason}</p>
+      <p>To clear or charge {name}, cite a witness and an independent record that confirms their account.
+        A hearing is supported when the register is missing or shows passage alone.</p>
       <p class="meta">Cited · {testimony.citations.map((id) => sourceNames[id]).join(', ') || 'No sources'}</p>
       {exercise ? (
         <div class="practice-result">
@@ -108,12 +109,15 @@ export function CouncilResult(props) {
             <>
               <h4>What changed?</h4>
               {sharedHandoff && <p>The relief watch followed the same policy after each order.</p>}
-              <p>Crew lost on this day · First watch {comparison.original.casualties} · This watch {comparison.branch.casualties}</p>
+              {comparison.original.village && comparison.branch.village && (
+                <p>First watch · {comparison.original.village} This watch · {comparison.branch.village}</p>
+              )}
               <p>Which recommendation could you defend with independent evidence?</p>
               <button data-do="compare-endings">Compare both endings →</button>
             </>
           ) : (
             <>
+              <strong>{villageOutcome(game)}</strong>
               <p>Try the other order and give the same recommendation. Can you still defend it? This ending stays saved.</p>
               <button data-do="try-order" data-id={exercise.at}>Try another order · Decision {exercise.at} →</button>
             </>

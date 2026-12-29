@@ -42,7 +42,7 @@ The server binds to loopback. Reloading the tab recovers the seat. The private S
 
 ## Build and deployment
 
-The [web project](../web/package.json) installs seven Astrok packages at `0.2.0-beta.1` and [@astrokjs/semantic](https://www.npmjs.com/package/@astrokjs/semantic/v/0.1.0-beta.1) at `0.1.0-beta.1` directly from npm. The first build also needs GitHub access. Cargo builds the [matching comparison engine](https://github.com/f1b0-gh/astrok/tree/semantic-v0.1.0-beta.1/crates/astrok-semantic) from its pinned revision into Tell’s local target directory. The [lockfile](../web/package-lock.json) pins their registry URLs and integrity checksums. Install development dependencies too. The guide checks practice evidence at build time with `@astrokjs/testing`.
+The [web project](../web/package.json) installs seven Astrok packages at `0.2.0-beta.2` and [@astrokjs/semantic](https://www.npmjs.com/package/@astrokjs/semantic/v/0.1.0-beta.1) at `0.1.0-beta.1` directly from npm. The first build also needs GitHub access. Cargo builds the [matching comparison engine](https://github.com/f1b0-gh/astrok/tree/semantic-v0.1.0-beta.1/crates/astrok-semantic) from its pinned revision into Tell’s local target directory. The [lockfile](../web/package-lock.json) pins their registry URLs and integrity checksums. Install development dependencies too. The guide checks practice evidence at build time with `@astrokjs/testing`.
 
 The same Rust engine runs on the room server and in the offline solo game. The interface and guide use Astro and Solid 2. See [how the layers fit together](layers.md#browser-and-field-guide).
 

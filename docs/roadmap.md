@@ -9,13 +9,13 @@ what people understand and whether investigation changes their defence.
 
 ## One playable setting
 
-Focus the browser on **Kessel Glen**. Learn, Investigate and Play offer three ways into the same setting. **Investigate** always opens [The Second Arrow](small-boards.md#the-second-arrow). Other maps, alternate rules and the shared modes stay under **Experiments**. Keep the existing Val d’Arven pilot reproducible through the practice seed controls there.
+Focus the browser on **Kessel Glen**. First visits to solo open **One order left**. The Tell menu offers Learn, Investigate and Play. **Investigate** always opens [The Second Arrow](small-boards.md#the-second-arrow). Other maps, alternate rules and the shared modes stay under **Experiments**. Keep the existing Val d’Arven pilot reproducible through the practice seed controls there.
 
-The [executable specification](executable-lessons.md) covers the three featured starts. Keep a reproducible path for every featured start and each council finding. When a new path is added, check the cost of the decision, the information available before committing and the result after rewinding.
+The [executable specification](executable-lessons.md) covers the three menu starts and both endings of One order left. Keep a reproducible path for every start and each council finding. When a new path is added, check the cost of the decision, the information available before committing and the result after rewinding.
 
 Before featuring another setting, check whether a new player can start unaided, describe what an order would displace and explain the ending from the Journal. For The Second Arrow, record whether the player separates evidence of arson from evidence against Marta. Keep those observations separate from the v4 Valley study.
 
-The [current story graph](story-scenes.md) reads authored accounts and relationships. A [second dispute](story-scenes.md#reuse-review) now exercises the same interpreter. Run the [courier observation sheet](demonstrator.md#first-time-player-observation-sheet) before offering the optional Inspector to new players. Check whether comparing the same verdict twice helps them explain independent support. With a separate group, try [One order left](demonstrator.md#one-order-left). Record whether players notice both jobs, discover the replay and explain how their choice affected the crew and Marta’s case. Keep gameplay authority in Rust and require new scenes to replay without exposing future evidence.
+The [current story graph](story-scenes.md) reads authored accounts and relationships. A [second dispute](story-scenes.md#reuse-review) now exercises the same interpreter. Run the [courier observation sheet](demonstrator.md#first-time-player-observation-sheet) before offering the optional Inspector to new players. Check whether comparing the same verdict twice helps them explain independent support. With a separate group, try [One order left](demonstrator.md#one-order-left). Record whether players notice both jobs, discover the replay and explain how their choice affected Pine End and Marta’s case. Keep gameplay authority in Rust and require new scenes to replay without exposing future evidence.
 
 ## What to do next
 
@@ -39,21 +39,21 @@ Use the [pilot](playtests/pilot.md#record-and-review) to check where players loo
 
 | Milestone | Available today | What remains |
 |---|---|---|
-| A–C · Foundations | Deterministic rescue and deduction, hidden observations, replay and paired experiments. | Preserve v1–v4 journals. [Legacy parity](baseline.md) remains unclaimed. |
+| A–C · Foundations | Deterministic rescue and deduction, hidden observations, replay and paired experiments. | Preserve v1–v5 journals. [Legacy parity](archive/baseline.md) remains unclaimed. |
 | **D · Playable Valley** | Solo play, an offline game, a searchable guide, previews and branching from the Journal. | Establish response safety and observe people using evidence in play. |
 | E · Complete Valley | A local three-day campaign with four opponent profiles. | Qualify recovery, disclosure and unaided completion before extending the season. |
 | F · Further products | Local co-op, agent seats and experimental packs. | Decide separately on public multiplayer, rankings and standalone variants after solo qualification. |
 
 See [current behavior](current.md) for what you can play. This roadmap updates the
-[original delivery order](superpowers/plans/2026-12-19-tell.md#delivery-order).
+[original delivery order](archive/2026-12-19-tell.md#delivery-order).
 [Host and frontend work](#parallel-work) can continue while we evaluate D.
 
 ## Evidence for D
 
 ### 1. Prove the response calculations
 
-The [direct proofs](formal-v2.md#direct-rust-proofs) cover 13 theorems about 11 production
-functions, including spending and the strict `roll < chance` comparison. The [practice lesson](executable-lessons.md)
+The [direct proofs](formal-v2.md#direct-rust-proofs) cover 16 theorems about 12 production
+functions, including council support, spending and the strict `roll < chance` comparison. The [practice lesson](executable-lessons.md)
 checks two Close previews for one opening. The [176-day comparison](evidence/oracle-v4.txt)
 uses exposures supplied by Rust. Neither establishes the general injury formula.
 
@@ -63,7 +63,7 @@ Prove successful return and agreement with Lean on legal inputs, including conta
 by a possible wind shift. Keep caller tests for recall, exhaustion, changing wind and threshold equality.
 
 Require a one-point error in Ranged odds to break the proof after regeneration. On clean
-sources, record passing proofs, trace comparisons and v1–v4 replays. Document assumptions
+sources, record passing proofs, trace comparisons and v1–v5 replays. Document assumptions
 about exposure, draws and update order. Investigate any changed historical outcome before
 running the balance study.
 
@@ -127,7 +127,7 @@ existing local game.
 | [Astrok game and guide](layers.md#browser-and-field-guide) | Live and offline solo, mobile controls, search and an executable lesson. | Confirm a full touch session on real phones. Extend the lesson to the decision between investigating and saving an order. |
 | [Authorization](agent.md#delegate-investigations) | Optional Cedar/Dogwood worker through lo-pdp for a limited Solo investigator. | Check revocation, retries and the final permitted spend under contention before broadening roles. |
 | [Room storage](../tools/serve.py) | SQLite commits the accepted command, grant spend and retry receipt together. | Extract the storage interface. Compare SQLite and Turso through `pyturso` at 1, 10, 100 and 1,000 concurrent rooms. Require identical per-room replay, authorization and receipts through crashes and retries. |
-| [Release checks](../.github/workflows/check.yml) | Local verification is available. The [merged build](https://github.com/f1b0-gh/tell/actions/runs/50508607375) could not start its GitHub jobs because of account billing or spending limits. | Restore runner access and record passing native, browser, Rust proof and [stress](../.github/workflows/nightly.yml) runs for the candidate. |
+| [Release checks](../.github/workflows/check.yml) | [Verification](https://github.com/f1b0-gh/tell/actions/runs/50705403846) and [Pages](https://github.com/f1b0-gh/tell/actions/runs/50705403930) passed on 21 December 2026 for `f512d90`. [Stress and mutations](https://github.com/f1b0-gh/tell/actions/runs/52495758209) passed on 29 December for the same revision. | Check all three workflows on the release candidate. |
 
 The [quiet-watch forecast](strategy.md#calibration-after-a-quiet-watch) also needs work.
 In the 50–60% prediction band, actual opponent presence was 46–49%. Test calibration on
@@ -146,7 +146,7 @@ identical histories and report missed silent opponents before changing the defau
    storage independently. The longer-term target is one translated end-of-hour transition
    that agrees with Lean given the same state and addressed draws.
 3. **Season design.** Use observed decisions to choose the first addition from
-   [T13](superpowers/plans/2026-12-19-tell.md#t13--deliver-in-four-playable-increments).
+   [T13](archive/2026-12-19-tell.md#t13--deliver-in-four-playable-increments).
    Trial a consequential daily accusation, delayed liaison and additional incident types
    separately. Extend beyond three days only after carry, recovery and disclosure pass
    and extra days create new decisions. The long season, full role system and manual remain open.
@@ -164,6 +164,6 @@ identical histories and report missed silent opponents before changing the defau
   Mixed, Blind and Saved comparisons before promoting a rules change.
 - **Compatibility.** Follow the [gameplay layers](layers.md). Prove shared mechanics on
   explicit inputs and test scenario assembly, disclosure and replay across all six packs.
-  Preserve v1–v4 fixtures and deterministic draw addresses. Give simulation rule changes a
+  Preserve v1–v5 fixtures and deterministic draw addresses. Give simulation rule changes a
   new version. Record policy and forecast changes separately. Keep [libara](../vendor/README.md)
   pinned until a deliberate upgrade passes the paired checks. Tell needs no Cyara dependency.

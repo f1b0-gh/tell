@@ -420,7 +420,7 @@ export function panelContent({
           ''
         )}
         {!c.clue && !c.weak ? (
-          <p>{c.handled ? 'Ready to investigate.' : 'Contain a front to investigate.'}</p>
+          <p>No clues collected.</p>
         ) : (
           ''
         )}
@@ -535,7 +535,6 @@ export function panelContent({
         <form id="ballot">
           <fieldset class="vote-choice">
             <legend>Opponent present?</legend>
-            {learning && <p class="meta">Your estimate for the whole day · {pct(game.forecast.present)}</p>}
             <div class="row">
               <label>
                 <input type="radio" name="present" value="yes" required /> Yes
@@ -548,9 +547,6 @@ export function panelContent({
           {view.cases.map((c, i) => (
             <section class="case">
               {evidence(c, i)}
-              {learning && (
-                <p class="meta">Estimated cause · {origins.map((o, n) => o + ' ' + pct(game.forecast.origins[i][n])).join(' · ')}</p>
-              )}
               <label>
                 Cause of case {i}
                 <select name="calls">{options(values, '')}</select>
@@ -640,6 +636,7 @@ export function panelContent({
                 : (profile || 'Opportunist') + ' was based in zone ' + zoneName(home) + '.'}
               {' '}Your presence call was {score.presence_correct ? 'correct' : 'incorrect'}.
             </p>
+            {learning && <p class="meta">Estimated presence before the vote · {pct(game.forecast.present)}</p>}
             <p>
               {score.correct} of {observed.length} origins correct. {roots.length - observed.length} unseen.
             </p>
@@ -655,6 +652,9 @@ export function panelContent({
                       ? 'Unseen'
                       : 'Case ' + handle + (ballot ? ' · Voted ' + (ballot.calls[handle] || 'unsure') : '')}
                   </p>
+                  {learning && handle >= 0 && (
+                    <p class="meta">Estimated cause · {origins.map((o, n) => o + ' ' + pct(game.forecast.origins[handle][n])).join(' · ')}</p>
+                  )}
                 </div>
               );
             })}

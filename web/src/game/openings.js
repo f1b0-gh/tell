@@ -1,10 +1,11 @@
 import starts from './starts.json' with { type: 'json' };
+import { place } from './display.js';
 
 // Checkpoints extend a reviewed start with ordinary orders. Never put a
 // journal or an answer in the URL or in the client request.
 function extend(parent, step) {
   return {
-    ...step, inputs: { ...parent.inputs, opening: step.id },
+    ...step, inputs: { ...parent.inputs, seed: step.seed ?? parent.inputs.seed, opening: step.id },
     orders: [...parent.orders, ...step.orders],
   };
 }
@@ -37,4 +38,15 @@ export function exerciseAt(game) {
   const protect = game.cells.findIndex((c) => c.label === item.protect);
   if (protect < 0) return;
   return { at: item.orders.length, protect };
+}
+
+// A stale clear sighting cannot establish that the village survived.
+export function villageOutcome(game) {
+  const exercise = exerciseAt(game);
+  if (!exercise || !game.outcome?.council) return;
+  const { protect } = exercise;
+  const village = place(game.pack, game.cells[protect]);
+  if (game.view.seen[protect]?.state === 'Lost') return village + ' was lost.';
+  if (game.outcome.score.settlements === 0) return village + ' survived.';
+  return 'The fate of ' + village + ' is unknown.';
 }

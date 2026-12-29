@@ -96,7 +96,7 @@ try {
   assert.ok(workerURL);
   await context.setOffline(true);
   await page.goto(root + 'practice/');
-  await page.getByText('Compare injury risks · Checked with lo-spec').tap();
+  await page.getByText('Compare injury risks · Checked with Atka').tap();
   assert.deepEqual(await page.locator('article details td').allTextContents(), ['10%', '10%', '30%', '30%']);
   assert.equal(
     await page.locator('article details a[href$="/evidence/"]').getAttribute('href'),
@@ -290,14 +290,15 @@ try {
   await practice.locator('.village-pin[data-do=register]').tap();
   await practice.locator('[data-do=commit]').first().tap();
   await step(practice, 9);
-  await practice.evaluate(() => { window.dropReply = 31; });
+  await practice.evaluate(() => { window.dropReply = 32; });
   await practice.locator('[data-do=relief]').tap();
   await practice.locator('[data-do=retry]').tap({ timeout: 15000 });
-  await step(practice, 31);
+  await step(practice, 32);
   assert.equal(await practice.locator('[name=verdict]:checked').count(), 0);
   await practice.reload();
-  await step(practice, 31);
-  assert.match(await practice.locator('#panel').innerText(), /decisions 10–31/);
+  await step(practice, 32);
+  assert.match(await practice.locator('#panel').innerText(), /decisions 10–32/);
+  assert.doesNotMatch(await practice.locator('#ballot').innerText(), /estimate|%|cite a witness/i);
   await practice.close();
   const demo = await context.newPage();
   await demo.goto(root + 'solo/#how-it-works');

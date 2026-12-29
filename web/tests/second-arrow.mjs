@@ -80,10 +80,15 @@ async function watch(t, width = 1280) {
   return { page, el, act, at, start, spend, seek, ballot, revision, submit, contain, morning };
 }
 
-test('new solo watches focus on Kessel Glen and experiments stay opt-in on a phone', async (t) => {
+test('a first solo visit opens One order left and later visits resume the saved watch', async (t) => {
   const { page, el, act, at } = await watch(t, 320);
   await page.goto(origin);
-  await at(0);
+  await at(8);
+  assert.match(await el('.map-brief').innerText(), /One order left.*Pine End/s);
+  const first = await savedGame(page);
+  await page.reload();
+  await at(8);
+  assert.deepEqual(await savedGame(page), first);
   assert.equal(await el('body').getAttribute('data-pack'), 'glen');
   assert.equal(await el('#world .site').count(), 19);
   assert.match(await el('#head').textContent(), /Trail/);
@@ -114,7 +119,8 @@ test('new solo watches focus on Kessel Glen and experiments stay opt-in on a pho
   await menu();
   assert.ok(await el('[data-do=resume]').count() >= 2);
   await el('[data-do=resume]').filter({ hasText: 'Kessel Glen' }).click();
-  await el('body[data-pack=glen] #head').waitFor();
+  await at(8);
+  assert.match(await el('.map-brief').innerText(), /One order left/);
 });
 
 test('the saved investigation is exactly the native replay of the outgoing watch', async (t) => {
@@ -274,14 +280,18 @@ test('a draft survives checking evidence but does not follow a branch', async (t
   assert.doesNotMatch(await el('.records').innerText(), /Contain a front|Your last two orders in hour one/);
 });
 
-test('at dusk the watch is above older cases and stops forecasting after disclosure', async (t) => {
+test('at dusk the watch is above older cases and estimates wait until the vote is locked', async (t) => {
   const { morning, act, el, ballot, submit } = await watch(t, 320);
   await morning();
   await ballot();
+  assert.doesNotMatch(await el('#ballot').innerText(), /estimate|%/i);
   await act('journal');
+  assert.doesNotMatch(await el('.records').innerText(), /Opponent estimate|Origin estimate/);
   assert.ok((await el('.watch-report').boundingBox()).y < 520);
   await act('dismiss');
   await submit('no');
+  assert.match(await el('.panel-body').innerText(), /Estimated presence before the vote.*%/);
+  assert.match(await el('.panel-body').innerText(), /Estimated cause.*%/);
   await act('journal');
   assert.match(await el('.watch-report').innerText(), /No opponent/);
   assert.doesNotMatch(await el('.records').innerText(), /Estimated next decision|Contain a front/);
@@ -523,8 +533,13 @@ for (const width of [320, 1200]) {
       assert.equal((await el('.follow-up').textContent()).includes('signed tally'), check);
       assert.equal(await el('[data-do=commit]').count(), 0);
       await act('relief');
-      await at(check ? 31 : 32);
+      await at(check ? 32 : 30);
       await el('#ballot').waitFor();
+      assert.doesNotMatch(await el('#ballot').innerText(), /estimate|%|cite a witness|independent record/i);
+      assert.equal(await el('#layer option[value=risk]').count(), 0);
+      await act('journal');
+      assert.doesNotMatch(await el('.records').innerText(), /Opponent estimate|Origin estimate/);
+      await act('dismiss');
       assert.equal(await el('#ballot [value=register]').count(), check ? 1 : 0);
       assert.equal(await el('[name=verdict]:checked').count(), 0);
       assert.equal(await el('.branch-comparison').count(), 0);
@@ -532,6 +547,9 @@ for (const width of [320, 1200]) {
       await el('#ballot [value=elsi]').check();
       if (check) await el('#ballot [value=register]').check();
       const text = await submit('yes');
+      assert.match(text, check ? /Pine End was lost/ : /Pine End survived/);
+      assert.match(text, /Estimated presence before the vote.*%/);
+      assert.match(text, /cite a witness and an independent record/);
       assert.match(text, /Factually correct/);
       assert.match(text, check ? /Evidence supported/ : /unsupported/);
     }
@@ -556,12 +574,13 @@ for (const width of [320, 1200]) {
     const comparison = el('.branch-comparison');
     assert.match(await comparison.innerText(), /First difference · Decision 9/);
     for (const line of await comparison.locator('.branch-pair>div').allInnerTexts()) {
-      if (/register checked/.test(line)) assert.match(line, /accurate · supported[\s\S]*Crew lost · 2/);
-      else assert.match(line, /E2[\s\S]*accurate · unsupported[\s\S]*Crew lost · 1/);
+      assert.match(line, /Crew lost · 2/);
+      if (/register checked/.test(line)) assert.match(line, /accurate · supported[\s\S]*Pine End was lost/);
+      else assert.match(line, /E2[\s\S]*accurate · unsupported[\s\S]*Pine End survived/);
     }
     await seek(8);
     assert.equal(await comparison.count(), 0);
-    assert.doesNotMatch(await el('.records').textContent(), /signed tally|Relief watch from/);
+    assert.doesNotMatch(await el('.records').textContent(), /signed tally|Relief watch from|Pine End was lost|Pine End survived/);
   });
 }
 
@@ -740,7 +759,7 @@ test('only an exact local trace can replace the recording and the barrier stays 
   assert.deepEqual(await savedGame(page), opening);
   for (const width of [320, 560, 660, 850, 1024, 1200]) {
     await page.setViewportSize({ width, height: width < 500 ? 640 : 390 });
-    await el('.demo-link').click({ trial: true });
+    await el('#head .demo-link').click({ trial: true });
     assert.ok(await el('#head').evaluate((n) => n.scrollWidth <= n.clientWidth), 'watch header at ' + width);
   }
 });

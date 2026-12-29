@@ -92,6 +92,7 @@ export function Comparison(props) {
       <p>{row.text}</p>
       <strong>{row.verdict} · {row.accurate == null ? 'withheld' : row.accurate ? 'accurate' : 'inaccurate'} · {row.warranted ? 'supported' : 'unsupported'}</strong>
       <p>{row.citations.map(source).join(', ') || 'No sources cited'}</p>
+      {row.village && <p>{row.village}</p>}
       <p>Crew lost · {row.casualties} · Settlements lost · {row.settlements}</p>
       {row.relief && <p>Relief watch from decision {row.relief.from + 1} to {row.relief.to}</p>}
     </div>
@@ -131,7 +132,7 @@ export function Verification(props) {
     <details open={!!props.expanded}>
       <summary>What was verified?</summary>
       {check?.status === 'checked' ?
-        <p><a href={import.meta.env.BASE_URL + 'guide/#watch-checks'} target="_blank" rel="noopener">Checked examples · lo-spec</a> · {check.spec.slice(0, 12)}. The courier checks exercise fixed days. Implementation digest · <code>{check.implementation.slice(0, 12)}</code>.</p>
+        <p><a href={import.meta.env.BASE_URL + 'guide/#watch-checks'} target="_blank" rel="noopener">Checked examples · Atka</a> · {check.spec.slice(0, 12)}. The courier checks exercise fixed days. Implementation digest · <code>{check.implementation.slice(0, 12)}</code>.</p>
         : <p>{check?.status === 'stale' ? 'The recorded checks are stale.' : 'Verified examples unavailable for this build.'}</p>}
       <p><a href={repo + 'crates/mechanics/src/council.rs'} target="_blank" rel="noopener">Justification rule · 8e6c1536</a>
         {' · '}<a href={repo + 'lean/rust/Refinement.lean#L118-L139'} target="_blank" rel="noopener">Three Lean theorems</a></p>

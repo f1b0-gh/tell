@@ -1,4 +1,4 @@
-// Trusted lo-spec adapter. Only game inputs reach this module, never the expected answers.
+// Trusted Atka adapter. Only game inputs reach this module, never the expected answers.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -84,6 +84,7 @@ function lastOrder(day, call, state, input) {
   assert.ok(relief(state).error);
   const register = { CheckRegister: council.gate };
   const barrier = { Prevent: site(input.protect) };
+  assert.ok(day.cells[barrier.Prevent].settlement);
   function path(first, other, citations) {
     const spent = order(state, first);
     assert.equal(spent.public.view.orders, 0);
@@ -101,11 +102,13 @@ function lastOrder(day, call, state, input) {
     replay(final);
     rewind(final, state);
     const { score, council: result } = final.public.outcome;
+    const village = final.public.view.seen[barrier.Prevent];
+    assert.equal(village.hour, final.public.view.hour);
     return {
       spentAt: spent.public.at, protected: spent.public.view.barriers[barrier.Prevent],
       finding: spent.public.view.council.finding, ballotAt: ballot.public.at,
       survived: score.survived, casualties: score.casualties, settlements: score.settlements,
-      accurate: result.accurate, warranted: result.warranted,
+      village: village.state, accurate: result.accurate, warranted: result.warranted,
     };
   }
   return {

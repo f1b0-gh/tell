@@ -126,7 +126,10 @@ function deliver(db, module, raw, body) {
           if (!original.result?.room) return;
           try {
             const other = runTable(module, { op: 'view', room: original.result.room }).public;
-            if (other) endings = [{ ...other, relief: original.result.relief }, { ...state, relief }];
+            if (other) endings = [
+              { ...other, exercise: original.result.exercise, relief: original.result.relief },
+              { ...state, exercise, relief },
+            ];
           } catch { /* An older or damaged comparison must not block a vote. */ }
         };
       }

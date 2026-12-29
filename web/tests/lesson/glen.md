@@ -15,7 +15,7 @@ Each council case checks the courier’s deadline, rewinds the Journal, branches
 
 Choose a route into Pine Wood, then investigate. The trace and the weather signs change the estimate of origin. The three figures are natural, accidental and deliberate probability in basis points. After these orders the watch can afford any two of a barrier, a patrol and a scout. Try all six orders of those jobs. A third job must fail. Branch back to the warning and compare waiting with protecting Millford.
 
-```lo-spec
+```atka
 {
   "id": "glen.learn",
   "targets": {
@@ -44,7 +44,7 @@ Choose a route into Pine Wood, then investigate. The trace and the weather signs
 
 Open a fresh day and check that its saved seed reconstructs the same initial watch. Use a fixed day for the comparison. The mixed policy keeps the villages safe through dusk. Waiting every hour ends this watch early. In both paths the ordinary ballot must resolve without a council case.
 
-```lo-spec
+```atka
 {
   "id": "glen.play",
   "targets": {
@@ -67,7 +67,7 @@ Compare the following two days. The three chances refer to alibi, identification
 
 Take over the outgoing watch, contain the second fire and investigate. A trace alone cannot identify the culprit. The register supports Elsi. Clearing Marta with only a witness happens to be accurate, but lacks independent support.
 
-```lo-spec
+```atka
 {
   "id": "arrow.alibi",
   "targets": {
@@ -107,7 +107,7 @@ Take over the outgoing watch, contain the second fire and investigate. A trace a
 
 Repeat the same investigation and skip the register. A late check must fail. Any citation of the missing record must be rejected. Holding the inquiry open is justified even if guessing innocence would have been accurate.
 
-```lo-spec
+```atka
 {
   "id": "arrow.missed",
   "targets": {
@@ -147,7 +147,7 @@ Repeat the same investigation and skip the register. A late check must fail. Any
 
 On this day the record supports Konrad. Supporting the charge requires both his account and the record. Failing to contain the fires brings the hearing forward.
 
-```lo-spec
+```atka
 {
   "id": "arrow.identification",
   "targets": {
@@ -181,7 +181,7 @@ On this day the record supports Konrad. Supporting the charge requires both his 
 
 A sighting at North Gate establishes passage. It does not show who started the fire. Withhold judgment even when a charge would turn out to be factually correct.
 
-```lo-spec
+```atka
 {
   "id": "arrow.passage",
   "targets": {
@@ -213,28 +213,28 @@ A sighting at North Gate establishes passage. It does not show who started the f
 
 ## One order left
 
-Spend two of the courier hour’s three orders sending a scout to Pine Wood and observing Pine End. The remaining order buys either a barrier at Pine End or the gate record. From here let the same response policy run until the ballot. Clearing Marta with the same witness is accurate on both paths. Only one path has an independent record. Compare crew losses too. This is one selected day, so the difference does not predict the value of every barrier.
+Replay the Investigate orders on a separate fixed day. Send a scout to Pine Wood and observe Pine End. Spend the last order on a barrier at Pine End or the gate record. With the same relief policy, only the barrier saves Pine End. Both watches lose two crew. Clearing Marta is accurate on both paths, but only the register supplies independent support. This example measures one day.
 
-```lo-spec
+```atka
 {
   "id": "arrow.last-order",
   "targets": {
     "web": {
       "binding": "glen.watch.web",
       "input": {
-        "path": "exercise", "start": "investigate", "exercise": "last-order", "seed": 6,
+        "path": "exercise", "start": "investigate", "exercise": "last-order", "seed": 3477692,
         "departure": {"from":"C3","patrol":"E2"}, "scout": "D3", "unit": 0, "protect": "E2",
         "verdict": "Clear", "present": true, "withRecord": ["elsi","register"], "withoutRecord": ["elsi"]
       },
       "expect": {
-        "at": 8, "hour": 3, "orders": 1, "prior": [253,625],
+        "at": 8, "hour": 3, "orders": 1, "prior": [8811,20000],
         "register": {
-          "spentAt": 9, "protected": false, "finding": "Alibi", "ballotAt": 31,
-          "survived": true, "casualties": 2, "settlements": 0, "accurate": true, "warranted": true
+          "spentAt": 9, "protected": false, "finding": "Alibi", "ballotAt": 32,
+          "survived": true, "casualties": 2, "settlements": 1, "village": "Lost", "accurate": true, "warranted": true
         },
         "barrier": {
-          "spentAt": 9, "protected": true, "finding": null, "ballotAt": 32,
-          "survived": true, "casualties": 1, "settlements": 0, "accurate": true, "warranted": false
+          "spentAt": 9, "protected": true, "finding": null, "ballotAt": 30,
+          "survived": true, "casualties": 2, "settlements": 0, "village": "Clear", "accurate": true, "warranted": false
         }
       }
     }

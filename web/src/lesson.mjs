@@ -13,10 +13,10 @@ const binding = 'close.preview.web';
 // adapter, URL, program or source path outside these two public examples.
 export function practiceCases(source) {
   const lines = source.split(/\r?\n/);
-  const marker = lines.indexOf('```lo-spec-table');
+  const marker = lines.indexOf('```atka-table');
   const valid =
     marker > 0 &&
-    marker === lines.lastIndexOf('```lo-spec-table') &&
+    marker === lines.lastIndexOf('```atka-table') &&
     lines[marker - 2] === '## Check your answer' &&
     lines[marker + 1] ===
       '{"operation":"close.preview","category":"success","targets":{"web":"close.preview.web"}}' &&
@@ -58,7 +58,7 @@ export function glenCases(source, catalog) {
   const seen = new Set();
   const lines = source.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i] !== '```lo-spec') continue;
+    if (lines[i] !== '```atka') continue;
     const end = lines.indexOf('```', i + 1);
     if (end < 0) throw Error('Missing end of scenario');
     const { id, targets } = JSON.parse(lines.slice(i + 1, end).join('\n'));
@@ -82,7 +82,7 @@ export function glenCases(source, catalog) {
 }
 
 // Include added and removed modules as well as edited files. Keep receipts,
-// generated output, credentials and other workspaces outside the inventory.
+// credentials and other workspaces outside the inventory. Pin the exact checker used.
 async function implementation(root) {
   const paths = [
     'Cargo.toml',
@@ -136,6 +136,9 @@ async function implementation(root) {
     }
   }
   const hash = createHash('sha256');
+  const checker = '@astrokjs/testing/examples';
+  const entry = await readFile(new URL(import.meta.resolve(checker)));
+  hash.update(JSON.stringify([checker, createHash('sha256').update(entry).digest('hex')]));
   let location;
   for (const path of paths.sort()) {
     const bytes = await readFile(join(root, path));
@@ -176,7 +179,7 @@ export async function lessonForGuide(article) {
     const root = resolve(process.env.TELL_ROOT || '..');
     const read = async (file) => JSON.parse(await readFile(join(root, lessonDir, file), 'utf8'));
     const bundle = await lessonBundle(root, article);
-    const lock = await read('lo-spec.lock.json');
+    const lock = await read('atka.lock.json');
     const review = reviewWebExamples({ ...bundle, lock });
     const receipt = await read('checked.json');
     if (!review.current(receipt)) return { status: 'stale' };

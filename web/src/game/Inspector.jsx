@@ -32,7 +32,7 @@ function recommendation(net) {
 }
 
 export function Decision(props) {
-  const info = props.data.game.information;
+  const info = props.data.information;
   const [index, setIndex] = createSignal(0);
   const [price, setPrice] = createSignal('');
   const model = () => info.models[index()];
@@ -161,7 +161,7 @@ export default function Inspector(props) {
             {label(source.id)} {links[relation]} {label(target)} ↗
           </button>)}
       </section>
-      {game.information && <Decision data={props.data} />}
+      {props.data.information && <Decision data={props.data} />}
       {game.comparison && <Comparison game={game} />}
       {records.length > 0 && (
         <section>

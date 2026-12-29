@@ -36,7 +36,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
         ? 'matched' : 'different';
     };
     showDialog({
-      kind: 'demonstrator', demo, game, actions, zoneTitle, replay, reviewing: reviewing(),
+      kind: 'demonstrator', ...readingData(), replay, reviewing: reviewing(),
     }, opener);
   }
   const $ = (id) => root.querySelector('#' + CSS.escape(id));
@@ -55,6 +55,13 @@ export function startSession(root, publish, showDialog, report, examples, local 
   let policy = 'mixed',
     aids = localStorage.getItem('tell-aids') !== 'off';
   const reviewing = () => game.at < game.revision;
+  let ballotOpen = false;
+  const showAids = () => aids && !ballotOpen && view.phase !== 'Ballot';
+  // Both reading views offer the register model. Keep the original game for replay checks.
+  const readingData = () => ({
+    game, demo, actions, zoneTitle,
+    information: ballotOpen ? undefined : game.information,
+  });
   const myTurn = () => game.mode !== 'coop' || game.turn === game.seat;
   const readOnly = () => reviewing() || !myTurn();
   const label = (i) => cells[i].label;
@@ -178,7 +185,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
   }
   function journal(opener, target, inspecting = false) {
     showDialog({
-      kind: 'records', game, demo, inspecting, actions, aids, current, flareChance, zoneTitle, zoneName, zones,
+      kind: 'records', ...readingData(), inspecting, aids: showAids(), current, flareChance, zoneName, zones,
       citations: reviewing() ? [] : [...citations],
       readOnly: readOnly(),
       canBranch: reviewing() && view.phase === 'Playing' && (game.mode === 'solo' || completedCoop),
@@ -266,7 +273,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       current,
       choices,
       selectedCase,
-      aids: aids && view.phase !== 'Ballot',
+      aids: showAids(),
       policy,
       readOnly,
       reviewing,
@@ -284,7 +291,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       learning: aids && learning,
       follow: aids && follow,
     };
-    lesson = learning === firstWatchId && firstWatch(state);
+    lesson = !ballotOpen && learning === firstWatchId && firstWatch(state);
     if (lesson && surface) {
       // Returning to a guided decision replaces the board and bottom sheet.
       controls.abort();
@@ -343,7 +350,9 @@ export function startSession(root, publish, showDialog, report, examples, local 
     }
     game = data;
     view = game.view;
-    if (view.phase === 'Ballot' && layer === 'risk') layer = 'terrain';
+    // A seek changes the displayed hour, but only the latest decision opens or closes the vote.
+    if (!reviewing()) ballotOpen = view.phase === 'Ballot';
+    if (!showAids() && layer === 'risk') layer = 'terrain';
     cells = game.cells;
     actions = game.actions
       .filter((a) => a.preview)

@@ -26,7 +26,7 @@ function Choice(props) {
   const site = (i) => place(game.pack, game.cells[i]) || game.cells[i].label;
   return (
     <>
-      {game.information ? (
+      {props.data.information ? (
         <>
           {barrier && gate && !reviewing && (
             <>

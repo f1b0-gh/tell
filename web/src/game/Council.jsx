@@ -105,19 +105,23 @@ export function CouncilResult(props) {
       <p class="meta">Cited · {testimony.citations.map((id) => sourceNames[id]).join(', ') || 'No sources'}</p>
       {exercise ? (
         <div class="practice-result">
-          {game.comparison ? (
+          {comparison ? (
             <>
               <h4>What changed?</h4>
               {sharedHandoff && <p>The relief watch followed the same policy after each order.</p>}
               {comparison.original.village && comparison.branch.village && (
                 <p>First watch · {comparison.original.village} This watch · {comparison.branch.village}</p>
               )}
+            </>
+          ) : <strong>{villageOutcome(game)}</strong>}
+          <p>On another day, the barrier might not have mattered.</p>
+          {comparison ? (
+            <>
               <p>Which recommendation could you defend with independent evidence?</p>
               <button data-do="compare-endings">Compare both endings →</button>
             </>
           ) : (
             <>
-              <strong>{villageOutcome(game)}</strong>
               <p>Try the other order and give the same recommendation. Can you still defend it? This ending stays saved.</p>
               <button data-do="try-order" data-id={exercise.at}>Try another order · Decision {exercise.at} →</button>
             </>

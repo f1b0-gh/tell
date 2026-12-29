@@ -11,6 +11,29 @@ const { metadata } = article;
 const receipt = JSON.parse(await readFile('src/verified.json', 'utf8'));
 const files = await readInputs('..');
 
+test('the evidence page leads with the three council verdicts and separates support from guilt', async () => {
+  const html = await readFile('dist/evidence/index.html', 'utf8');
+  const heading = html.indexOf('What can the council justify?');
+  assert.ok(heading >= 0 && heading < html.indexOf('A response succeeds'));
+  assert.match(html, /cannot establish who set the fire/);
+  assert.match(html, /Rules v4 and v5/);
+  const base = 'https://github.com/f1b0-gh/tell/blob/8e6c15360d3246f4a8f3f1330bb0bfe3fdd6ecda/';
+  const report = await readFile('../docs/evidence/rust-council-v5.txt', 'utf8');
+  for (const [path, range, symbol] of [
+    ['crates/mechanics/src/council.rs', '20-L34', 'pub fn warranted('],
+    ['lean/rust/TellMechanics.lean', '108-L152', 'def council.warranted'],
+    ['lean/rust/Refinement.lean', '118-L123', 'theorem charge_supported'],
+    ['lean/rust/Refinement.lean', '125-L130', 'theorem clearance_supported'],
+    ['lean/rust/Refinement.lean', '132-L137', 'theorem hearing_supported'],
+    ['docs/evidence/rust-council-v5.txt', '14-L16', 'Tell.Rust.clearance_supported'],
+  ]) {
+    assert.ok(html.includes(base + path + '#L' + range), path);
+    const [start, end] = range.split('-L').map(Number);
+    const lines = (files[path] ?? report).split('\n').slice(start - 1, end);
+    assert.ok(lines.some((line) => line.includes(symbol)), symbol);
+  }
+});
+
 test('the guide binds the reviewed claim to exact Rust, generated Lean and theorem ranges', async () => {
   review(bundle);
   const proof = await assessProof(metadata, files, receipt);

@@ -266,7 +266,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       current,
       choices,
       selectedCase,
-      aids,
+      aids: aids && view.phase !== 'Ballot',
       policy,
       readOnly,
       reviewing,
@@ -296,7 +296,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
       game,
       view,
       tab,
-      aids,
+      aids: state.aids,
       layer,
       fireCount: fires().length,
       reviewing: reviewing(),
@@ -343,6 +343,7 @@ export function startSession(root, publish, showDialog, report, examples, local 
     }
     game = data;
     view = game.view;
+    if (view.phase === 'Ballot' && layer === 'risk') layer = 'terrain';
     cells = game.cells;
     actions = game.actions
       .filter((a) => a.preview)
@@ -597,7 +598,11 @@ export function startSession(root, publish, showDialog, report, examples, local 
       }
     } else token = sessionStorage.getItem('tell-seat');
     launchDemo = local && (location.hash === howItWorks.hash || location.hash === '#demo');
-    const practice = launchDemo ? demonstration.inputs : exampleInputs(examples, location.hash);
+    // A first visit to the static site or /solo/ opens the short choice.
+    // Saved seats, explicit links and live rooms keep their own starts.
+    const firstVisit = local && !token && aids;
+    const practice = launchDemo ? demonstration.inputs : exampleInputs(examples, location.hash)
+      ?? (firstVisit ? demonstration.inputs : undefined);
     // Return from an optional story to this tab's lesson, even if a different
     // tab saved a more recent game. Never put a seat token in a link.
     const resumeLesson = local && location.hash === '#first-watch';

@@ -92,6 +92,7 @@ export function Comparison(props) {
       <p>{row.text}</p>
       <strong>{row.verdict} · {row.accurate == null ? 'withheld' : row.accurate ? 'accurate' : 'inaccurate'} · {row.warranted ? 'supported' : 'unsupported'}</strong>
       <p>{row.citations.map(source).join(', ') || 'No sources cited'}</p>
+      {row.village && <p>{row.village}</p>}
       <p>Crew lost · {row.casualties} · Settlements lost · {row.settlements}</p>
       {row.relief && <p>Relief watch from decision {row.relief.from + 1} to {row.relief.to}</p>}
     </div>

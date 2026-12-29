@@ -6,7 +6,9 @@
 
 Guillaume Tell has just shot the apple from his son’s head. A bell rings at Pine End. The woods are burning, and Bailiff Gessler’s men blame Tell’s friends. You lead the valley watch. Protect five villages until dusk, then tell the council what the evidence supports.
 
-A new browser session starts a day on the 19 hexes of Kessel Glen. Open **Tell** to resume a saved watch or choose one of these solo starts in a separate tab. Choose **Investigate** to play **The Second Arrow**.
+Your first solo visit opens [One order left](https://f1b0-gh.github.io/tell/solo/#example=last-order). Protect Pine End or check Marta’s alibi before the courier leaves. Hand the remaining hours to the watch, vote, then try the other order and compare the endings.
+
+Open **Tell** to resume a saved watch or choose a different start.
 
 | Start | Your first decision |
 | --- | --- |
@@ -21,8 +23,6 @@ Learn and Investigate repeat the same opening each time. Play draws a new seed o
 Contain the Watchtower fire at C3. In **Journal**, compare Konrad’s account with Elsi’s. The two witnesses place Marta an hour’s walk apart at the same bell. Boot prints can change the odds of arson without identifying her.
 
 In hour three, tap **North Gate · D2** and preview the gate register. Confirm **Check register** to spend one order before the courier leaves, or use that order to protect the valley. Tick the sources you want to cite in the Journal. At dusk, answer the fire and opponent questions and decide whether to clear Marta, request a hearing or support the charge. The debrief separates what happened from what your sources supported. Select **Revisit the courier’s hour** and branch to compare decisions. Once both councils have voted, open **Journal → Inspect this decision** to see which accounts changed, what they said and which witnesses they backed or challenged.
-
-For a short decision, try [One order left](https://f1b0-gh.github.io/tell/solo/#example=last-order). Protect Pine End or check Marta’s alibi before the courier leaves. Hand the remaining hours to the watch, vote, then try the other order and compare the endings.
 
 For a five-minute comparison, [jump to the courier’s hour](https://f1b0-gh.github.io/tell/solo/#example=courier). Try the decision first. Then open **Journal → Inspect this decision** to see how much an independent source might be worth. The [walkthrough](demonstrator.md) shows how to compare the same recommendation with different evidence, reproduce the checks and run a first-time playtest.
 
@@ -51,7 +51,7 @@ Open [An approach to I3](https://f1b0-gh.github.io/tell/practice/) and choose **
 
 ## Play a full day
 
-Open [the game](https://f1b0-gh.github.io/tell/). A fresh watch uses **Trail** in Kessel Glen. Select the fire at Pine Wood (D3), compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
+Choose [Play](https://f1b0-gh.github.io/tell/solo/#example=play). A fresh watch uses **Trail** in Kessel Glen. Select the fire at Pine Wood (D3), compare **Ranged** with **Close**, and check the crew risk before committing. Containment gives a weak clue. **Investigate** costs another order. Investigating early marks a possible flare-up and its deadline. Choose **Preview barrier** to protect that site for one more order, or save the order for another threat.
 
 At dawn, open **Journal** to check the fire intensity and the opening flare chance of **5%, 35% or 65%**. The first flare is due at the end of hour 2, even if you skip the survey. A fire at intensity 2 takes two successful Close orders or one successful Ranged order to clear. Later cases have a 35% flare chance. A flare needs a clear, unprotected site. You start with four orders, four ranged shots and four close kits. You can build two barriers per hour.
 

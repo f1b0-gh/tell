@@ -45,12 +45,12 @@ The standard server omits this endpoint. The `--demo` flag is independent of `--
 
 ## One order left
 
-[Jump to decision 8](https://f1b0-gh.github.io/tell/solo/#example=last-order) for a shorter version of the same day. The scout has used two orders to reach Pine Wood and check Pine End. The village is clear, so you can build a barrier there. The courier leaves this hour with the register. **You have one order left.**
+[Jump to decision 8](https://f1b0-gh.github.io/tell/solo/#example=last-order) to try the same opening orders on a different day (seed 3477692). The scout has used two orders to reach Pine Wood and check Pine End. The village is clear, so you can build a barrier there. The courier leaves this hour with the register. **You have one order left.**
 
 1. Select **Pine End · E2** and **North Gate · D2** on the map. Preview both jobs for free. Read the witnesses in the Journal, then confirm one order.
 2. Select **Hand over until the vote**. The relief watch spends the remaining hours scouting and fighting fires. Each move appears in your replay. You can also choose **End hour** and play on yourself.
 3. Give your own answers at the ballot and cite the sources you trust. After locking the ballot, choose **Try another order**. This saves the first ending and returns you to the same decision in a new watch.
-4. Take the other job, hand over again and give the same recommendation. Choose **Compare both endings**. Which watch lost fewer crew members? Which recommendation could you defend?
+4. Take the other job, hand over again and give the same recommendation. Choose **Compare both endings**. What happened to Pine End? Which recommendation could you defend?
 
 <details>
 <summary>Reproduce the two checked endings · contains spoilers</summary>
@@ -59,10 +59,12 @@ On both runs choose **Yes** for opponent, leave fire causes **Unsure**, choose *
 
 | Last order | Decisions played by the relief watch | Crew lost | Villages lost | Council judgment |
 | --- | --- | ---: | ---: | --- |
-| Check register | 10–31 | 2 | 0 | Accurate and supported |
-| Build barrier | 10–32 | 1 | 0 | Accurate and unsupported |
+| Check register | 10–32 | 2 | 1 (Pine End) | Accurate and supported |
+| Build barrier | 10–30 | 2 | 0 | Accurate and unsupported |
 
-The first different order is decision 9. Both watches survive. The same Rust response policy reacts to the state after each choice, so later actions can differ too. These results describe [one fixed day](../web/tests/lesson/glen.md#one-order-left). They give no general exchange rate between a crew member and a piece of evidence.
+The watches diverge at decision 9. Without the barrier, an accidental fire breaks out at Pine End at the end of hour four. The relief watch fails to contain it in two attempts and reports the village lost in hour eight. With the barrier, Pine End stays clear.
+
+Both watches survive. The same Rust policy responds to the conditions on each path. A barrier halves the risk of an accidental fire in the Glen. It saves the village on [this day](../web/tests/lesson/glen.md#one-order-left).
 
 </details>
 
@@ -86,9 +88,9 @@ The [18-command original](../fixtures/replay/v5.json) and [17-command branch](..
 
 ## Where the estimate comes from
 
-The [versioned teaching model](../packs/glen/information.json) assigns hypothetical losses to Clear, Charge and Inquire. It assumes a one-in-two chance of responsibility given arson. At decision 6, the public arson estimate is 80.96%, giving a prior of 40.48% for responsibility. These are separate questions. The calculation has no access to the private cause, the person responsible or the entry in the book.
+The [versioned teaching model](../packs/glen/information.json) assigns hypothetical losses to Clear, Charge and Inquire. It assumes a one-in-two chance of responsibility given arson. In **The courier’s hour**, the public arson estimate at decision 6 is 80.96%, giving a prior of 40.48% for responsibility. In **One order left**, the prior at decision 8 is 44.055%. These are separate questions. The calculation has no access to the private cause, the person responsible or the entry in the book.
 
-| Possible reading | Probability on this opening | Least expected loss under these assumptions |
+| Possible reading | Probability in The courier’s hour | Least expected loss under these assumptions |
 | --- | ---: | --- |
 | Alibi | 39.68% | Clear |
 | Identification | 26.99% | Charge |
@@ -141,7 +143,7 @@ The optional [Rust probes](../tools/pdp/examples/demonstrator.rs) use lo-sharedl
 
 **Status — no human observations recorded.** Store one sheet per participant under ignored `local/`. Keep answers separate from automated evidence and from the [Valley pilot](roadmap.md). Use a fresh browser session. Give the player only the [courier link](https://f1b0-gh.github.io/tell/solo/#example=courier) and ask them to decide what to do before the end of the hour. Leave the Inspector closed. Record spontaneous actions and any help given.
 
-For the shorter exercise, give a fresh participant only the [one-order link](https://f1b0-gh.github.io/tell/solo/#example=last-order). Record which start they used. Observe whether they discover the second ending unaided. After both runs, ask what changed for the crew and for Marta.
+For the shorter exercise, give a fresh participant only the [one-order link](https://f1b0-gh.github.io/tell/solo/#example=last-order). Record which start they used. Observe whether they discover the second ending unaided. After both runs, ask what changed for Pine End and for Marta.
 
 | Record | Player’s own words or observed action |
 | --- | --- |

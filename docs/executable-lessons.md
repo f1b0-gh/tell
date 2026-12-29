@@ -7,7 +7,7 @@ The [Kessel Glen specification](../web/tests/lesson/glen.md) contains spoilers. 
 | Learn | Compare both routes. Track the changing estimate of a natural fire. Spend the last two orders in all six possible sequences, reject the third job and branch to protect the mill or wait. |
 | Play | Reconstruct the fresh browser day from its saved seed. On a fixed day, compare survival through dusk with an early defeat. Replay both endings. |
 | Investigate | Reproduce the outgoing watch from ordinary orders. Test an alibi, an independent identification, an ambiguous sighting and a missed courier. Trace the register back to the charge. |
-| Investigate · [One order left](demonstrator.md#one-order-left) | Start at decision 8. Spend the last order on the barrier or the register. Reject a second order. Hand over to the same response policy and check the vote, crew losses and replay for each ending. |
+| [One order left](demonstrator.md#one-order-left) | Replay the opening orders on a separate fixed day and start at decision 8. Spend the last order on the barrier or the register. Reject a second order. Hand over to the same response policy and check Pine End’s final state, the vote, crew losses and replay for each ending. |
 
 Each of the four council paths checks all three verdicts against all eight subsets of the three citable sources. That makes 96 combinations, including 12 inadmissible attempts to cite an unseen register. Duplicate and invented citations must also fail. Changing the vote can change the council’s decision. The opponent, the fire’s origin and the person responsible must remain the same for that day.
 
@@ -98,5 +98,5 @@ these inputs withholds both results on the next build and shows a review notice.
 inputs. Its digests cannot authenticate the person or machine that ran the checks.
 
 The [Aeneas and Lean checks](formal-v2.md#direct-rust-proofs) have their own inputs
-and scope. The guide's proof trail follows `percent_hit`. The two injury percentages
+and scope. The guide links the v5 council rule to its three theorems. Its separate v4 proof receipt follows `percent_hit`. The two injury percentages
 are executable examples for a single opening.

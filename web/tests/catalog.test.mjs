@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBundle } from '@astrokjs/okf';
 import { defaultDay, experiments, featured, firstWatchId, packs, scenarios, training } from '../src/game/display.js';
-import { checkpoints, exercises, exerciseAt, demonstration, openingOrders } from '../src/game/openings.js';
+import { checkpoints, exercises, exerciseAt, demonstration, openingOrders, villageOutcome } from '../src/game/openings.js';
 import councils from '../src/game/councils.json' with { type: 'json' };
 
 test('opening links are unique, including experiments, and the default is a fresh featured day', () => {
@@ -48,6 +48,9 @@ test('an exercise requires its published checkpoint and the same sequence of ord
   for (const { id, inputs, orders, protect } of exercises) {
     const parent = checkpoints.find((item) => item.exercise?.id === id);
     const expected = [...parent.orders, ...parent.exercise.orders];
+    assert.equal(inputs.seed, parent.exercise.seed ?? parent.inputs.seed);
+    if (inputs.seed !== parent.inputs.seed)
+      assert.equal(openingOrders({ ...inputs, seed: parent.inputs.seed }), undefined);
     assert.deepEqual(openingOrders({ ...inputs, orders: ['EndHour'] }), expected);
     for (const key of ['opening', 'pack', 'scenario', 'seed'])
       assert.equal(openingOrders({ ...inputs, [key]: null }), undefined);
@@ -61,6 +64,20 @@ test('an exercise requires its published checkpoint and the same sequence of ord
     assert.equal(exerciseAt({ ...game, cells: [] }), undefined);
     assert.equal(exerciseAt({ ...game, events: game.events.with(0, { command: 'EndHour' }) }), undefined);
   }
+});
+
+test('a stale sighting cannot identify which village fell, and a pending ballot reveals no outcome', () => {
+  const { id, inputs, orders, protect } = demonstration;
+  const game = {
+    pack: inputs.pack, exercise: id, cells: [{ label: protect }],
+    view: { council: {}, seen: [{ hour: 3, state: 'Clear' }] },
+    at: orders.length, events: orders.map((command) => ({ command })),
+  };
+  assert.equal(villageOutcome(game), undefined);
+  game.outcome = { council: {}, score: { settlements: 1 } };
+  assert.equal(villageOutcome(game), 'The fate of Pine End is unknown.');
+  game.outcome.score.settlements = 0;
+  assert.equal(villageOutcome(game), 'Pine End survived.');
 });
 
 test('each public scene has labels for its parties and every citable source', async () => {

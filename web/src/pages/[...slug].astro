@@ -112,7 +112,7 @@ const kinds = { proof: 'Direct proof', replay: 'Replay comparison', empirical: '
         </section>
       ))}
       <footer>
-        <span>Rules v{currentRules} · English</span>
+        <span>Rules v{article.metadata.rules_versions.join(' and v')} · English</span>
         <a href={base + 'solo/'}>Play solo offline</a>
         <button id="offline" hidden>
           Save guide and solo offline

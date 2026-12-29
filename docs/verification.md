@@ -15,7 +15,9 @@ Run `tools/verify_pdp.sh` to check the optional local policy worker, delegated o
 
 For direct checks of Rust gameplay functions, [install the pinned Charon toolchain](formal-v2.md#direct-rust-proofs) and run `tools/verify_rust.sh`. This regenerates the Aeneas translation and checks the proofs against Tell’s Lean model.
 
-Open [How we check the rules](https://f1b0-gh.github.io/tell/evidence/) to follow the response check from the Rust function to the Aeneas translation, Lean theorem and axiom report. After installing the web dependencies, run `npm --prefix web run verify:proof` to repeat the verification and compare the [reviewed record](../web/src/verified.json). See [updating a source reference](formal-v2.md#updating-a-source-reference) when a proof input changes.
+Open [How we check the rules](https://f1b0-gh.github.io/tell/evidence/) to follow the v5 council rule from Rust through Aeneas to the Lean theorems for clearing Marta, supporting the charge and requesting a hearing. Each link points to the revision that produced the axiom report.
+
+After installing the web dependencies, run `npm --prefix web run verify:proof` to repeat the direct checks and compare the separate [v4 response record](../web/src/verified.json). See [updating a source reference](formal-v2.md#updating-a-source-reference) when a proof input changes.
 
 The [executable specification](executable-lessons.md) compares Chromium and native Rust across Learn, Play and The Second Arrow. It checks scarce orders, survival, defeat, all 96 combinations of council evidence and verdict, and replay. The [Glen cases](../web/tests/lesson/glen.md) contain spoilers. Two separate Valley cases check the injury previews. CI repeats all nine examples with `npm --prefix web run test:lesson`. Changes to a verified input withhold the result until Atka checks it again.
 

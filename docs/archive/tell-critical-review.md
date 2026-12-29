@@ -1,6 +1,6 @@
 # Tell design review
 
-19 December 2026 · [Original design](baseline.md#private-source-files) · [Screen archive](baseline.md#private-source-files) · [Implementation plan](superpowers/plans/2026-12-19-tell.md)
+19 December 2026 · [Original design](baseline.md#private-source-files) · [Screen archive](baseline.md#private-source-files) · [Implementation plan](2026-12-19-tell.md)
 
 ## Recommendation
 
@@ -81,7 +81,7 @@ There are three traps in the proposed model.
 * Lowering one cell’s weight transfers probability to **all** other positive cells. Local displacement requires local candidates, travel costs or a zone choice. Prove it in a small map before claiming it in the manual.
 * A “rare” opportunist with a perpetually attractive cell strikes every hour. Give it a readiness rule. Track absent, waiting, deterred and acted separately in the private trace. Only expose permitted consequences.
 
-At dusk, replay one decision with the actual patrol and its removal, holding the other inputs fixed. Show the change in probabilities and any remaining uncertainty. A weighted sample cannot establish that the patrol caused a particular fire. Separate presence, willingness to act and success in the analysis. Tell now uses [libara](../vendor/README.md) for finite forecast comparisons and keeps the opponent model in the game.
+At dusk, replay one decision with the actual patrol and its removal, holding the other inputs fixed. Show the change in probabilities and any remaining uncertainty. A weighted sample cannot establish that the patrol caused a particular fire. Separate presence, willingness to act and success in the analysis. Tell now uses [libara](../../vendor/README.md) for finite forecast comparisons and keeps the opponent model in the game.
 
 ### 6. Define exactly what constitutes a leak
 

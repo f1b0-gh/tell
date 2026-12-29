@@ -39,7 +39,7 @@ export function followUp({ game, view, cells, actions, current, fires, flareChan
       target: exercise.protect, action: barrier, runner,
       title: 'One order left',
       text: `${cast.accuser} accuses ${cast.name} of arson. Protect ${village} or check her alibi at ${gate}? The courier leaves this hour.`,
-      detail: `The scout just found ${village} clear. You can build a barrier there now. ${cast.conflict} The register could settle their dispute.`,
+      detail: `The scout found ${village} clear. A barrier halves the risk of an accidental fire there. ${cast.conflict} The register could settle their dispute. Both previews are free.`,
     };
     if (game.at === exercise.at + 1 && !orders) {
       const record = game.story.find((n) => n.id === 'register');

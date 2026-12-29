@@ -129,7 +129,7 @@ export function Records(props) {
             </>
           )}
         </dl>
-        {aids && !revealed && estimate(game.forecast, i)}
+        {aids && playing && estimate(game.forecast, i)}
         {warning(incident, i)}
         <div class="case-actions row wrap">
           {canInvestigate && <button class="primary" data-do="investigate" data-id={i}>Preview investigation</button>}
@@ -164,7 +164,7 @@ export function Records(props) {
         ) : revealed ? <h3>Investigation sealed</h3> : null}
         {view.briefing && <h3>Watch readings</h3>}
         {watchReport(game)}
-        {aids && !revealed && opponentEstimate(props.data)}
+        {aids && playing && opponentEstimate(props.data)}
       </section>
     );
   }

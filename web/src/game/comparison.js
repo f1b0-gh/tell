@@ -1,6 +1,7 @@
 import { createReader } from '@astrokjs/semantic';
 import { browserEngine } from '@astrokjs/semantic/browser';
 import { councilLabels } from './display.js';
+import { villageOutcome } from './openings.js';
 import { runWasi } from './table.js';
 
 const predicates = ['challenges', 'qualifies', 'corroborates', 'cites'];
@@ -59,7 +60,7 @@ export async function compareEndings(original, branch, load) {
     const event = g.events[first];
     const { casualties, settlements } = g.outcome.score;
     return { hour: event.hour, text: event.text, accurate, warranted, casualties, settlements, relief: g.relief,
-      verdict: testimony.verdict, citations: testimony.citations };
+      village: villageOutcome(g), verdict: testimony.verdict, citations: testimony.citations };
   };
   const summary = { revision: branch.events[first].revision, original: summarize(original), branch: summarize(branch) };
   try {

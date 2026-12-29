@@ -120,7 +120,12 @@ Rust supplies the opening cell and cause, terrain and neighbours, weather rolls,
 
 ## Updating a source reference
 
-The [evidence article](../web/knowledge/evidence.md) binds one reviewed claim to
+The [evidence article](../web/knowledge/evidence.md) opens with the three v5 council
+theorems. Those links point to a fixed revision of the Rust rule, translation,
+proofs and axiom report. When updating them, check the cited ranges and the
+[rendered article test](../web/tests/proof.test.mjs) together.
+
+The separate v4 receipt binds one reviewed claim to
 `tell_mechanics::response::percent_hit`. The [build check](../web/src/proof.mjs)
 uses Astrok's Tree-sitter Rust resolver to locate the free function. It compares its
 range with Aeneas's source annotation, locates the translated definition, the Lean
@@ -131,7 +136,7 @@ rules version or record no longer match. The web tests fail on a stale record.
 
 1. Complete the Rust and proof changes. Regenerate translations with `tools/translate.sh --write`
    if needed. Commit the reviewed inputs and put the full commit ID in `source_revision`.
-   Confirm all three citations in the article are still valid at that commit.
+   Confirm the three v4 evidence entries are still valid at that commit.
 2. Review the input list and symbol mapping whenever modules, proof dependencies or the
    translation format change. Install the web dependencies and the direct proof toolchain.
 3. Run `npm --prefix web run record:proof`. The script checks the inputs against the selected

@@ -1,9 +1,10 @@
 # Learning on smaller boards
 
-Follow the [browser setup](running.md#play-in-the-browser) once. Run `npm --prefix web start -- --port 8860` from the workspace root. Each link opens a separate solo game on this device. The default is Kessel Glen. **Investigate** opens The Second Arrow.
+Follow the [browser setup](running.md#play-in-the-browser) once. Run `npm --prefix web start -- --port 8860` from the workspace root. Each link opens a separate solo game on this device. A first visit to solo opens **One order left**. **Investigate** opens The Second Arrow.
 
 | Start | Board | What to try |
 | --- | --- | --- |
+| [One order left](http://127.0.0.1:8860/solo/#example=last-order) | Kessel Glen, 19 hexes, Trail seed 3477692 | Protect Pine End or check the gate register. Compare both endings. |
 | [Learn](http://127.0.0.1:8860/solo/#example=glen) | Kessel Glen, 19 hexes, Trail seed 1 | Spend four orders and try another allocation. |
 | [Investigate](http://127.0.0.1:8860/solo/#example=investigate) | Kessel Glen, 19 hexes, Trail seed 6 | Take over the watch in hour two. Compare the signal with the clues from the Watchtower. |
 | [Play](http://127.0.0.1:8860/solo/#example=play) | Kessel Glen, 19 hexes, fresh Trail seed | Play a different day. An opponent might wait, strike or be absent. |
@@ -63,7 +64,7 @@ The watch opens the usual controls in the same room. A green label on the map fo
 
 Try **End hour** with the mill exposed, then inspect the case number if you see flames. A flare can carry the original fire to another site. You can go back in **Journal** and branch before the hour ends to compare the two outcomes.
 
-After a patrol, compare **Origin estimate** with **Opponent estimate** under **Journal**. The first is about one fire. The second asks whether an arsonist was anywhere in the valley. A quiet reading gives evidence. An unwatched hour gives none. At dusk, review your estimates before locking the ballot. The debrief reveals what happened.
+After a patrol, compare **Origin estimate** with **Opponent estimate** under **Journal**. The first is about one fire. The second asks whether an arsonist was anywhere in the valley. A quiet reading gives evidence. An unwatched hour gives none. At dusk, the ballot hides the estimates. Make your own judgment from the clues. After you lock the vote, the debrief reveals what happened and shows the estimates if field aids are on.
 
 <details>
 <summary>Check the result for this seed</summary>

@@ -24,3 +24,7 @@ Tell showcases other [f1b0-gh projects](https://github.com/f1b0-gh) through deci
 **GitHub Pages** serves static files. Solo play and the guide work offline once saved. Games stay in your browser. Co-op, campaigns and investigator access need a [local room server](docs/running.md#what-github-pages-can-run).
 
 [How to play](docs/play.md) · [How it works](docs/layers.md) · [All documentation](docs/README.md)
+
+## License
+
+Tell is licensed under the [Apache License, Version 2.0](LICENSE). See the [vendor notes](vendor/README.md) for the source and revision of the bundled libara dependency.

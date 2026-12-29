@@ -281,13 +281,23 @@ test('a draft survives checking evidence but does not follow a branch', async (t
 });
 
 test('at dusk the watch is above older cases and estimates wait until the vote is locked', async (t) => {
-  const { morning, act, el, ballot, submit } = await watch(t, 320);
+  const { morning, act, el, ballot, submit, seek, revision } = await watch(t, 320);
   await morning();
   await ballot();
+  const end = await revision();
   assert.doesNotMatch(await el('#ballot').innerText(), /estimate|%/i);
   await act('journal');
   assert.doesNotMatch(await el('.records').innerText(), /Opponent estimate|Origin estimate/);
   assert.ok((await el('.watch-report').boundingBox()).y < 520);
+  await seek(end - 1);
+  assert.match(await el('.record-time').innerText(), /Hour 12/);
+  assert.match(await el('.case-note[data-case="0"]').innerText(), /Weather signs/);
+  assert.doesNotMatch(await el('.records').textContent(), /Opponent estimate|Origin estimate/);
+  assert.equal(await el('#layer option[value=risk]').count(), 0);
+  await seek(2);
+  assert.doesNotMatch(await el('.records').textContent(), /Opponent estimate|Origin estimate/);
+  assert.equal(await el('.watch-note span').count(), 0);
+  await seek(end);
   await act('dismiss');
   await submit('no');
   assert.match(await el('.panel-body').innerText(), /Estimated presence before the vote.*%/);
@@ -295,6 +305,37 @@ test('at dusk the watch is above older cases and estimates wait until the vote i
   await act('journal');
   assert.match(await el('.watch-report').innerText(), /No opponent/);
   assert.doesNotMatch(await el('.records').innerText(), /Estimated next decision|Contain a front/);
+  await seek(end - 1);
+  assert.match(await el('.records').innerText(), /Opponent estimate/);
+  assert.match(await el('.records').innerText(), /Origin estimate/);
+  assert.equal(await el('#layer option[value=risk]').count(), 1);
+});
+
+test('rewinding a pending vote keeps the register model hidden in both reading views', async (t) => {
+  const { page, el, at, act, spend, seek, revision, submit } = await watch(t);
+  await page.goto(origin + '#how-it-works');
+  await at(8);
+  await el('.info-choice').waitFor();
+  await act('demo-barrier');
+  await spend('commit');
+  await act('relief');
+  await el('#ballot').waitFor();
+  const end = await revision();
+  await page.reload();
+  await at(end);
+  await act('demo');
+  await seek(8);
+  await el('.demo-panel').waitFor();
+  assert.equal(await el('.demo-panel .info-choice').count(), 0);
+  await el('#modal [data-do=journal]').click();
+  await el('.inspector > summary').click();
+  assert.equal(await el('.inspector .info-choice').count(), 0);
+  await seek(end);
+  await act('dismiss');
+  await submit('yes');
+  await act('journal');
+  await seek(8);
+  assert.equal(await el('.inspector .info-choice').count(), 1);
 });
 
 test('the collapsed phone sheet identifies the selected panel', async (t) => {
@@ -358,6 +399,7 @@ for (const width of [1280, 320]) {
     assert.equal(await vote.locator('[value=Clear]').isChecked(), true);
     const result = await submit('yes');
     assert.match(result, /drops the charge.*Marta.*supported/s);
+    assert.doesNotMatch(result, /On another day/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.reload();
     await el('.council-result').waitFor();
@@ -548,6 +590,7 @@ for (const width of [320, 1200]) {
       if (check) await el('#ballot [value=register]').check();
       const text = await submit('yes');
       assert.match(text, check ? /Pine End was lost/ : /Pine End survived/);
+      assert.match(text, /On another day, the barrier might not have mattered\./);
       assert.match(text, /Estimated presence before the vote.*%/);
       assert.match(text, /cite a witness and an independent record/);
       assert.match(text, /Factually correct/);

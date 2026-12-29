@@ -55,7 +55,7 @@ In **Investigate**, Gessler blames Marta for the Watchtower fire. Read both acco
 
 **North Gate (D2)** has the register during hour three. Previewing is free. Spend one order to check it before the courier leaves or save that order for the valley. Mark sources in the Journal and review them on the ballot. Which accounts agree? What can each witness establish?
 
-At the vote, the Journal shows your clues and watch readings without the model’s estimates. Lock the ballot to see how your testimony held up. In **Investigate**, **Revisit the courier’s hour** lets you branch before the choice.
+At the vote, you can rewind the Journal to review clues and watch readings. The estimates stay hidden even when you revisit an earlier hour. Lock the ballot to see how your testimony held up. In **Investigate**, **Revisit the courier’s hour** lets you branch before the choice.
 
 ## Controls
 

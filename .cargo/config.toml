@@ -1,0 +1,3 @@
+[registries.gitea]
+index = "sparse+https://git.logusoperandi.org/api/packages/ops/cargo/"
+credential-provider = ["cargo:token"]

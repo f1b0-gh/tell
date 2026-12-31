@@ -421,8 +421,9 @@ dependencies = [
 
 [[package]]
 name = "dogwood-language"
-version = "1.1.0"
-source = "git+https://github.com/f1b0-gh/lo-commons.git?rev=98f96ff9eacae0f6696897551bcb55a95236d739#98f96ff9eacae0f6696897551bcb55a95236d739"
+version = "1.1.1+lo.g9c33d201aacd"
+source = "sparse+https://git.logusoperandi.org/api/packages/ops/cargo/"
+checksum = "c34f2d9e9aad384e89413eb486ce6e2ef39b15aa26062fb26e3379aeca0ac04b"
 dependencies = [
  "cedar-policy",
  "cedar-policy-core",
@@ -890,8 +891,9 @@ dependencies = [
 
 [[package]]
 name = "lo-parser-json"
-version = "0.1.0"
-source = "git+https://github.com/f1b0-gh/lo-commons.git?rev=98f96ff9eacae0f6696897551bcb55a95236d739#98f96ff9eacae0f6696897551bcb55a95236d739"
+version = "0.1.1+lo.g9c33d201aacd"
+source = "sparse+https://git.logusoperandi.org/api/packages/ops/cargo/"
+checksum = "0bc3d9ec157d2e27c1bb0b3cee9d883f22e260525b7a214c20fd177c6875aead"
 dependencies = [
  "serde",
  "serde_json",
@@ -899,8 +901,9 @@ dependencies = [
 
 [[package]]
 name = "lo-pdp"
-version = "0.1.0"
-source = "git+https://github.com/f1b0-gh/lo-commons.git?rev=98f96ff9eacae0f6696897551bcb55a95236d739#98f96ff9eacae0f6696897551bcb55a95236d739"
+version = "0.1.1+lo.g9c33d201aacd"
+source = "sparse+https://git.logusoperandi.org/api/packages/ops/cargo/"
+checksum = "4d2e7db7ab39855987be536f5ddb881aed7086c2ecf1bac799b5344afa3a65d1"
 dependencies = [
  "cedar-policy",
  "dogwood-language",
@@ -908,8 +911,9 @@ dependencies = [
 
 [[package]]
 name = "lo-policy-journal"
-version = "0.1.0"
-source = "git+https://github.com/f1b0-gh/lo-commons.git?rev=98f96ff9eacae0f6696897551bcb55a95236d739#98f96ff9eacae0f6696897551bcb55a95236d739"
+version = "0.1.2+lo.g9c33d201aacd"
+source = "sparse+https://git.logusoperandi.org/api/packages/ops/cargo/"
+checksum = "3a28c4ec2a7a5576c0f4eaba543ebb3a0c4d811bb00fa40010bd634b33e5f2e8"
 dependencies = [
  "serde",
  "serde_json",
@@ -918,13 +922,15 @@ dependencies = [
 
 [[package]]
 name = "lo-sharedlog"
-version = "0.1.1"
-source = "git+https://github.com/f1b0-gh/lo-commons.git?rev=98f96ff9eacae0f6696897551bcb55a95236d739#98f96ff9eacae0f6696897551bcb55a95236d739"
+version = "0.1.2+lo.g9c33d201aacd"
+source = "sparse+https://git.logusoperandi.org/api/packages/ops/cargo/"
+checksum = "3eca0becb7a28c032567c67c3c04eab8441f72c45b45d246a3d6f6ccfdb17322"
 
 [[package]]
 name = "lo-sim"
-version = "0.1.0"
-source = "git+https://github.com/f1b0-gh/lo-commons.git?rev=98f96ff9eacae0f6696897551bcb55a95236d739#98f96ff9eacae0f6696897551bcb55a95236d739"
+version = "0.1.2+lo.g9c33d201aacd"
+source = "sparse+https://git.logusoperandi.org/api/packages/ops/cargo/"
+checksum = "d9a77f7f5f92028bdf2ba8cb569d581affe31190c9186f680798a96a18980858"
 
 [[package]]
 name = "lock_api"

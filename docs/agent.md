@@ -71,7 +71,7 @@ This is a local handoff using the Ladyness CLI. The generated profile has no mod
 
 ## Delegate investigations
 
-The optional worker uses [`lo-pdp` with its Dogwood feature](https://github.com/f1b0-gh/lo-commons/tree/98f96ff9eacae0f6696897551bcb55a95236d739/crates/lo-pdp). Fetching the [pinned revision](../tools/pdp/Cargo.toml) requires Git read access to the private `f1b0-gh/lo-commons` repository. Set `CARGO_NET_GIT_FETCH_WITH_CLI=true` to use your configured Git credentials if needed. Ordinary play and the main verification workflow work independently of this repository.
+The optional worker uses [`lo-pdp` with its Dogwood feature](../tools/pdp/Cargo.toml). For the first build, supply `CARGO_REGISTRIES_GITEA_TOKEN` through your secret manager as `Bearer <read-token>` for the private Gitea `ops` registry. Cargo verifies packages against the [worker lockfile](../tools/pdp/Cargo.lock). Ordinary play and the main verification workflow work without the worker.
 
 1. Start `npm --prefix web start -- --pdp` and open [Tell](http://127.0.0.1:8859/). Choose **Solo**. The first run builds a separate Rust policy decision point (PDP).
 2. Before the end of hour 5, select **Agent → Grant investigator access**. Give the private token to the adapter through its `TELL_INVESTIGATOR_TOKEN` environment variable. Keep the token out of prompts and command history. For a local Bash session, use the commands below.

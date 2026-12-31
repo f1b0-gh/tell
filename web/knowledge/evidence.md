@@ -4,7 +4,7 @@ locale: en
 rules_versions: [4, 5]
 title: How we check the rules
 description: What can the council justify about Marta? Follow the verdict rule from Rust to three Lean proofs.
-source_revision: b67e2012861fe4e7a4b557c2ef473377574222e6
+source_revision: b092fcb6fd003ecf76e851b1adee77f524c2df13
 evidence:
   - claim: A response succeeds exactly when its roll is below the chance.
     kind: proof

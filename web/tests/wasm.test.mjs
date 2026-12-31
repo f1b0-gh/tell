@@ -29,10 +29,10 @@ function compare(request) {
   return browser;
 }
 
-test('the offline engine imports only WASI streams, an empty environment and exit', () => {
+test('the offline engine uses bounded WASI streams, an empty environment, a denied clock and exit', () => {
   assert.deepEqual(
     WebAssembly.Module.imports(wasm),
-    ['environ_get', 'environ_sizes_get', 'fd_read', 'fd_write', 'proc_exit'].map((name) => ({
+    ['environ_get', 'environ_sizes_get', 'clock_time_get', 'fd_read', 'fd_write', 'proc_exit'].map((name) => ({
       module: 'wasi_snapshot_preview1',
       name,
       kind: 'function',

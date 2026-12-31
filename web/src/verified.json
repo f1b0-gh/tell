@@ -2,8 +2,8 @@
   "command": "tools/verify_rust.sh",
   "exitCode": 0,
   "binding": {
-    "revision": "b67e2012861fe4e7a4b557c2ef473377574222e6",
-    "inputsSha256": "578e561dfaa20a5540c027124e213ae4e127a0c398839717b4c39938e752f006",
+    "revision": "b092fcb6fd003ecf76e851b1adee77f524c2df13",
+    "inputsSha256": "c9a69c278ff7667050fb7ed3c86bc260c6fc300787869ae4bf03c4ef7de1a748",
     "tool": "Lean",
     "toolVersion": "4.36.0",
     "rust": {

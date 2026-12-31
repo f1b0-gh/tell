@@ -6,6 +6,8 @@ Pine End is in danger. The gate register could clear Marta of arson. You have on
 
 Tell is a strategy game about when evidence is worth the cost of collecting it. You have twelve hours to defend five villages. At dusk, you can reach the right verdict and still lack the evidence to defend it.
 
+[Architecture](ARCHITECTURE.md)
+
 ## Try both orders
 
 Your first solo visit opens [One order left](https://f1b0-gh.github.io/tell/solo/#example=last-order). Preview the barrier at Pine End (E2) and the register at North Gate (D2). Previews are free. Confirm one order, then choose **Hand over until the vote**. The relief watch fights the fires. You choose which sources to cite and what to tell the council.

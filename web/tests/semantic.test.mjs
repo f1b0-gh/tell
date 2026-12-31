@@ -18,7 +18,14 @@ const missed = await ending('v5-missed');
 const load = async () => WebAssembly.compile(await readFile('dist/semantic.wasm'));
 
 test('the comparison engine needs only the public table stream capabilities', async () => {
-  assert.deepEqual(WebAssembly.Module.imports(await load()), WebAssembly.Module.imports(table));
+  assert.deepEqual(
+    WebAssembly.Module.imports(await load()),
+    ['environ_get', 'environ_sizes_get', 'fd_read', 'fd_write', 'proc_exit'].map((name) => ({
+      module: 'wasi_snapshot_preview1',
+      name,
+      kind: 'function',
+    })),
+  );
 });
 
 test('completed solo replays compare the disclosed register in both directions', async () => {

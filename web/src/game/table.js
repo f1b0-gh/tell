@@ -1,5 +1,5 @@
 // The table executable gets one request on stdin and returns one JSON line.
-// Each request has a fresh memory and no capabilities beyond those five WASI imports.
+// Each request has fresh memory and no access to the host clock.
 export function runTable(module, request) {
   const input = new TextEncoder().encode(JSON.stringify(request));
   const output = runWasi(module, input);
@@ -35,6 +35,8 @@ export function runWasi(module, input) {
         return 0;
       },
       environ_get: () => 0,
+      // Rust 1.101 links this WASI import even for a deterministic engine.
+      clock_time_get: () => 52, // WASI ENOSYS
       fd_read(fd, iov, count, read) {
         if (fd !== 0) throw Error('Unexpected game input.');
         return transfer(iov, count, read, (buffer) => {
